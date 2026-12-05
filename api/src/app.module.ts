@@ -8,10 +8,13 @@ import { fileURLToPath } from 'node:url';
 import { AccessModule } from './access/access.module.js';
 import { ENV_FILES, PWA_DIRECTORY } from './app.model.js';
 import { ChatModule } from './chat/chat.module.js';
+import { FilesModule } from './files/files.module.js';
 import { HealthModule } from './health/health.module.js';
 import { HermesModule } from './hermes/hermes.module.js';
+import { MemoryModule } from './memory/memory.module.js';
 import { NotifyModule } from './notify/notify.module.js';
 import { ScheduleModule } from './schedule/schedule.module.js';
+import { SkillsModule } from './skills/skills.module.js';
 
 @Module({
   imports: [
@@ -27,6 +30,9 @@ import { ScheduleModule } from './schedule/schedule.module.js';
     ChatModule,
     ScheduleModule,
     HealthModule,
+    FilesModule,
+    MemoryModule,
+    SkillsModule,
   ],
   providers: [{ provide: APP_PIPE, useClass: ZodValidationPipe }],
 })

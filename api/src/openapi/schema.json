@@ -151,7 +151,7 @@
         ]
       },
       "patch": {
-        "operationId": "ChatAppController_rename",
+        "operationId": "ChatAppController_update",
         "parameters": [
           {
             "name": "sessionId",
@@ -167,7 +167,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SessionRenameDto"
+                "$ref": "#/components/schemas/SessionUpdateDto"
               }
             }
           }
@@ -210,6 +210,36 @@
         ]
       }
     },
+    "/api/chat/sessions/{sessionId}/duplicate": {
+      "post": {
+        "operationId": "ChatAppController_duplicate",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ChatApp"
+        ]
+      }
+    },
     "/api/chat/sessions/{sessionId}/messages": {
       "post": {
         "operationId": "ChatAppController_send",
@@ -236,6 +266,39 @@
         "responses": {
           "202": {
             "description": "The reply has started; follow it on the run stream"
+          }
+        },
+        "tags": [
+          "ChatApp"
+        ]
+      }
+    },
+    "/api/chat/sessions/{sessionId}/steer": {
+      "post": {
+        "operationId": "ChatAppController_steer",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SteerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
           }
         },
         "tags": [
@@ -523,6 +586,139 @@
           "HealthPublic"
         ]
       }
+    },
+    "/api/files": {
+      "get": {
+        "operationId": "FilesAppController_list",
+        "parameters": [
+          {
+            "name": "path",
+            "required": false,
+            "in": "query",
+            "description": "Path inside the workspace; empty is its root",
+            "schema": {
+              "maxLength": 1000,
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileListingDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FilesApp"
+        ]
+      }
+    },
+    "/api/files/content": {
+      "get": {
+        "operationId": "FilesAppController_content",
+        "parameters": [
+          {
+            "name": "path",
+            "required": false,
+            "in": "query",
+            "description": "Path inside the workspace; empty is its root",
+            "schema": {
+              "maxLength": 1000,
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file, as a download"
+          }
+        },
+        "tags": [
+          "FilesApp"
+        ]
+      }
+    },
+    "/api/memory": {
+      "get": {
+        "operationId": "MemoryAppController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "MemoryApp"
+        ]
+      },
+      "put": {
+        "operationId": "MemoryAppController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoryUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "MemoryApp"
+        ]
+      }
+    },
+    "/api/skills": {
+      "get": {
+        "operationId": "SkillsAppController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SkillDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "SkillsApp"
+        ]
+      }
     }
   },
   "info": {
@@ -612,6 +808,13 @@
           "running": {
             "type": "boolean",
             "description": "Whether a reply is being written now"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "tokens": {
+            "type": "number",
+            "description": "Tokens read and written across the session"
           }
         },
         "required": [
@@ -619,7 +822,9 @@
           "title",
           "preview",
           "lastActiveAt",
-          "running"
+          "running",
+          "pinned",
+          "tokens"
         ]
       },
       "SessionCreateDto": {
@@ -655,6 +860,13 @@
             "type": "boolean",
             "description": "Whether a reply is being written now"
           },
+          "pinned": {
+            "type": "boolean"
+          },
+          "tokens": {
+            "type": "number",
+            "description": "Tokens read and written across the session"
+          },
           "messages": {
             "type": "array",
             "items": {
@@ -680,9 +892,32 @@
                 "tools": {
                   "type": "array",
                   "items": {
-                    "type": "string"
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "detail": {
+                        "description": "What the tool was asked: a query, a URL, a command",
+                        "type": "string",
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "detail"
+                    ]
                   },
                   "description": "Tools the assistant used before writing this message"
+                },
+                "thinking": {
+                  "description": "The reasoning behind an assistant message",
+                  "type": "string",
+                  "nullable": true
+                },
+                "images": {
+                  "type": "number",
+                  "description": "How many images the message carried"
                 }
               },
               "required": [
@@ -690,7 +925,9 @@
                 "role",
                 "content",
                 "sentAt",
-                "tools"
+                "tools",
+                "thinking",
+                "images"
               ]
             }
           }
@@ -701,21 +938,23 @@
           "preview",
           "lastActiveAt",
           "running",
+          "pinned",
+          "tokens",
           "messages"
         ]
       },
-      "SessionRenameDto": {
+      "SessionUpdateDto": {
         "type": "object",
         "properties": {
           "title": {
             "type": "string",
             "minLength": 1,
             "maxLength": 120
+          },
+          "pinned": {
+            "type": "boolean"
           }
-        },
-        "required": [
-          "title"
-        ]
+        }
       },
       "MessageSendDto": {
         "type": "object",
@@ -724,6 +963,29 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 20000
+          },
+          "images": {
+            "description": "Images as data URLs",
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 3000000,
+              "pattern": "^data:image\\/(png|jpeg|webp|gif);base64,"
+            }
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "SteerDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
           }
         },
         "required": [
@@ -764,6 +1026,20 @@
           "lastError": {
             "type": "string",
             "nullable": true
+          },
+          "repeat": {
+            "description": "How many runs the job stops after; null runs for good",
+            "type": "number",
+            "nullable": true
+          },
+          "runsCompleted": {
+            "type": "number"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -775,7 +1051,10 @@
           "nextRunAt",
           "lastRunAt",
           "lastStatus",
-          "lastError"
+          "lastError",
+          "repeat",
+          "runsCompleted",
+          "skills"
         ]
       },
       "JobCreateDto": {
@@ -795,6 +1074,22 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 5000
+          },
+          "repeat": {
+            "description": "Stop after this many runs",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "skills": {
+            "description": "Skills loaded for the run",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           }
         },
         "required": [
@@ -820,6 +1115,22 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 5000
+          },
+          "repeat": {
+            "description": "Stop after this many runs",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "skills": {
+            "description": "Skills loaded for the run",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           }
         }
       },
@@ -850,6 +1161,153 @@
         },
         "required": [
           "hermes"
+        ]
+      },
+      "FileListingDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Path inside the workspace"
+                },
+                "directory": {
+                  "type": "boolean"
+                },
+                "size": {
+                  "type": "number",
+                  "description": "Bytes; 0 for a directory"
+                },
+                "modifiedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "path",
+                "directory",
+                "size",
+                "modifiedAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "path",
+          "entries"
+        ]
+      },
+      "MemoryDto": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "object",
+            "properties": {
+              "entries": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "used": {
+                "type": "number",
+                "description": "Characters the entries take"
+              },
+              "limit": {
+                "type": "number",
+                "description": "Characters the store may hold"
+              }
+            },
+            "required": [
+              "entries",
+              "used",
+              "limit"
+            ],
+            "description": "What the assistant has noted about its work and environment"
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "entries": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "used": {
+                "type": "number",
+                "description": "Characters the entries take"
+              },
+              "limit": {
+                "type": "number",
+                "description": "Characters the store may hold"
+              }
+            },
+            "required": [
+              "entries",
+              "used",
+              "limit"
+            ],
+            "description": "What the assistant has learnt about its user"
+          }
+        },
+        "required": [
+          "notes",
+          "user"
+        ]
+      },
+      "MemoryUpdateDto": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "type": "string",
+            "enum": [
+              "notes",
+              "user"
+            ]
+          },
+          "entries": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          }
+        },
+        "required": [
+          "store",
+          "entries"
+        ]
+      },
+      "SkillDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "category"
         ]
       }
     }

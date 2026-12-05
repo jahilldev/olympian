@@ -4,12 +4,28 @@ export const sessionCreateSchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
 });
 
-export const sessionRenameSchema = z.object({
-  title: z.string().trim().min(1).max(120),
-});
+export const sessionUpdateSchema = z
+  .object({
+    title: z.string().trim().min(1).max(120),
+    pinned: z.boolean(),
+  })
+  .partial();
+
+const imageDataUrlSchema = z
+  .string()
+  .max(3_000_000)
+  .regex(
+    /^data:image\/(png|jpeg|webp|gif);base64,/,
+    'An image must be a PNG, JPEG, WebP or GIF data URL',
+  );
 
 export const messageSendSchema = z.object({
   message: z.string().trim().min(1).max(20_000),
+  images: z.array(imageDataUrlSchema).max(4).optional().describe('Images as data URLs'),
+});
+
+export const steerSchema = z.object({
+  message: z.string().trim().min(1).max(4_000),
 });
 
 export const sessionSchema = z.object({
@@ -18,6 +34,13 @@ export const sessionSchema = z.object({
   preview: z.string().nullable(),
   lastActiveAt: z.string().nullable().describe('ISO time of the last message'),
   running: z.boolean().describe('Whether a reply is being written now'),
+  pinned: z.boolean(),
+  tokens: z.number().describe('Tokens read and written across the session'),
+});
+
+export const toolUseSchema = z.object({
+  name: z.string(),
+  detail: z.string().nullable().describe('What the tool was asked: a query, a URL, a command'),
 });
 
 export const messageSchema = z.object({
@@ -25,7 +48,9 @@ export const messageSchema = z.object({
   role: z.enum(['user', 'assistant']),
   content: z.string(),
   sentAt: z.string().nullable(),
-  tools: z.array(z.string()).describe('Tools the assistant used before writing this message'),
+  tools: z.array(toolUseSchema).describe('Tools the assistant used before writing this message'),
+  thinking: z.string().nullable().describe('The reasoning behind an assistant message'),
+  images: z.number().describe('How many images the message carried'),
 });
 
 export const sessionDetailSchema = sessionSchema.extend({
@@ -39,6 +64,9 @@ export const hermesSessionSchema = z.object({
   preview: z.string().nullish(),
   started_at: z.number().nullish(),
   last_active: z.number().nullish(),
+  pinned: z.boolean().nullish(),
+  input_tokens: z.number().nullish(),
+  output_tokens: z.number().nullish(),
 });
 
 export const hermesSessionListSchema = z.object({ data: z.array(hermesSessionSchema) });
@@ -55,8 +83,15 @@ export const hermesMessageSchema = z.object({
   role: z.string(),
   content: z.union([z.string(), z.array(hermesContentPartSchema)]).nullish(),
   timestamp: z.number().nullish(),
+  reasoning: z.string().nullish(),
   tool_calls: z
-    .array(z.looseObject({ function: z.looseObject({ name: z.string().optional() }).optional() }))
+    .array(
+      z.looseObject({
+        function: z
+          .looseObject({ name: z.string().optional(), arguments: z.string().optional() })
+          .optional(),
+      }),
+    )
     .nullish(),
 });
 

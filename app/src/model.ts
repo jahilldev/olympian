@@ -6,6 +6,22 @@ export type SessionDetail = components['schemas']['SessionDetailDto'];
 
 export type Message = SessionDetail['messages'][number];
 
+export type ToolUse = Message['tools'][number];
+
+export type SessionChanges = components['schemas']['SessionUpdateDto'];
+
+export type FileListing = components['schemas']['FileListingDto'];
+
+export type FileEntry = FileListing['entries'][number];
+
+export type Memory = components['schemas']['MemoryDto'];
+
+export type MemoryStoreName = keyof Memory;
+
+export type MemoryStore = Memory[MemoryStoreName];
+
+export type Skill = components['schemas']['SkillDto'];
+
 export type Job = components['schemas']['JobDto'];
 
 export type JobRun = components['schemas']['JobRunDto'];
@@ -14,7 +30,7 @@ export type JobInput = components['schemas']['JobCreateDto'];
 
 /** One step of a reply in progress, as the server relays it. */
 export type RunEvent =
-  | { type: 'started' }
+  | { type: 'started'; runId: string | null }
   | { type: 'delta'; text: string }
   | { type: 'thinking'; text: string }
   | { type: 'tool'; name: string; status: StepStatus; preview: string | null }
@@ -37,6 +53,24 @@ export interface Draft {
   thinking: string;
   steps: Step[];
   failure: string | null;
+}
+
+/** What a workspace file can be shown as without leaving the app. */
+export type PreviewKind = 'markdown' | 'text' | 'image' | 'none';
+
+export type FilePreview =
+  { kind: 'markdown' | 'text'; text: string } | { kind: 'image'; url: string } | { kind: 'none' };
+
+/** The part of the browser's speech recognition the dictation hook uses. */
+export interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start: () => void;
+  stop: () => void;
 }
 
 export type Theme = 'light' | 'dark';
@@ -95,3 +129,50 @@ export const STARTER_PROMPTS = [
   'Remind me every weekday at 8am to check the calendar',
   'Write a script that renames my photos by date',
 ];
+
+export const MAX_IMAGES = 4;
+
+/** Images are scaled to this longest edge before sending: enough for a model to read a screenshot. */
+export const IMAGE_MAX_EDGE = 1280;
+
+export const IMAGE_QUALITY = 0.82;
+
+/** A text file longer than this is shown cut short; the download has all of it. */
+export const PREVIEW_TEXT_LIMIT = 200_000;
+
+export const COPIED_NOTICE_MS = 1500;
+
+export const TEXT_FILE_EXTENSIONS = [
+  'txt',
+  'json',
+  'csv',
+  'log',
+  'py',
+  'js',
+  'ts',
+  'tsx',
+  'sh',
+  'yaml',
+  'yml',
+  'toml',
+  'html',
+  'css',
+  'xml',
+  'sql',
+];
+
+export const IMAGE_FILE_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+};
+
+export const MEMORY_COPY: Record<MemoryStoreName, { title: string; description: string }> = {
+  user: { title: 'About you', description: 'Who you are and how you like things done.' },
+  notes: {
+    title: 'Notes',
+    description: 'What Achilles has learnt about its work and this machine.',
+  },
+};

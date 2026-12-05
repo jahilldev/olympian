@@ -1,45 +1,67 @@
-import { Link } from 'wouter-preact';
-import type { Session } from '../../model';
-import { shortAge } from '../../utility/time';
+import { useSessionList } from '../../hooks/use-session-list';
+import type { Session, SessionChanges } from '../../model';
 import { Icon } from '../Icon';
+import { SessionRow } from './SessionRow';
 
 interface SessionListProps {
   sessions: Session[];
   activeSessionId: string | null;
+  onUpdate: (sessionId: string, changes: SessionChanges) => void;
+  onDuplicate: (sessionId: string) => void;
   onDelete: (sessionId: string) => void;
 }
 
-export function SessionList({ sessions, activeSessionId, onDelete }: SessionListProps) {
+export function SessionList(props: SessionListProps) {
+  const { sessions, activeSessionId, onUpdate, onDuplicate, onDelete } = props;
+  const list = useSessionList(sessions);
+
   if (sessions.length === 0) {
     return <p class="px-3 py-2 text-sm text-muted">No chats yet.</p>;
   }
 
   return (
-    <ul class="flex flex-col gap-0.5">
-      {sessions.map((session) => (
-        <li key={session.id} class="group relative">
-          <Link
-            href={`/chat/${session.id}`}
-            class={`focus-ring flex items-center gap-2 rounded-lg px-3 py-2 pr-10 text-sm transition-colors hover:bg-raised ${
-              session.id === activeSessionId ? 'bg-raised text-ink' : 'text-ink/80'
-            }`}
-          >
-            {session.running && <span class="dot-pulse size-1.5 shrink-0 rounded-full bg-accent" />}
-            <span class="truncate">{session.title ?? session.preview ?? 'New chat'}</span>
-            <span class="ml-auto shrink-0 text-xs text-muted group-hover:invisible [@media(hover:none)]:invisible">
-              {shortAge(session.lastActiveAt)}
-            </span>
-          </Link>
-          <button
-            type="button"
-            class="focus-ring absolute top-1/2 right-1.5 hidden -translate-y-1/2 rounded-md p-1.5 text-muted hover:text-danger group-hover:block focus-visible:block [@media(hover:none)]:block"
-            aria-label={`Delete ${session.title ?? 'chat'}`}
-            onClick={() => onDelete(session.id)}
-          >
-            <Icon name="trash" class="size-4" />
-          </button>
-        </li>
-      ))}
-    </ul>
+    <div class="flex flex-col gap-1.5">
+      <label class="mx-1 flex items-center gap-2 rounded-lg bg-raised px-2.5 text-muted focus-within:text-ink">
+        <Icon name="search" class="size-4 shrink-0" />
+        <input
+          type="search"
+          class="min-w-0 flex-1 bg-transparent py-1.5 text-sm text-ink outline-none placeholder:text-muted"
+          placeholder="Search chats"
+          aria-label="Search chats"
+          value={list.search}
+          onInput={(event) => list.setSearch(event.currentTarget.value)}
+        />
+      </label>
+      {list.visible.length === 0 && <p class="px-3 py-2 text-sm text-muted">No chats match.</p>}
+      <ul class="flex flex-col gap-0.5">
+        {list.visible.map((session) => (
+          <SessionRow
+            key={session.id}
+            session={session}
+            active={session.id === activeSessionId}
+            actionsOpen={list.openSessionId === session.id}
+            renaming={list.renamingSessionId === session.id}
+            onToggleActions={() => list.toggleActions(session.id)}
+            onStartRenaming={() => list.startRenaming(session.id)}
+            onRename={(title) => {
+              list.stopRenaming();
+
+              if (title && title !== session.title) {
+                onUpdate(session.id, { title });
+              }
+            }}
+            onPin={() => {
+              list.closeActions();
+              onUpdate(session.id, { pinned: !session.pinned });
+            }}
+            onDuplicate={() => {
+              list.closeActions();
+              onDuplicate(session.id);
+            }}
+            onDelete={() => onDelete(session.id)}
+          />
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -40,6 +40,10 @@ describe('Achilles API over a stub Hermes', () => {
     process.env.HERMES_API_URL = hermes.url;
     process.env.HERMES_API_KEY = API_KEY;
     process.env.HERMES_HOME = hermesHome;
+    process.env.WORKSPACE_DIR = await mkdtemp(join(tmpdir(), 'achilles-workspace-'));
+    await mkdir(join(process.env.WORKSPACE_DIR, 'reports'));
+    await writeFile(join(process.env.WORKSPACE_DIR, 'reports', 'week.md'), '# Week');
+    await symlink('/etc/hostname', join(process.env.WORKSPACE_DIR, 'way-out'));
     process.env.DATA_DIR = await mkdtemp(join(tmpdir(), 'achilles-data-'));
     process.env.VAPID_PUBLIC_KEY = '';
     process.env.ALLOWED_LOGINS = '';
@@ -71,6 +75,8 @@ describe('Achilles API over a stub Hermes', () => {
         preview: 'Weather in Leeds?',
         lastActiveAt: '2027-01-15T08:00:00.000Z',
         running: false,
+        pinned: false,
+        tokens: 1500,
       },
     ]);
 
@@ -104,12 +110,18 @@ describe('Achilles API over a stub Hermes', () => {
       .send({ message: 'Again' })
       .expect(409);
 
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/steer')
+      .send({ message: 'Use Celsius' })
+      .expect(204);
+    expect(hermes.requests).toContain('POST /v1/runs/run_1/steer');
+
     const lateViewer = runEvents(baseUrl, 'api_1');
 
     setTimeout(() => hermes.finishStream(), 50);
 
     expect(await lateViewer).toEqual([
-      { type: 'started' },
+      { type: 'started', runId: 'run_1' },
       { type: 'tool', name: 'web_search', status: 'started', preview: 'leeds weather' },
       { type: 'delta', text: 'Rain ' },
       { type: 'delta', text: 'until noon.' },
@@ -121,6 +133,74 @@ describe('Achilles API over a stub Hermes', () => {
 
     expect(afterwards.body.running).toBe(false);
     expect(await runEvents(baseUrl, 'api_1')).toEqual([]);
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/steer')
+      .send({ message: 'Too late' })
+      .expect(409);
+  });
+
+  it('pins and duplicates a session, and refuses an image that is not one', async () => {
+    const pinned = await request(baseUrl)
+      .patch('/api/chat/sessions/api_1')
+      .send({ pinned: true })
+      .expect(200);
+
+    expect(pinned.body.id).toBe('api_1');
+    await request(baseUrl).post('/api/chat/sessions/api_1/duplicate').expect(201);
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/messages')
+      .send({ message: 'Look', images: ['data:text/html;base64,PGI+'] })
+      .expect(400);
+  });
+
+  it('lists the workspace, downloads a file, and keeps a reader inside it', async () => {
+    const root = await request(baseUrl).get('/api/files').expect(200);
+
+    expect(root.body.entries.map((entry: { name: string }) => entry.name)).toContain('reports');
+
+    const folder = await request(baseUrl).get('/api/files?path=reports').expect(200);
+
+    expect(folder.body.entries).toMatchObject([
+      { name: 'week.md', path: 'reports/week.md', size: 6 },
+    ]);
+
+    const download = await request(baseUrl)
+      .get('/api/files/content?path=reports/week.md')
+      .expect(200);
+
+    expect(download.headers['content-disposition']).toContain('attachment');
+    expect(download.headers['content-type']).toBe('application/octet-stream');
+    await request(baseUrl).get('/api/files/content?path=../../etc/hostname').expect(404);
+    await request(baseUrl).get('/api/files/content?path=way-out').expect(404);
+    await request(baseUrl).get('/api/files?path=%2Fetc').expect(404);
+  });
+
+  it('reads memory as empty, saves entries in the file Hermes reads, and holds the limit', async () => {
+    const empty = await request(baseUrl).get('/api/memory').expect(200);
+
+    expect(empty.body.user).toEqual({ entries: [], used: 0, limit: 1375 });
+
+    const saved = await request(baseUrl)
+      .put('/api/memory')
+      .send({ store: 'user', entries: ['Lives in Somerset', 'Prefers short answers'] })
+      .expect(200);
+
+    expect(saved.body.user.entries).toHaveLength(2);
+    expect(await readFile(join(process.env.HERMES_HOME!, 'memories', 'USER.md'), 'utf8')).toBe(
+      'Lives in Somerset\n§\nPrefers short answers',
+    );
+    await request(baseUrl)
+      .put('/api/memory')
+      .send({ store: 'user', entries: ['x'.repeat(1400)] })
+      .expect(400);
+  });
+
+  it('lists the installed skills', async () => {
+    const skills = await request(baseUrl).get('/api/skills').expect(200);
+
+    expect(skills.body).toEqual([
+      { name: 'arxiv', description: 'Search papers', category: 'research' },
+    ]);
   });
 
   it('stops a run by closing its connection to Hermes', async () => {

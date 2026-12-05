@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Link, useLocation } from 'wouter-preact';
-import type { Session, Theme } from '../../model';
+import type { Session, SessionChanges, Theme } from '../../model';
 import { Icon } from '../Icon';
 import { SessionList } from '../SessionList';
 import { StatusDot } from '../StatusDot';
@@ -14,6 +14,8 @@ interface ShellProps {
   reachable: boolean | null;
   theme: Theme;
   onToggleTheme: () => void;
+  onUpdateSession: (sessionId: string, changes: SessionChanges) => void;
+  onDuplicateSession: (sessionId: string) => void;
   onDeleteSession: (sessionId: string) => void;
   children: ComponentChildren;
 }
@@ -55,12 +57,15 @@ export function Shell(props: ShellProps) {
             label="Schedule"
             active={location.startsWith('/schedule')}
           />
+          <NavLink href="/files" icon="folder" label="Files" active={location === '/files'} />
         </nav>
         <p class="px-5 pt-5 pb-1.5 text-xs font-medium tracking-wide text-muted uppercase">Chats</p>
         <div class="min-h-0 flex-1 overflow-y-auto px-2">
           <SessionList
             sessions={sessions}
             activeSessionId={activeSessionId}
+            onUpdate={props.onUpdateSession}
+            onDuplicate={props.onDuplicateSession}
             onDelete={onDeleteSession}
           />
         </div>
@@ -69,7 +74,7 @@ export function Shell(props: ShellProps) {
             href="/settings"
             icon="settings"
             label="Settings"
-            active={location === '/settings'}
+            active={location.startsWith('/settings')}
           />
         </nav>
       </aside>

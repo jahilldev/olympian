@@ -3,13 +3,16 @@ import {
   messageSendSchema,
   sessionCreateSchema,
   sessionDetailSchema,
-  sessionRenameSchema,
+  sessionUpdateSchema,
+  steerSchema,
   sessionSchema,
 } from './chat.schema.js';
 
 export class SessionCreateDto extends createZodDto(sessionCreateSchema) {}
 
-export class SessionRenameDto extends createZodDto(sessionRenameSchema) {}
+export class SessionUpdateDto extends createZodDto(sessionUpdateSchema) {}
+
+export class SteerDto extends createZodDto(steerSchema) {}
 
 export class MessageSendDto extends createZodDto(messageSendSchema) {}
 

@@ -32,6 +32,7 @@ export function JobCard({ job, onPause, onResume, onRunNow }: JobCardProps) {
         <p class="truncate text-sm text-muted">
           {job.schedule}
           {job.nextRunAt && !job.paused && ` · next ${dateTime(job.nextRunAt)}`}
+          {job.repeat !== null && ` · ${job.runsCompleted} of ${job.repeat} runs`}
         </p>
       </Link>
       <button

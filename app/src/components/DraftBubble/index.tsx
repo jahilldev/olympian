@@ -19,10 +19,21 @@ export function DraftBubble({ draft }: DraftBubbleProps) {
           ))}
         </ul>
       )}
+      {draft.thinking && (
+        <details class="group text-xs text-muted">
+          <summary class="focus-ring flex cursor-pointer list-none items-center gap-1 rounded-md py-0.5 hover:text-ink [&::-webkit-details-marker]:hidden">
+            <Icon name="chevron" class="size-3 transition-transform group-open:rotate-90" />
+            Thinking
+          </summary>
+          <p class="mt-1.5 ml-1.5 border-l border-line pl-3 leading-relaxed whitespace-pre-wrap">
+            {draft.thinking}
+          </p>
+        </details>
+      )}
       {waiting && (
         <p class="flex items-center gap-2 text-sm text-muted">
           <span class="dot-pulse size-2 rounded-full bg-accent" />
-          {draft.thinking ? 'Thinking' : 'Working'}
+          Working
         </p>
       )}
       {draft.text && <Markdown text={draft.text} />}

@@ -34,7 +34,13 @@ describe('applyRunEvent', () => {
     const halfWritten = draftAfter([{ type: 'delta', text: 'Rain ' }]);
 
     expect(
-      draftAfter([{ type: 'started' }, { type: 'delta', text: 'Rain ' }], halfWritten).text,
+      draftAfter(
+        [
+          { type: 'started', runId: null },
+          { type: 'delta', text: 'Rain ' },
+        ],
+        halfWritten,
+      ).text,
     ).toBe('Rain ');
   });
 
@@ -66,8 +72,13 @@ describe('toolLabel', () => {
 
 describe('toolsSummary', () => {
   it('names each kind of work once', () => {
-    expect(toolsSummary(['web_search', 'web_fetch', 'web_extract', 'web_search'])).toBe(
-      'Searching the web · Reading a page',
-    );
+    expect(
+      toolsSummary(
+        ['web_search', 'web_fetch', 'web_extract', 'web_search'].map((name) => ({
+          name,
+          detail: null,
+        })),
+      ),
+    ).toBe('Searching the web · Reading a page');
   });
 });

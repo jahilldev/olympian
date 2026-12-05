@@ -14,6 +14,9 @@ server and never keeps a copy.
 | Scheduled jobs, and when they run | Hermes (`cron/jobs.json`)                               | `schedule/query/*.hermes.ts`     |
 | What a job's run produced         | Hermes (`cron/output/<job>/<time>.md`)                  | `ScheduleService.listRuns`       |
 | A reply while it is being written | `ChatService`, which holds the connection to Hermes     | `GET /api/chat/sessions/:id/run` |
+| What is remembered between chats  | Hermes (`memories/MEMORY.md`, `USER.md`)                | `MemoryService`                  |
+| Installed skills                  | Hermes                                                  | `skills/query/*.hermes.ts`       |
+| Files the assistant writes        | The sandbox's workspace (`WORKSPACE_DIR`)               | `FilesService`, read-only        |
 | Which devices are notified        | `NotifyService` (`data/push-subscriptions.json`)        | `NotifyService.send`             |
 | Model, tools, sandbox, search     | `hermes/config.yaml` and `.env`, rendered by `setup.sh` | Hermes                           |
 

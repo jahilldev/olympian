@@ -6,6 +6,7 @@ import {
   type Draft,
   type RunEvent,
   type Step,
+  type ToolUse,
 } from '../model';
 
 /**
@@ -66,7 +67,7 @@ export function toolLabel(toolName: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** Tool names as one line of what was done, each label once, in the order first used. */
-export function toolsSummary(toolNames: string[]): string {
-  return [...new Set(toolNames.map(toolLabel))].join(' · ');
+/** The tools a reply used as one line of what was done, each label once, in the order first used. */
+export function toolsSummary(tools: ToolUse[]): string {
+  return [...new Set(tools.map((tool) => toolLabel(tool.name)))].join(' · ');
 }

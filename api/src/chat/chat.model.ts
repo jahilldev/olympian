@@ -6,13 +6,19 @@ import type {
   messageSchema,
   messageSendSchema,
   sessionCreateSchema,
-  sessionRenameSchema,
+  sessionUpdateSchema,
+  steerSchema,
+  toolUseSchema,
   sessionSchema,
 } from './chat.schema.js';
 
 export type SessionCreateInput = z.infer<typeof sessionCreateSchema>;
 
-export type SessionRenameInput = z.infer<typeof sessionRenameSchema>;
+export type SessionUpdateInput = z.infer<typeof sessionUpdateSchema>;
+
+export type SteerInput = z.infer<typeof steerSchema>;
+
+export type ToolUse = z.infer<typeof toolUseSchema>;
 
 export type MessageSendInput = z.infer<typeof messageSendSchema>;
 
@@ -26,7 +32,7 @@ export type HermesSession = z.infer<typeof hermesSessionSchema>;
 
 /** One step of a reply in progress, as the PWA receives it. */
 export type RunEvent =
-  | { type: 'started' }
+  | { type: 'started'; runId: string | null }
   | { type: 'delta'; text: string }
   | { type: 'thinking'; text: string }
   | { type: 'tool'; name: string; status: ToolStatus; preview: string | null }
@@ -47,6 +53,8 @@ export interface ActiveRun {
   events: ReplaySubject<RunEvent>;
   abort: AbortController;
   viewers: number;
+  /** Hermes' id for the run, known once it starts; steering is addressed to it. */
+  runId: string | null;
 }
 
 export const SESSION_LIST_LIMIT = 100;
@@ -59,3 +67,24 @@ export const CHAT_SESSION_SOURCE = 'api_server';
 export const THINKING_TOOL_NAME = '_thinking';
 
 export const DEFAULT_NOTIFICATION_TITLE = 'Achilles replied';
+
+/** The argument that says most about a tool call, looked for in this order. */
+export const TOOL_DETAIL_ARGUMENTS = [
+  'query',
+  'url',
+  'command',
+  'path',
+  'prompt',
+  'goal',
+  'action',
+  'code',
+];
+
+export const TOOL_DETAIL_LENGTH = 140;
+
+/** The line Hermes leaves where an image was attached, and the bracketed caption that follows it. */
+export const ATTACHED_IMAGE_PATTERN = /\n*\[Image attached at: [^\]\n]+\](?:\n\[[^\]\n]*\])?/g;
+
+/** A note steered into a run, as Hermes stores it: wrapped in markers that explain it to the model. */
+export const STEER_NOTE_PATTERN =
+  /^\[OUT-OF-BAND USER MESSAGE[^\]]*\]\n([\s\S]*?)\n\[\/OUT-OF-BAND USER MESSAGE\]\s*$/;

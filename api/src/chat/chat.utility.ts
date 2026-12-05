@@ -1,5 +1,10 @@
 import {
   THINKING_TOOL_NAME,
+  ATTACHED_IMAGE_PATTERN,
+  STEER_NOTE_PATTERN,
+  TOOL_DETAIL_ARGUMENTS,
+  TOOL_DETAIL_LENGTH,
+  type ToolUse,
   type HermesMessage,
   type Message,
   type RunEvent,
@@ -57,7 +62,7 @@ export function runEvent(serverSentEvent: ServerSentEvent): RunEvent | null {
 
   switch (serverSentEvent.event) {
     case 'run.started':
-      return { type: 'started' };
+      return { type: 'started', runId: text(payload.run_id) || null };
     case 'assistant.delta':
       return { type: 'delta', text: text(payload.delta) };
     case 'tool.progress':
@@ -113,17 +118,24 @@ function text(value: unknown): string {
  */
 export function conversationMessages(transcript: HermesMessage[]): Message[] {
   const messages: Message[] = [];
-  let toolsSinceLastReply: string[] = [];
+  let toolsSinceLastReply: ToolUse[] = [];
+  let thinkingSinceLastReply: string[] = [];
 
   for (const row of transcript) {
     if (row.role !== 'user' && row.role !== 'assistant') {
       continue;
     }
 
-    const content = messageText(row.content);
+    const written =
+      row.role === 'user' ? userMessage(row) : { content: messageText(row.content), images: 0 };
+    const { content } = written;
 
     if (row.role === 'assistant') {
-      toolsSinceLastReply.push(...toolNames(row));
+      toolsSinceLastReply.push(...toolUses(row));
+
+      if (row.reasoning?.trim()) {
+        thinkingSinceLastReply.push(row.reasoning.trim());
+      }
     }
 
     if (!content.trim()) {
@@ -136,10 +148,13 @@ export function conversationMessages(transcript: HermesMessage[]): Message[] {
       content,
       sentAt: isoTime(row.timestamp),
       tools: row.role === 'assistant' ? toolsSinceLastReply : [],
+      thinking: row.role === 'assistant' ? thinkingSinceLastReply.join('\n\n') || null : null,
+      images: written.images,
     });
 
     if (row.role === 'assistant') {
       toolsSinceLastReply = [];
+      thinkingSinceLastReply = [];
     }
   }
 
@@ -154,8 +169,65 @@ function messageText(content: HermesMessage['content']): string {
   return (content ?? []).map((part) => part.text ?? '').join('');
 }
 
-function toolNames(row: HermesMessage): string[] {
-  return (row.tool_calls ?? []).flatMap((toolCall) => toolCall.function?.name ?? []);
+/**
+ * A user's message as they wrote it. Hermes keeps an attached image as a line naming where it
+ * saved the file, with a caption line after it, and wraps a note added mid-reply in markers; the
+ * message is shown without either, and the images are counted.
+ */
+export function userMessage(row: HermesMessage): { content: string; images: number } {
+  const storedText = messageText(row.content);
+  const attachedImages = storedText.match(ATTACHED_IMAGE_PATTERN) ?? [];
+  const steerNote = STEER_NOTE_PATTERN.exec(storedText);
+
+  return {
+    content: (steerNote?.[1] ?? storedText.replace(ATTACHED_IMAGE_PATTERN, '')).trim(),
+    images: attachedImages.length + imageCount(row.content),
+  };
+}
+
+function imageCount(content: HermesMessage['content']): number {
+  return Array.isArray(content) ? content.filter((part) => part.type === 'image_url').length : 0;
+}
+
+function toolUses(row: HermesMessage): ToolUse[] {
+  return (row.tool_calls ?? []).flatMap((toolCall) =>
+    toolCall.function?.name
+      ? { name: toolCall.function.name, detail: toolDetail(toolCall.function.arguments) }
+      : [],
+  );
+}
+
+/**
+ * One line saying what a tool was asked, from its JSON arguments: the first of the telling
+ * arguments (a query, a URL, a command) that is present, cut to a line.
+ */
+export function toolDetail(argumentsJson: string | undefined): string | null {
+  const toolArguments = parsePayload(argumentsJson ?? '');
+  const tellingArgument = TOOL_DETAIL_ARGUMENTS.find(
+    (name) => typeof toolArguments[name] === 'string' && toolArguments[name],
+  );
+
+  if (!tellingArgument) {
+    return null;
+  }
+
+  const detail = String(toolArguments[tellingArgument]).replace(/\s+/g, ' ').trim();
+
+  return detail.length > TOOL_DETAIL_LENGTH
+    ? `${detail.slice(0, TOOL_DETAIL_LENGTH - 1)}…`
+    : detail;
+}
+
+/** A message for Hermes: plain text, or text and images as OpenAI content parts. */
+export function messageContent(message: string, images: string[] = []): unknown {
+  if (images.length === 0) {
+    return message;
+  }
+
+  return [
+    { type: 'text', text: message },
+    ...images.map((image) => ({ type: 'image_url', image_url: { url: image } })),
+  ];
 }
 
 /** Hermes stores times as epoch seconds. */

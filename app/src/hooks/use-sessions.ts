@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
-import type { Session } from '../model';
-import { deleteSession, listSessions } from '../service';
+import type { Session, SessionChanges } from '../model';
+import { deleteSession, duplicateSession, listSessions, updateSession } from '../service';
 
 export function useSessions() {
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -22,9 +22,33 @@ export function useSessions() {
     [refresh],
   );
 
+  /** Renames or pins a session; the list shows the change at once and settles on the server's answer. */
+  const update = useCallback(
+    async (sessionId: string, changes: SessionChanges) => {
+      setSessions((current) =>
+        current.map((session) => (session.id === sessionId ? { ...session, ...changes } : session)),
+      );
+      await updateSession(sessionId, changes);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  /** Copies a session and resolves with the copy's id, or null when it could not be made. */
+  const duplicate = useCallback(
+    async (sessionId: string): Promise<string | null> => {
+      const { data } = await duplicateSession(sessionId);
+
+      await refresh();
+
+      return data?.id ?? null;
+    },
+    [refresh],
+  );
+
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  return { sessions, refresh, remove };
+  return { sessions, refresh, remove, update, duplicate };
 }

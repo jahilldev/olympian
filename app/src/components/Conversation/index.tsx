@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { useConversation } from '../../hooks/use-conversation';
+import { useCopied } from '../../hooks/use-copied';
+import { useReadAloud } from '../../hooks/use-read-aloud';
 import { Composer } from '../Composer';
 import { DraftBubble } from '../DraftBubble';
 import { MessageBubble } from '../MessageBubble';
@@ -13,13 +15,15 @@ interface ConversationProps {
 
 export function Conversation({ sessionId, onCreated, onReplied }: ConversationProps) {
   const conversation = useConversation({ sessionId, onCreated, onReplied });
-  const { messages, draft, loading, error, running, send, stop } = conversation;
+  const { messages, draft, steers, loading, error, running, send, steer, stop } = conversation;
+  const { copiedId, copy } = useCopied();
+  const readAloud = useReadAloud();
   const end = useRef<HTMLDivElement>(null);
   const empty = messages.length === 0 && !draft && !loading;
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
-  }, [messages, draft]);
+  }, [messages, draft, steers]);
 
   return (
     <div class="flex min-h-0 flex-1 flex-col">
@@ -29,9 +33,28 @@ export function Conversation({ sessionId, onCreated, onReplied }: ConversationPr
         ) : (
           <div class="mx-auto flex max-w-2xl flex-col gap-6 py-6">
             {messages.map((message) => (
-              <MessageBubble key={message.id} message={message} />
+              <MessageBubble
+                key={message.id}
+                message={message}
+                copied={copiedId === message.id}
+                speaking={readAloud.speakingId === message.id}
+                onCopy={() => void copy(message.id, message.content)}
+                onReadAloud={
+                  readAloud.supported
+                    ? () => readAloud.toggle(message.id, message.content)
+                    : undefined
+                }
+              />
             ))}
             {draft && <DraftBubble draft={draft} />}
+            {steers.map((note, index) => (
+              <div key={index} class="flex flex-col items-end gap-1">
+                <div class="max-w-[85%] rounded-2xl rounded-br-md border border-dashed border-line px-4 py-2 text-sm leading-relaxed whitespace-pre-wrap">
+                  {note}
+                </div>
+                <p class="text-xs text-muted">Added while working</p>
+              </div>
+            ))}
             <div ref={end} />
           </div>
         )}
@@ -39,7 +62,7 @@ export function Conversation({ sessionId, onCreated, onReplied }: ConversationPr
       <div class="pb-safe px-3">
         <div class="mx-auto max-w-2xl pb-3">
           {error && <p class="px-2 pb-2 text-sm text-danger">{error}</p>}
-          <Composer running={running} onSend={send} onStop={stop} />
+          <Composer running={running} onSend={send} onSteer={steer} onStop={stop} />
         </div>
       </div>
     </div>

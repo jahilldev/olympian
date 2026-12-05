@@ -2,6 +2,7 @@ import { ConflictException, Injectable, Logger, NotFoundException } from '@nestj
 import { EMPTY, Observable, ReplaySubject, finalize } from 'rxjs';
 import { NotifyService } from '../notify/notify.service.js';
 import { notificationBody } from '../notify/notify.utility.js';
+import { messageContent } from './chat.utility.js';
 import {
   DEFAULT_NOTIFICATION_TITLE,
   type ActiveRun,
@@ -9,8 +10,10 @@ import {
   type RunEvent,
   type Session,
   type SessionCreateInput,
-  type SessionRenameInput,
+  type SessionUpdateInput,
+  type SteerInput,
 } from './chat.model.js';
+import { RunSteerMutation } from './query/run-steer.hermes.js';
 import { SessionChatMutation } from './query/session-chat.hermes.js';
 import { SessionDeleteMutation } from './query/session-delete.hermes.js';
 import { SessionMessagesQuery } from './query/session-messages.hermes.js';
@@ -33,6 +36,7 @@ export class ChatService {
     private readonly sessionDelete: SessionDeleteMutation,
     private readonly sessionMessages: SessionMessagesQuery,
     private readonly sessionChat: SessionChatMutation,
+    private readonly runSteer: RunSteerMutation,
     private readonly notify: NotifyService,
   ) {}
 
@@ -63,10 +67,15 @@ export class ChatService {
     return this.storedSession(sessionId);
   }
 
-  async renameSession(sessionId: string, input: SessionRenameInput): Promise<Session> {
-    await this.sessionWrite.rename(sessionId, input.title);
+  async updateSession(sessionId: string, input: SessionUpdateInput): Promise<Session> {
+    await this.sessionWrite.update(sessionId, input);
 
     return this.storedSession(sessionId);
+  }
+
+  /** Copies a session into a new one that can go a different way. */
+  async duplicateSession(sessionId: string): Promise<Session> {
+    return this.storedSession(await this.sessionWrite.fork(sessionId));
   }
 
   async deleteSession(sessionId: string): Promise<void> {
@@ -90,12 +99,17 @@ export class ChatService {
       events: new ReplaySubject<RunEvent>(),
       abort: new AbortController(),
       viewers: 0,
+      runId: null,
     };
 
     this.activeRuns.set(sessionId, run);
 
     try {
-      const replyEvents = await this.sessionChat.stream(sessionId, input.message, run.abort.signal);
+      const replyEvents = await this.sessionChat.stream(
+        sessionId,
+        messageContent(input.message, input.images),
+        run.abort.signal,
+      );
 
       void this.relayRun({ sessionId, run, replyEvents });
     } catch (error) {
@@ -121,6 +135,22 @@ export class ChatService {
     );
   }
 
+  /**
+   * Hands the running reply a new instruction without stopping it; Hermes reads it before its
+   * next step.
+   *
+   * @throws ConflictException when the session has no run that can be steered.
+   */
+  async steerRun(sessionId: string, input: SteerInput): Promise<void> {
+    const runId = this.activeRuns.get(sessionId)?.runId;
+
+    if (!runId) {
+      throw new ConflictException('Nothing is running in this session');
+    }
+
+    await this.runSteer.steer(runId, input.message);
+  }
+
   /** Stops the session's run, if any. Closing the connection is how Hermes is told to stop. */
   stopRun(sessionId: string): void {
     this.activeRuns.get(sessionId)?.abort.abort();
@@ -136,6 +166,10 @@ export class ChatService {
 
     try {
       for await (const event of replyEvents) {
+        if (event.type === 'started') {
+          run.runId = event.runId;
+        }
+
         if (event.type === 'completed') {
           reply = event.content;
         }

@@ -1,8 +1,10 @@
 import { useState } from 'preact/hooks';
 import { useJobRuns } from '../../hooks/use-job-runs';
+import { useSkills } from '../../hooks/use-skills';
 import { SCHEDULE_EXAMPLES, type Job, type JobInput } from '../../model';
 import { Icon } from '../Icon';
 import { JobRuns } from '../JobRuns';
+import { JobOptions } from './JobOptions';
 
 interface JobEditorProps {
   /** The job being edited, or null for a new one. */
@@ -19,6 +21,9 @@ export function JobEditor({ job, error, onSave, onDelete }: JobEditorProps) {
   const [name, setName] = useState(job?.name ?? '');
   const [schedule, setSchedule] = useState(job?.schedule ?? '');
   const [prompt, setPrompt] = useState(job?.prompt ?? '');
+  const [repeat, setRepeat] = useState(job?.repeat ? String(job.repeat) : '');
+  const [skills, setSkills] = useState(job?.skills ?? []);
+  const installedSkills = useSkills();
   const runs = useJobRuns(job?.id ?? null, job?.lastRunAt ?? null);
   const complete = name.trim() && schedule.trim() && prompt.trim();
 
@@ -29,7 +34,13 @@ export function JobEditor({ job, error, onSave, onDelete }: JobEditorProps) {
           class="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            onSave({ name: name.trim(), schedule: schedule.trim(), prompt: prompt.trim() });
+            onSave({
+              name: name.trim(),
+              schedule: schedule.trim(),
+              prompt: prompt.trim(),
+              skills,
+              ...(Number(repeat) >= 1 ? { repeat: Math.floor(Number(repeat)) } : {}),
+            });
           }}
         >
           <label class="flex flex-col gap-1.5 text-sm font-medium">
@@ -73,6 +84,14 @@ export function JobEditor({ job, error, onSave, onDelete }: JobEditorProps) {
               onInput={(event) => setPrompt(event.currentTarget.value)}
             />
           </label>
+          <JobOptions
+            repeat={repeat}
+            skills={skills}
+            installedSkills={installedSkills ?? []}
+            runsCompleted={job?.runsCompleted ?? 0}
+            onRepeat={setRepeat}
+            onSkills={setSkills}
+          />
           {error && <p class="text-sm text-danger">{error}</p>}
           <div class="flex items-center gap-2">
             <button

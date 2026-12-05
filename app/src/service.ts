@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch';
-import type { JobInput, RunEvent } from './model';
+import type { JobInput, MemoryStoreName, RunEvent, SessionChanges } from './model';
 import type { paths } from './schema';
 import { serverSentEvents } from './utility/stream';
 
@@ -32,10 +32,16 @@ export function getSession(sessionId: string) {
   return client.GET('/api/chat/sessions/{sessionId}', { params: { path: { sessionId } } });
 }
 
-export function renameSession(sessionId: string, title: string) {
+export function updateSession(sessionId: string, changes: SessionChanges) {
   return client.PATCH('/api/chat/sessions/{sessionId}', {
     params: { path: { sessionId } },
-    body: { title },
+    body: changes,
+  });
+}
+
+export function duplicateSession(sessionId: string) {
+  return client.POST('/api/chat/sessions/{sessionId}/duplicate', {
+    params: { path: { sessionId } },
   });
 }
 
@@ -43,8 +49,15 @@ export function deleteSession(sessionId: string) {
   return client.DELETE('/api/chat/sessions/{sessionId}', { params: { path: { sessionId } } });
 }
 
-export function sendMessage(sessionId: string, message: string) {
+export function sendMessage(sessionId: string, message: string, images: string[]) {
   return client.POST('/api/chat/sessions/{sessionId}/messages', {
+    params: { path: { sessionId } },
+    body: images.length > 0 ? { message, images } : { message },
+  });
+}
+
+export function steerRun(sessionId: string, message: string) {
+  return client.POST('/api/chat/sessions/{sessionId}/steer', {
     params: { path: { sessionId } },
     body: { message },
   });
@@ -119,4 +132,35 @@ export function savePushSubscription(subscription: PushSubscriptionJSON) {
 
 export function removePushSubscription(endpoint: string) {
   return client.DELETE('/api/notify/subscriptions', { body: { endpoint } });
+}
+
+export function listFiles(path: string) {
+  return client.GET('/api/files', { params: { query: { path } } });
+}
+
+export function fileUrl(path: string): string {
+  return `/api/files/content?path=${encodeURIComponent(path)}`;
+}
+
+/** A workspace file's bytes. The route answers with a download, which the OpenAPI client cannot read. */
+export async function getFileContent(path: string, signal: AbortSignal): Promise<Blob> {
+  const response = await fetch(fileUrl(path), { signal });
+
+  if (!response.ok) {
+    throw new Error(`The file answered ${response.status}`);
+  }
+
+  return response.blob();
+}
+
+export function getMemory() {
+  return client.GET('/api/memory');
+}
+
+export function saveMemory(store: MemoryStoreName, entries: string[]) {
+  return client.PUT('/api/memory', { body: { store, entries } });
+}
+
+export function listSkills() {
+  return client.GET('/api/skills');
 }

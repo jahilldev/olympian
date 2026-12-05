@@ -1,4 +1,5 @@
 import type { PushState } from '../../model';
+import { SettingsLink } from './SettingsLink';
 import { Icon } from '../Icon';
 import { PUSH_COPY } from './copy';
 
@@ -43,6 +44,18 @@ export function Settings({ reachable, pushState, onEnablePush, onDisablePush }: 
             />
           </button>
         </section>
+        <SettingsLink
+          href="/settings/memory"
+          icon="book"
+          title="Memory"
+          description="What Achilles remembers between chats"
+        />
+        <SettingsLink
+          href="/settings/skills"
+          icon="bolt"
+          title="Skills"
+          description="Know-how it can load for a task"
+        />
         <section class="flex items-center gap-4 rounded-xl border border-line bg-surface p-4">
           <Icon name="chat" class="size-5 shrink-0 text-muted" />
           <div class="min-w-0 flex-1">

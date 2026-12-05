@@ -45,6 +45,8 @@ export class SessionReadQuery {
       title: session.title?.trim() || null,
       preview: session.preview?.trim() || null,
       lastActiveAt: isoTime(session.last_active ?? session.started_at),
+      pinned: session.pinned ?? false,
+      tokens: (session.input_tokens ?? 0) + (session.output_tokens ?? 0),
     }));
   }
 }

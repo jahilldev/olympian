@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { parseSchema } from '../../common/schema.utility.js';
 import { HermesService } from '../../hermes/hermes.service.js';
+import type { SessionUpdateInput } from '../chat.model.js';
 import { hermesSessionEnvelopeSchema } from '../chat.schema.js';
 
 @Injectable()
@@ -17,10 +18,21 @@ export class SessionWriteMutation {
     return this.normaliseResponse(body);
   }
 
-  async rename(sessionId: string, title: string) {
+  /** Changes the session's title or whether it is pinned. */
+  async update(sessionId: string, changes: SessionUpdateInput) {
     const body = await this.hermes.json(`/api/sessions/${encodeURIComponent(sessionId)}`, {
       method: 'PATCH',
-      body: { title },
+      body: changes,
+    });
+
+    return this.normaliseResponse(body);
+  }
+
+  /** Copies the session, messages included, into a new one and returns the copy's id. */
+  async fork(sessionId: string) {
+    const body = await this.hermes.json(`/api/sessions/${encodeURIComponent(sessionId)}/fork`, {
+      method: 'POST',
+      body: {},
     });
 
     return this.normaliseResponse(body);

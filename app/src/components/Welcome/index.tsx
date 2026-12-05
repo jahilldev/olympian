@@ -11,7 +11,8 @@ export function Welcome({ onPick }: WelcomeProps) {
       <div class="flex flex-col gap-1.5">
         <h1 class="font-display text-3xl tracking-tight">What can I do for you?</h1>
         <p class="text-sm text-muted">
-          I can search the web, use a browser, write and run scripts, and do things on a schedule.
+          I can search the web, use a browser, look at images, write and run scripts, and do things
+          on a schedule.
         </p>
       </div>
       <ul class="flex w-full flex-col gap-2">

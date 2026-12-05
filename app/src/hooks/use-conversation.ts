@@ -6,6 +6,7 @@ import {
   followRun,
   getSession,
   sendMessage,
+  steerRun,
   stopRun,
 } from '../service';
 import { applyRunEvent } from '../utility/run';
@@ -19,7 +20,7 @@ interface ConversationOptions {
 }
 
 /**
- * One conversation: its messages, the reply being written, and sending and stopping. The server
+ * One conversation: its messages, the reply being written, and sending, steering and stopping. The server
  * holds the run, so this only watches it: a dropped connection is followed again from the start,
  * and returning to the app reloads whatever happened meanwhile.
  */
@@ -29,6 +30,7 @@ export function useConversation({ sessionId, onCreated, onReplied }: Conversatio
   const [draft, setDraft] = useState<Draft | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [steers, setSteers] = useState<string[]>([]);
   const following = useRef<AbortController | null>(null);
   const sessionIdRef = useRef(sessionId);
 
@@ -89,6 +91,7 @@ export function useConversation({ sessionId, onCreated, onReplied }: Conversatio
       setDraft((current) =>
         current?.failure ? { ...EMPTY_DRAFT, failure: current.failure } : null,
       );
+      setSteers([]);
       onReplied();
     },
     [load, onReplied],
@@ -99,6 +102,7 @@ export function useConversation({ sessionId, onCreated, onReplied }: Conversatio
     following.current?.abort();
     setError(null);
     setDraft(null);
+    setSteers([]);
 
     if (!sessionId) {
       setTitle(null);
@@ -138,7 +142,7 @@ export function useConversation({ sessionId, onCreated, onReplied }: Conversatio
   }, [load, follow]);
 
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, images: string[] = []) => {
       setError(null);
 
       let id = sessionIdRef.current;
@@ -164,11 +168,13 @@ export function useConversation({ sessionId, onCreated, onReplied }: Conversatio
           content: text,
           sentAt: new Date().toISOString(),
           tools: [],
+          thinking: null,
+          images: images.length,
         },
       ]);
       setDraft(EMPTY_DRAFT);
 
-      const { error: sendError } = await sendMessage(id, text);
+      const { error: sendError } = await sendMessage(id, text, images);
 
       if (sendError) {
         setDraft(null);
@@ -186,6 +192,27 @@ export function useConversation({ sessionId, onCreated, onReplied }: Conversatio
     [sessionId, onCreated, follow],
   );
 
+  /** Hands the reply being written a note to take into account, without stopping it. */
+  const steer = useCallback(async (text: string) => {
+    const id = sessionIdRef.current;
+
+    if (!id) {
+      return;
+    }
+
+    setError(null);
+
+    const { error: steerError } = await steerRun(id, text);
+
+    if (steerError) {
+      setError(errorMessage(steerError));
+
+      return;
+    }
+
+    setSteers((current) => [...current, text]);
+  }, []);
+
   const stop = useCallback(async () => {
     if (sessionIdRef.current) {
       await stopRun(sessionIdRef.current);
@@ -199,7 +226,9 @@ export function useConversation({ sessionId, onCreated, onReplied }: Conversatio
     loading,
     error,
     running: draft !== null && !draft.failure,
+    steers,
     send,
+    steer,
     stop,
   };
 }

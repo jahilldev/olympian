@@ -17,6 +17,8 @@ const SESSION = {
   title: 'Leeds weather',
   preview: 'Weather in Leeds?',
   last_active: 1_800_000_000,
+  input_tokens: 1200,
+  output_tokens: 300,
 };
 
 const JOB = {
@@ -73,7 +75,7 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
         });
       case 'POST /api/sessions/api_1/chat/stream': {
         response.writeHead(200, { 'Content-Type': 'text/event-stream' });
-        response.write(frame('run.started', {}));
+        response.write(frame('run.started', { run_id: 'run_1' }));
         response.write(
           frame('tool.started', { tool_name: 'web_search', preview: 'leeds weather' }),
         );
@@ -88,6 +90,17 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
 
         return;
       }
+      case 'POST /v1/runs/run_1/steer':
+        return json(response, 200, { status: 'queued' });
+      case 'PATCH /api/sessions/api_1':
+        return json(response, 200, { session: { ...SESSION, pinned: true } });
+      case 'POST /api/sessions/api_1/fork':
+        return json(response, 200, { session: SESSION });
+      case 'GET /v1/skills':
+        return json(response, 200, {
+          object: 'list',
+          data: [{ name: 'arxiv', description: 'Search papers', category: 'research' }],
+        });
       case 'GET /api/jobs':
         return json(response, 200, { jobs: [JOB] });
       case 'POST /api/jobs':

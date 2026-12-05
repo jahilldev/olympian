@@ -9,6 +9,16 @@ Hermes does the thinking and the work: the conversations, the tools, the memory 
 scheduler are all its own. Achilles adds what Hermes does not have: an app for a phone, replies
 that keep being written while the phone is locked, and a notification when one is ready.
 
+In the app you can:
+
+- chat, with images attached, by typing or by voice, and have a reply read aloud
+- add a note to a reply while it is being written, or stop it
+- open what went into a reply: its reasoning and each tool it used
+- search, rename, pin, duplicate and delete chats
+- schedule tasks, limit how many times one runs, and give it skills to load
+- browse and download the files the assistant writes to its workspace
+- read and edit what it remembers between chats, and see the skills it has
+
 ```
  phone (PWA) ──HTTPS, Tailscale──▶ Achilles server ──▶ Hermes gateway ──▶ model server
                                     127.0.0.1:3040      127.0.0.1:8642     (Lemonade)

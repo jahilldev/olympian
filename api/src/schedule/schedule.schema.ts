@@ -10,6 +10,12 @@ export const jobCreateSchema = z.object({
       'Hermes schedule text: "every 2h", "every monday 9am", "0 9 * * *", "30m" or an ISO time',
     ),
   prompt: z.string().trim().min(1).max(5000),
+  repeat: z.number().int().min(1).max(1000).optional().describe('Stop after this many runs'),
+  skills: z
+    .array(z.string().min(1).max(100))
+    .max(10)
+    .optional()
+    .describe('Skills loaded for the run'),
 });
 
 export const jobUpdateSchema = jobCreateSchema.partial();
@@ -24,6 +30,9 @@ export const jobSchema = z.object({
   lastRunAt: z.string().nullable(),
   lastStatus: z.string().nullable(),
   lastError: z.string().nullable(),
+  repeat: z.number().nullable().describe('How many runs the job stops after; null runs for good'),
+  runsCompleted: z.number(),
+  skills: z.array(z.string()),
 });
 
 export const jobRunSchema = z.object({
@@ -42,6 +51,8 @@ export const hermesJobSchema = z.object({
   last_run_at: z.string().nullish(),
   last_status: z.string().nullish(),
   last_error: z.string().nullish(),
+  repeat: z.object({ times: z.number().nullish(), completed: z.number().nullish() }).nullish(),
+  skills: z.array(z.string()).nullish(),
 });
 
 export const hermesJobListSchema = z.object({ jobs: z.array(hermesJobSchema) });

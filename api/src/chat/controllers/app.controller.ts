@@ -25,7 +25,8 @@ import {
   SessionCreateDto,
   SessionDetailDto,
   SessionDto,
-  SessionRenameDto,
+  SessionUpdateDto,
+  SteerDto,
 } from '../chat.dto.js';
 import { ChatService } from '../chat.service.js';
 
@@ -54,11 +55,17 @@ export class ChatAppController {
 
   @Patch(':sessionId')
   @ApiOkResponse({ type: SessionDto })
-  rename(
+  update(
     @Param('sessionId') sessionId: string,
-    @Body() body: SessionRenameDto,
+    @Body() body: SessionUpdateDto,
   ): Promise<SessionDto> {
-    return this.chat.renameSession(sessionId, body);
+    return this.chat.updateSession(sessionId, body);
+  }
+
+  @Post(':sessionId/duplicate')
+  @ApiCreatedResponse({ type: SessionDto })
+  duplicate(@Param('sessionId') sessionId: string): Promise<SessionDto> {
+    return this.chat.duplicateSession(sessionId);
   }
 
   @Delete(':sessionId')
@@ -73,6 +80,13 @@ export class ChatAppController {
   @ApiAcceptedResponse({ description: 'The reply has started; follow it on the run stream' })
   async send(@Param('sessionId') sessionId: string, @Body() body: MessageSendDto): Promise<void> {
     await this.chat.sendMessage(sessionId, body);
+  }
+
+  @Post(':sessionId/steer')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  async steer(@Param('sessionId') sessionId: string, @Body() body: SteerDto): Promise<void> {
+    await this.chat.steerRun(sessionId, body);
   }
 
   @Post(':sessionId/stop')

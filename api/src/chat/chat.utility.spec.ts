@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { HermesMessage, ServerSentEvent } from './chat.model.js';
-import { conversationMessages, runEvent, serverSentEvents } from './chat.utility.js';
+import {
+  conversationMessages,
+  messageContent,
+  toolDetail,
+  userMessage,
+  runEvent,
+  serverSentEvents,
+} from './chat.utility.js';
 
 function streamOf(chunks: string[]): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -92,7 +99,11 @@ describe('conversationMessages', () => {
       hermesMessage({
         id: 2,
         content: '',
-        tool_calls: [{ function: { name: 'web_search' } }, { function: { name: 'web_fetch' } }],
+        reasoning: 'They want today.',
+        tool_calls: [
+          { function: { name: 'web_search', arguments: '{"query":"leeds weather"}' } },
+          { function: { name: 'web_fetch' } },
+        ],
       }),
       hermesMessage({ id: 3, role: 'tool', content: '{"results":[]}' }),
       hermesMessage({ id: 4, content: [{ type: 'text', text: 'Rain until noon.' }] }),
@@ -105,14 +116,86 @@ describe('conversationMessages', () => {
         content: 'Weather in Leeds?',
         sentAt: '2027-01-15T08:00:00.000Z',
         tools: [],
+        thinking: null,
+        images: 0,
       },
       {
         id: '4',
         role: 'assistant',
         content: 'Rain until noon.',
         sentAt: '2027-01-15T08:00:00.000Z',
-        tools: ['web_search', 'web_fetch'],
+        tools: [
+          { name: 'web_search', detail: 'leeds weather' },
+          { name: 'web_fetch', detail: null },
+        ],
+        thinking: 'They want today.',
+        images: 0,
       },
+    ]);
+  });
+
+  it('counts the images a message carried', () => {
+    const [message] = conversationMessages([
+      hermesMessage({
+        id: 1,
+        role: 'user',
+        content: [
+          { type: 'text', text: 'What is this?' },
+          { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } },
+        ],
+      }),
+    ]);
+
+    expect(message).toMatchObject({ content: 'What is this?', images: 1 });
+  });
+});
+
+describe('userMessage', () => {
+  it('shows a message without the line Hermes leaves for an attached image, and counts it', () => {
+    const stored = hermesMessage({
+      role: 'user',
+      content:
+        'What is this?\n\n[Image attached at: /home/a/.hermes/cache/api_9f.png]\n[screenshot]',
+    });
+
+    expect(userMessage(stored)).toEqual({ content: 'What is this?', images: 1 });
+  });
+
+  it('unwraps a note added while a reply was being written', () => {
+    const stored = hermesMessage({
+      role: 'user',
+      content:
+        '[OUT-OF-BAND USER MESSAGE — a direct message from the user, delivered once]\nUse Celsius.\n[/OUT-OF-BAND USER MESSAGE]',
+    });
+
+    expect(userMessage(stored)).toEqual({ content: 'Use Celsius.', images: 0 });
+  });
+
+  it('leaves square brackets a person typed alone', () => {
+    const stored = hermesMessage({ role: 'user', content: 'Fix [this] please' });
+
+    expect(userMessage(stored).content).toBe('Fix [this] please');
+  });
+});
+
+describe('toolDetail', () => {
+  it('takes the most telling argument and flattens it to a line', () => {
+    expect(toolDetail('{"command":"ls -la\\n  /workspace","timeout":5}')).toBe('ls -la /workspace');
+  });
+
+  it('has nothing to say for arguments it cannot read or does not know', () => {
+    expect(toolDetail('{"limit":5}')).toBeNull();
+    expect(toolDetail('not json')).toBeNull();
+    expect(toolDetail(undefined)).toBeNull();
+  });
+});
+
+describe('messageContent', () => {
+  it('stays plain text without images and becomes content parts with them', () => {
+    expect(messageContent('Hello')).toBe('Hello');
+    expect(messageContent('Look', ['data:image/png;base64,AAAA'])).toEqual([
+      { type: 'text', text: 'Look' },
+      { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } },
     ]);
   });
 });

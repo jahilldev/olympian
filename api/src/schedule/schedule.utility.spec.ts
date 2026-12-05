@@ -13,6 +13,9 @@ function job(overrides: Partial<Job>): Job {
     lastRunAt: null,
     lastStatus: null,
     lastError: null,
+    repeat: null,
+    runsCompleted: 0,
+    skills: [],
     ...overrides,
   };
 }

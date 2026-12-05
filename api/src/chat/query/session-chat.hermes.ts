@@ -8,13 +8,13 @@ export class SessionChatMutation {
   constructor(private readonly hermes: HermesService) {}
 
   /**
-   * Sends a message and returns the reply as it is written. Hermes interrupts the run when this
+   * Sends a message (text, or content parts with images) and returns the reply as it is written. Hermes interrupts the run when this
    * connection closes, so the caller holds it open for the whole run and aborts `signal` to stop.
    *
    * @throws HttpException with Hermes' status when it refuses the turn (404 unknown session,
    *   429 too many runs).
    */
-  async stream(sessionId: string, message: string, signal: AbortSignal) {
+  async stream(sessionId: string, message: unknown, signal: AbortSignal) {
     const response = await this.hermes.request(
       `/api/sessions/${encodeURIComponent(sessionId)}/chat/stream`,
       { method: 'POST', body: { message }, signal },

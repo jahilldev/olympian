@@ -11,6 +11,9 @@ export function toJob(hermesJob: HermesJob): Job {
     lastRunAt: hermesJob.last_run_at ?? null,
     lastStatus: hermesJob.last_status ?? null,
     lastError: hermesJob.last_error ?? null,
+    repeat: hermesJob.repeat?.times ?? null,
+    runsCompleted: hermesJob.repeat?.completed ?? 0,
+    skills: hermesJob.skills ?? [],
   };
 }
 
