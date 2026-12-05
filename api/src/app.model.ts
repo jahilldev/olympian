@@ -3,7 +3,11 @@ export const DEFAULT_PORT = 3040;
 /** Loopback only: `tailscale serve` is what publishes the server, with HTTPS, to the tailnet. */
 export const DEFAULT_HOST = '127.0.0.1';
 
-export const ENV_FILES = ['../.env', '.env'];
+/** First wins. The example file comes last, so a setting added since `.env` was made has its default. */
+export const ENV_FILES = ['../.env', '.env', '../.env.example'];
+
+/** Where this server keeps what is its own: notification subscriptions, a changed character. Relative to `api/`. */
+export const DEFAULT_DATA_DIR = '../data';
 
 export const PWA_DIRECTORY = '../../app/dist';
 

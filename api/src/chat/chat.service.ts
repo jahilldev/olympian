@@ -14,8 +14,9 @@ import { HermesConfig } from '../hermes/hermes.config.js';
 import { EMPTY, Observable, ReplaySubject, finalize } from 'rxjs';
 import { NotifyService } from '../notify/notify.service.js';
 import { notificationBody } from '../notify/notify.utility.js';
-import { messageContent, messageWithFiles } from './chat.utility.js';
+import { locationInstructions, messageContent, messageWithFiles } from './chat.utility.js';
 import {
+  APPROVAL_NOTICE_TITLE,
   DEFAULT_NOTIFICATION_TITLE,
   HERMES_CACHE_DIRECTORY,
   IMAGE_CONTENT_TYPES,
@@ -23,14 +24,20 @@ import {
   LONG_RUN_NOTICE_MS,
   type Message,
   type ActiveRun,
+  type ApprovalInput,
   type MessageSendInput,
+  type RewindInput,
   type RunEvent,
+  type SearchHit,
   type Session,
   type SessionCreateInput,
   type SessionUpdateInput,
   type SteerInput,
 } from './chat.model.js';
 import { MessageImagesQuery } from './query/message-images.hermes.js';
+import { MessageRewindMutation } from './query/message-rewind.hermes.js';
+import { MessageSearchQuery } from './query/message-search.hermes.js';
+import { RunApprovalMutation } from './query/run-approval.hermes.js';
 import { RunSteerMutation } from './query/run-steer.hermes.js';
 import { SessionChatMutation } from './query/session-chat.hermes.js';
 import { SessionDeleteMutation } from './query/session-delete.hermes.js';
@@ -56,6 +63,9 @@ export class ChatService {
     private readonly sessionChat: SessionChatMutation,
     private readonly runSteer: RunSteerMutation,
     private readonly messageImages: MessageImagesQuery,
+    private readonly messageSearch: MessageSearchQuery,
+    private readonly messageRewind: MessageRewindMutation,
+    private readonly runApproval: RunApprovalMutation,
     private readonly notify: NotifyService,
     private readonly files: FilesService,
     private readonly hermesConfig: HermesConfig,
@@ -82,6 +92,44 @@ export class ChatService {
       ...this.withRunning(storedSession),
       messages: await Promise.all(messages.map((message) => this.withWorkspaceFiles(message))),
     };
+  }
+
+  /** Messages whose text matches, newest first, each with the title of the chat it is in. */
+  async search(searchText: string): Promise<SearchHit[]> {
+    const [matchingMessages, storedSessions] = await Promise.all([
+      this.messageSearch.matching(searchText),
+      this.sessionRead.getRecent(),
+    ]);
+    const titles = new Map(
+      storedSessions.map((storedSession) => [
+        storedSession.id,
+        storedSession.title ?? storedSession.preview,
+      ]),
+    );
+
+    return matchingMessages.flatMap((matchingMessage) =>
+      titles.has(matchingMessage.sessionId)
+        ? { ...matchingMessage, title: titles.get(matchingMessage.sessionId) ?? null }
+        : [],
+    );
+  }
+
+  /**
+   * Takes a session back to before one of its user messages, so that message can be sent again,
+   * changed or not. The message and everything after it are removed for good.
+   *
+   * @throws ConflictException while a reply is being written, or when Hermes refuses.
+   */
+  async rewind(sessionId: string, input: RewindInput): Promise<void> {
+    if (this.activeRuns.has(sessionId)) {
+      throw new ConflictException('Wait for the reply to finish, or stop it');
+    }
+
+    const refusal = await this.messageRewind.rewindTo(sessionId, input.messageId);
+
+    if (refusal) {
+      throw new ConflictException(refusal);
+    }
   }
 
   /** @throws NotFoundException when Hermes created nothing it could name. */
@@ -124,6 +172,7 @@ export class ChatService {
       abort: new AbortController(),
       viewers: 0,
       runId: null,
+      approval: null,
       longRunNotice: null,
     };
 
@@ -136,6 +185,7 @@ export class ChatService {
         {
           content: messageContent(messageWithFiles(input.message, attachedFiles), input.images),
           model: input.model,
+          instructions: input.location ? locationInstructions(input.location) : undefined,
         },
         run.abort.signal,
       );
@@ -149,6 +199,11 @@ export class ChatService {
       this.activeRuns.delete(sessionId);
       throw error;
     }
+  }
+
+  /** Whether any reply is being written, which a restart of Hermes would end. */
+  isBusy(): boolean {
+    return this.activeRuns.size > 0;
   }
 
   /** The session's run from its first event, then live; empty when nothing is running. */
@@ -184,6 +239,21 @@ export class ChatService {
     await this.runSteer.steer(runId, input.message);
   }
 
+  /**
+   * Answers what the running reply is waiting to be allowed to do.
+   *
+   * @throws ConflictException when the session's run is not waiting for an answer.
+   */
+  async answerApproval(sessionId: string, input: ApprovalInput): Promise<void> {
+    const run = this.activeRuns.get(sessionId);
+
+    if (!run?.runId || !run.approval) {
+      throw new ConflictException('Nothing is waiting for an answer in this session');
+    }
+
+    await this.runApproval.answer(run.runId, input.choice);
+  }
+
   /** Stops the session's run, if any. Closing the connection is how Hermes is told to stop. */
   stopRun(sessionId: string): void {
     this.activeRuns.get(sessionId)?.abort.abort();
@@ -205,6 +275,15 @@ export class ChatService {
 
         if (event.type === 'completed') {
           reply = event.content;
+        }
+
+        if (event.type === 'approval') {
+          run.approval = event;
+          void this.notifyApproval(sessionId, run);
+        } else if (run.approval) {
+          // Hermes says nothing when an approval is answered or times out; the run moving on is the sign.
+          run.approval = null;
+          run.events.next({ type: 'approval-settled' });
         }
 
         if (event.type !== 'done') {
@@ -301,6 +380,19 @@ export class ChatService {
       body: LONG_RUN_NOTICE_BODY,
       path: `/chat/${sessionId}`,
       stopSessionId: sessionId,
+    });
+  }
+
+  private async notifyApproval(sessionId: string, run: ActiveRun): Promise<void> {
+    if (run.viewers > 0 || !run.approval) {
+      return;
+    }
+
+    await this.notify.send({
+      title: APPROVAL_NOTICE_TITLE,
+      body: run.approval.command ?? run.approval.description,
+      path: `/chat/${sessionId}`,
+      approvalSessionId: sessionId,
     });
   }
 

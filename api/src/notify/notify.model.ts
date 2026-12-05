@@ -10,9 +10,9 @@ export interface PushNotification {
   path: string;
   /** Set while a reply is still being written: the notification then offers to stop it. */
   stopSessionId?: string;
+  /** Set when a reply waits to be allowed something: the notification then offers to allow or deny it. */
+  approvalSessionId?: string;
 }
-
-export const DEFAULT_DATA_DIR = '../data';
 
 export const SUBSCRIPTIONS_FILE = 'push-subscriptions.json';
 

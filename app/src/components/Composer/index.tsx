@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useAttachments } from '../../hooks/use-attachments';
 import { useDictation } from '../../hooks/use-dictation';
-import type { Outgoing, SharedOpening } from '../../model';
+import type { MessageEdit, Outgoing, SharedOpening } from '../../model';
 import { Icon } from '../Icon';
 import { Attachments } from './Attachments';
 
@@ -10,6 +10,11 @@ interface ComposerProps {
   /** What another app shared, to start the message with; taken once. */
   opening: SharedOpening | null;
   onOpeningTaken: () => void;
+  /** A sent message taken back to be changed; sending replaces it and everything after it. */
+  editing: MessageEdit | null;
+  onCancelEdit: () => void;
+  /** Whether speech is transcribed on the model server and not by the browser. */
+  transcribeOnServer: boolean;
   onSend: (outgoing: Outgoing) => void;
   /** Adds a note to the reply being written. */
   onSteer: (text: string) => void;
@@ -20,15 +25,27 @@ const ROUND_BUTTON = 'focus-ring grid size-9 shrink-0 place-items-center rounded
 
 const QUIET_BUTTON = `${ROUND_BUTTON} text-muted transition-colors hover:text-ink disabled:opacity-30`;
 
+function dictationLabel(dictation: { listening: boolean; transcribing: boolean }): string {
+  if (dictation.transcribing) {
+    return 'Writing out what you said';
+  }
+
+  return dictation.listening ? 'Stop listening' : 'Speak a message';
+}
+
 export function Composer(props: ComposerProps) {
-  const { running, opening, onOpeningTaken, onSend, onSteer, onStop } = props;
+  const { running, opening, onOpeningTaken, editing, onCancelEdit, onSend, onSteer, onStop } =
+    props;
   const [text, setText] = useState('');
   const textarea = useRef<HTMLTextAreaElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
   const attachments = useAttachments();
-  const dictation = useDictation((phrase) => setText((current) => `${current} ${phrase}`.trim()));
+  const dictation = useDictation(
+    (phrase) => setText((current) => `${current} ${phrase}`.trim()),
+    props.transcribeOnServer,
+  );
   const hasText = text.trim().length > 0;
-  const { addFromWorkspace } = attachments;
+  const { addFromWorkspace, restore } = attachments;
 
   useEffect(() => {
     if (opening) {
@@ -37,6 +54,20 @@ export function Composer(props: ComposerProps) {
       onOpeningTaken();
     }
   }, [opening, addFromWorkspace, onOpeningTaken]);
+
+  useEffect(() => {
+    if (editing) {
+      setText(editing.text);
+      restore(editing);
+      textarea.current?.focus();
+    }
+  }, [editing, restore]);
+
+  const cancelEdit = () => {
+    setText('');
+    attachments.clear();
+    onCancelEdit();
+  };
 
   const submit = () => {
     if (!hasText || attachments.uploading) {
@@ -70,6 +101,19 @@ export function Composer(props: ComposerProps) {
         submit();
       }}
     >
+      {editing && (
+        <div class="flex items-center gap-2 px-3 pt-1.5 text-xs text-muted">
+          <Icon name="pencil" class="size-3.5 shrink-0" />
+          <p class="min-w-0 flex-1">Sending replaces the message and everything after it.</p>
+          <button
+            type="button"
+            class="focus-ring rounded-md px-1.5 py-0.5 font-medium text-ink"
+            onClick={cancelEdit}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
       <Attachments
         images={attachments.images}
         files={attachments.files}
@@ -127,9 +171,14 @@ export function Composer(props: ComposerProps) {
         {dictation.supported && (
           <button
             type="button"
-            class={dictation.listening ? `${ROUND_BUTTON} dot-pulse text-accent` : QUIET_BUTTON}
-            aria-label={dictation.listening ? 'Stop listening' : 'Speak a message'}
+            class={
+              dictation.listening || dictation.transcribing
+                ? `${ROUND_BUTTON} dot-pulse text-accent`
+                : QUIET_BUTTON
+            }
+            aria-label={dictationLabel(dictation)}
             aria-pressed={dictation.listening}
+            disabled={dictation.transcribing}
             onClick={dictation.listening ? dictation.stop : dictation.start}
           >
             <Icon name="mic" />

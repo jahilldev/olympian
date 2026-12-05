@@ -1,6 +1,10 @@
 import { createZodDto } from 'nestjs-zod';
 import {
+  approvalSchema,
   messageSendSchema,
+  rewindSchema,
+  searchHitSchema,
+  searchQuerySchema,
   sessionCreateSchema,
   sessionDetailSchema,
   sessionUpdateSchema,
@@ -13,6 +17,14 @@ export class SessionCreateDto extends createZodDto(sessionCreateSchema) {}
 export class SessionUpdateDto extends createZodDto(sessionUpdateSchema) {}
 
 export class SteerDto extends createZodDto(steerSchema) {}
+
+export class RewindDto extends createZodDto(rewindSchema) {}
+
+export class ApprovalDto extends createZodDto(approvalSchema) {}
+
+export class SearchQueryDto extends createZodDto(searchQuerySchema) {}
+
+export class SearchHitDto extends createZodDto(searchHitSchema) {}
 
 export class MessageSendDto extends createZodDto(messageSendSchema) {}
 

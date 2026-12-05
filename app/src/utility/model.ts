@@ -23,3 +23,13 @@ export function modelSummary(overview: ModelOverview | null, activeModel: string
 
   return model ? `${model.id} · ${modelState(model)}` : (activeModel ?? 'No model set');
 }
+
+/**
+ * What a reply that has not started is waiting on: the model being loaded, when the one that
+ * answers is not in memory, else the model working.
+ */
+export function waitingLabel(overview: ModelOverview | null, activeModel: string | null): string {
+  const model = overview?.models.find((offered) => offered.id === activeModel);
+
+  return model && !model.loaded ? `Loading ${model.id}` : 'Working';
+}

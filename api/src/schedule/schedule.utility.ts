@@ -49,6 +49,13 @@ export function runTimeFromFileName(fileName: string): string | null {
   return match ? `${match[1]}T${match[2]}:${match[3]}:${match[4]}` : null;
 }
 
+/** `2026-12-05T09:00:03` → `2026-12-05_09-00-03.md`, the file Hermes wrote that run to; null for anything else. */
+export function runFileName(ranAt: string): string | null {
+  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})$/.exec(ranAt);
+
+  return match ? `${match[1]}_${match[2]}-${match[3]}-${match[4]}.md` : null;
+}
+
 /**
  * What a run replied. Hermes writes each run's file with a header and the whole prompt before the
  * reply; a file without that layout is shown as it is.

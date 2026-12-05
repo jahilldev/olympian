@@ -32,10 +32,10 @@ if ! command -v hermes >/dev/null; then
 fi
 
 install -m 600 "${STAGING}/env" "${REPO}/.env"
-if [ -d "${STAGING}/data" ]; then
-  mkdir -p "${REPO}/data"
-  cp -r "${STAGING}/data/." "${REPO}/data/"
-fi
+# Replaced whole, not merged: a character or connection made here after the backup would
+# otherwise outlive the restore and be applied over it by setup.
+rm -rf "${REPO}/data"
+[ ! -d "${STAGING}/data" ] || cp -r "${STAGING}/data" "${REPO}/data"
 
 set -a; . "${REPO}/.env.example"; . "${REPO}/.env"; set +a
 WORKSPACE_DIR="${WORKSPACE_DIR/#\~/${HOME}}"

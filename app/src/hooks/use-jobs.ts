@@ -4,6 +4,7 @@ import {
   createJob,
   deleteJob,
   errorMessage,
+  keepJobRun,
   listJobs,
   pauseJob,
   resumeJob,
@@ -56,8 +57,20 @@ export function useJobs() {
     [refresh],
   );
 
+  /** Keeps a run's result as a file in the workspace; resolves its path, or null when it failed. */
+  const keepRun = useCallback(async (jobId: string, ranAt: string): Promise<string | null> => {
+    const { data, error: keepError } = await keepJobRun(jobId, ranAt);
+
+    if (!data) {
+      setError(errorMessage(keepError));
+    }
+
+    return data?.path ?? null;
+  }, []);
+
   return {
     jobs,
+    keepRun,
     error,
     create: (job: JobInput) => change(() => createJob(job)),
     update: (jobId: string, job: Partial<JobInput>) => change(() => updateJob(jobId, job)),

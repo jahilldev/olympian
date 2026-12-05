@@ -121,6 +121,41 @@
         ]
       }
     },
+    "/api/chat/sessions/search": {
+      "get": {
+        "operationId": "ChatAppController_search",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SearchHitDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ChatApp"
+        ]
+      }
+    },
     "/api/chat/sessions/{sessionId}": {
       "get": {
         "operationId": "ChatAppController_get",
@@ -266,6 +301,72 @@
         "responses": {
           "202": {
             "description": "The reply has started; follow it on the run stream"
+          }
+        },
+        "tags": [
+          "ChatApp"
+        ]
+      }
+    },
+    "/api/chat/sessions/{sessionId}/rewind": {
+      "post": {
+        "operationId": "ChatAppController_rewind",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewindDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ChatApp"
+        ]
+      }
+    },
+    "/api/chat/sessions/{sessionId}/approval": {
+      "post": {
+        "operationId": "ChatAppController_approval",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
           }
         },
         "tags": [
@@ -683,6 +784,44 @@
         ]
       }
     },
+    "/api/schedule/jobs/{jobId}/runs/{ranAt}/file": {
+      "post": {
+        "operationId": "ScheduleAppController_keepRun",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ranAt",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileEntryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "HealthPublicController_check",
@@ -701,6 +840,48 @@
         },
         "tags": [
           "HealthPublic"
+        ]
+      }
+    },
+    "/api/health/system": {
+      "get": {
+        "operationId": "HealthAppController_system",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "HealthApp"
+        ]
+      }
+    },
+    "/api/model": {
+      "get": {
+        "operationId": "ModelAppController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ModelApp"
         ]
       }
     },
@@ -754,27 +935,6 @@
         ]
       }
     },
-    "/api/model": {
-      "get": {
-        "operationId": "ModelAppController_overview",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ModelOverviewDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ModelApp"
-        ]
-      }
-    },
     "/api/skills": {
       "get": {
         "operationId": "SkillsAppController_list",
@@ -796,6 +956,206 @@
         },
         "tags": [
           "SkillsApp"
+        ]
+      }
+    },
+    "/api/character": {
+      "get": {
+        "operationId": "CharacterAppController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CharacterApp"
+        ]
+      },
+      "put": {
+        "operationId": "CharacterAppController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CharacterUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CharacterApp"
+        ]
+      },
+      "delete": {
+        "operationId": "CharacterAppController_reset",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CharacterApp"
+        ]
+      }
+    },
+    "/api/connections": {
+      "get": {
+        "operationId": "ConnectionsAppController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectionDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ConnectionsApp"
+        ]
+      },
+      "post": {
+        "operationId": "ConnectionsAppController_add",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectionDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ConnectionsApp"
+        ]
+      }
+    },
+    "/api/connections/{name}": {
+      "delete": {
+        "operationId": "ConnectionsAppController_remove",
+        "parameters": [
+          {
+            "name": "name",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectionDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ConnectionsApp"
+        ]
+      }
+    },
+    "/api/voice": {
+      "get": {
+        "operationId": "VoiceAppController_available",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "VoiceApp"
+        ]
+      }
+    },
+    "/api/voice/transcription": {
+      "post": {
+        "operationId": "VoiceAppController_transcribe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "VoiceApp"
         ]
       }
     }
@@ -915,6 +1275,60 @@
             "maxLength": 120
           }
         }
+      },
+      "SearchHitDto": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "messageId": {
+            "type": "string"
+          },
+          "title": {
+            "description": "The chat's title",
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ]
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "match": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "text",
+                "match"
+              ]
+            },
+            "description": "The text around the match, in order, with the matching words marked"
+          },
+          "sentAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "sessionId",
+          "messageId",
+          "title",
+          "role",
+          "parts",
+          "sentAt"
+        ]
       },
       "SessionDetailDto": {
         "type": "object",
@@ -1076,10 +1490,60 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "location": {
+            "description": "Where the phone is, when its owner shares it",
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "latitude",
+              "longitude"
+            ]
           }
         },
         "required": [
           "message"
+        ]
+      },
+      "RewindDto": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "pattern": "^\\d+$",
+            "description": "The user message to go back to; it and all after it are removed"
+          }
+        },
+        "required": [
+          "messageId"
+        ]
+      },
+      "ApprovalDto": {
+        "type": "object",
+        "properties": {
+          "choice": {
+            "type": "string",
+            "enum": [
+              "once",
+              "session",
+              "always",
+              "deny"
+            ]
+          }
+        },
+        "required": [
+          "choice"
         ]
       },
       "SteerDto": {
@@ -1347,6 +1811,139 @@
           "hermes"
         ]
       },
+      "SystemDto": {
+        "type": "object",
+        "properties": {
+          "memory": {
+            "type": "object",
+            "properties": {
+              "totalBytes": {
+                "type": "number"
+              },
+              "availableBytes": {
+                "type": "number",
+                "description": "What a new program could take without swapping"
+              }
+            },
+            "required": [
+              "totalBytes",
+              "availableBytes"
+            ],
+            "description": "Null where the machine does not report it",
+            "nullable": true
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "running": {
+                  "type": "boolean"
+                },
+                "detail": {
+                  "description": "What it is doing, when it says",
+                  "type": "string",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "name",
+                "running",
+                "detail"
+              ]
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "description": "ISO time it was last logged",
+                  "type": "string",
+                  "nullable": true
+                },
+                "level": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warning"
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "description": "The part of Hermes that logged it"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "number",
+                  "description": "How many times in a row it was logged"
+                }
+              },
+              "required": [
+                "at",
+                "level",
+                "source",
+                "message",
+                "count"
+              ]
+            },
+            "description": "The newest of Hermes' logged errors and warnings, newest first"
+          }
+        },
+        "required": [
+          "memory",
+          "services",
+          "problems"
+        ]
+      },
+      "ModelOverviewDto": {
+        "type": "object",
+        "properties": {
+          "reachable": {
+            "type": "boolean",
+            "description": "Whether the model server answers"
+          },
+          "default": {
+            "type": "string",
+            "description": "The model the assistant uses unless a message names another"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "loaded": {
+                  "type": "boolean",
+                  "description": "In memory now; another model is loaded when first asked"
+                },
+                "busy": {
+                  "type": "boolean",
+                  "description": "Answering a request now"
+                }
+              },
+              "required": [
+                "id",
+                "loaded",
+                "busy"
+              ]
+            }
+          }
+        },
+        "required": [
+          "reachable",
+          "default",
+          "models"
+        ]
+      },
       "MemoryDto": {
         "type": "object",
         "properties": {
@@ -1431,48 +2028,6 @@
           "entries"
         ]
       },
-      "ModelOverviewDto": {
-        "type": "object",
-        "properties": {
-          "reachable": {
-            "type": "boolean",
-            "description": "Whether the model server answers"
-          },
-          "default": {
-            "type": "string",
-            "description": "The model the assistant uses unless a message names another"
-          },
-          "models": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "loaded": {
-                  "type": "boolean",
-                  "description": "In memory now; another model is loaded when first asked"
-                },
-                "busy": {
-                  "type": "boolean",
-                  "description": "Answering a request now"
-                }
-              },
-              "required": [
-                "id",
-                "loaded",
-                "busy"
-              ]
-            }
-          }
-        },
-        "required": [
-          "reachable",
-          "default",
-          "models"
-        ]
-      },
       "SkillDto": {
         "type": "object",
         "properties": {
@@ -1490,6 +2045,114 @@
           "name",
           "description",
           "category"
+        ]
+      },
+      "CharacterDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "How the assistant is told to be, as it reads it"
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Whether it differs from the character Achilles ships with"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Characters it may hold"
+          }
+        },
+        "required": [
+          "text",
+          "changed",
+          "limit"
+        ]
+      },
+      "CharacterUpdateDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "ConnectionDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "secured": {
+            "type": "boolean",
+            "description": "Whether a token is sent with each request"
+          }
+        },
+        "required": [
+          "name",
+          "url",
+          "secured"
+        ]
+      },
+      "ConnectionCreateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,30}$",
+            "description": "What the assistant knows the service as"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "format": "uri"
+          },
+          "token": {
+            "description": "Sent as a bearer token",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ]
+      },
+      "VoiceDto": {
+        "type": "object",
+        "properties": {
+          "transcription": {
+            "type": "boolean",
+            "description": "Whether the model server turns speech into text"
+          },
+          "speech": {
+            "type": "boolean",
+            "description": "Whether the model server reads text aloud"
+          }
+        },
+        "required": [
+          "transcription",
+          "speech"
+        ]
+      },
+      "TranscriptDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
         ]
       }
     }

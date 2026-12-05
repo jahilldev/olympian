@@ -11,6 +11,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Sse,
   UseGuards,
 } from '@nestjs/common';
@@ -24,7 +25,11 @@ import {
 import { type Observable, map } from 'rxjs';
 import { AccessGuard } from '../../access/access.guard.js';
 import {
+  ApprovalDto,
   MessageSendDto,
+  RewindDto,
+  SearchHitDto,
+  SearchQueryDto,
   SessionCreateDto,
   SessionDetailDto,
   SessionDto,
@@ -48,6 +53,12 @@ export class ChatAppController {
   @ApiCreatedResponse({ type: SessionDto })
   create(@Body() body: SessionCreateDto): Promise<SessionDto> {
     return this.chat.createSession(body);
+  }
+
+  @Get('search')
+  @ApiOkResponse({ type: SearchHitDto, isArray: true })
+  search(@Query() query: SearchQueryDto): Promise<SearchHitDto[]> {
+    return this.chat.search(query.q);
   }
 
   @Get(':sessionId')
@@ -95,6 +106,20 @@ export class ChatAppController {
     @Param('index', ParseIntPipe) index: number,
   ): Promise<StreamableFile> {
     return this.chat.openImage({ sessionId, messageId, index });
+  }
+
+  @Post(':sessionId/rewind')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  async rewind(@Param('sessionId') sessionId: string, @Body() body: RewindDto): Promise<void> {
+    await this.chat.rewind(sessionId, body);
+  }
+
+  @Post(':sessionId/approval')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  async approval(@Param('sessionId') sessionId: string, @Body() body: ApprovalDto): Promise<void> {
+    await this.chat.answerApproval(sessionId, body);
   }
 
   @Post(':sessionId/steer')

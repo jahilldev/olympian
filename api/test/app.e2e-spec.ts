@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { mkdtemp, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +10,18 @@ import { serverSentEvents } from '../src/chat/chat.utility.js';
 import { startStubHermes, type StubHermes } from './stub-hermes.js';
 
 const API_KEY = 'test-key-0123456789abcdef';
+
+/** Stands for `hermes -p achilles achilles …`: the plugin's two commands, answering as it prints. */
+const PLUGIN_STUB = `#!/bin/sh
+case "$4" in
+  search)
+    echo '{"hits":[{"session_id":"api_1","message_id":2,"role":"assistant","snippet":"...>>>Rain<<< until noon.","timestamp":1800000010},{"session_id":"deleted","message_id":9,"role":"user","snippet":">>>Rain<<<","timestamp":1}]}'
+    ;;
+  rewind)
+    if [ "$6" = "1" ]; then echo '{"removed":2}'; else echo '{"error":"That is not one of your messages"}'; fi
+    ;;
+esac
+`;
 
 async function runEvents(baseUrl: string, sessionId: string): Promise<{ type: string }[]> {
   const response = await fetch(`${baseUrl}/api/chat/sessions/${sessionId}/run`);
@@ -53,6 +65,24 @@ describe('Achilles API over a stub Hermes', () => {
     await writeFile(join(process.env.WORKSPACE_DIR, 'reports', 'week.md'), '# Week');
     await symlink('/etc/hostname', join(process.env.WORKSPACE_DIR, 'way-out'));
     process.env.DATA_DIR = await mkdtemp(join(tmpdir(), 'achilles-data-'));
+    await mkdir(join(hermesHome, 'logs'));
+    await writeFile(
+      join(hermesHome, 'logs', 'errors.log'),
+      [
+        '2026-12-05 09:00:00,100 WARNING [api_1] agent.tool_executor: Tool terminal returned error',
+        '2026-12-05 09:00:01,100 ERROR gateway.run: Model call failed',
+        'Traceback (most recent call last):',
+        '2026-12-05 09:00:02,100 ERROR gateway.run: Model call failed',
+      ].join('\n'),
+    );
+    await writeFile(join(hermesHome, 'config.yaml'), 'model:\n  default: large-model\n');
+    await writeFile(join(hermesHome, 'hermes-stub'), PLUGIN_STUB);
+    await chmod(join(hermesHome, 'hermes-stub'), 0o755);
+    process.env.HERMES_COMMAND = join(hermesHome, 'hermes-stub');
+    // Never the real unit: connecting a service restarts whatever this names.
+    process.env.HERMES_GATEWAY_UNIT = 'achilles-e2e-no-such-unit.service';
+    process.env.VOICE_TRANSCRIPTION_MODEL = 'listening-model';
+    process.env.VOICE_SPEECH_MODEL = 'speaking-model';
     process.env.VAPID_PUBLIC_KEY = '';
     process.env.ALLOWED_LOGINS = '';
 
@@ -350,6 +380,193 @@ describe('Achilles API over a stub Hermes', () => {
 
   it('refuses a job id that is not one of Hermes ids', async () => {
     await request(baseUrl).get('/api/schedule/jobs/..%2F..%2Fetc/runs').expect(404);
+  });
+
+  it('stops for an approval, passes the answer on, and settles when the run moves on', async () => {
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/approval')
+      .send({ choice: 'once' })
+      .expect(409);
+
+    hermes.asksApproval.value = true;
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/messages')
+      .send({ message: 'Clean up', location: { latitude: 51.01549, longitude: -3.10681 } })
+      .expect(202);
+    hermes.asksApproval.value = false;
+
+    const viewer = runEvents(baseUrl, 'api_1');
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(hermes.lastChatBody().instructions).toContain('latitude 51.015, longitude -3.107');
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/approval')
+      .send({ choice: 'always-and-forever' })
+      .expect(400);
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/approval')
+      .send({ choice: 'once' })
+      .expect(204);
+    expect(hermes.requests).toContain('POST /v1/runs/run_1/approval');
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/rewind')
+      .send({ messageId: '1' })
+      .expect(409);
+    hermes.finishStream();
+
+    expect((await viewer).slice(3, 6)).toEqual([
+      {
+        type: 'approval',
+        command: 'rm -rf build',
+        description: 'Deletes a folder',
+        choices: ['once', 'session', 'deny'],
+      },
+      { type: 'approval-settled' },
+      { type: 'delta', text: 'until noon.' },
+    ]);
+  });
+
+  it('finds messages in chats that still exist, with the match marked', async () => {
+    const hits = await request(baseUrl).get('/api/chat/sessions/search?q=rain').expect(200);
+
+    expect(hits.body).toEqual([
+      {
+        sessionId: 'api_1',
+        messageId: '2',
+        title: 'Leeds weather',
+        role: 'assistant',
+        parts: [
+          { text: '...', match: false },
+          { text: 'Rain', match: true },
+          { text: ' until noon.', match: false },
+        ],
+        sentAt: '2027-01-15T08:00:10.000Z',
+      },
+    ]);
+    await request(baseUrl).get('/api/chat/sessions/search?q=').expect(400);
+  });
+
+  it('goes back to a message, and says why when Hermes refuses', async () => {
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/rewind')
+      .send({ messageId: '1' })
+      .expect(204);
+
+    const refused = await request(baseUrl)
+      .post('/api/chat/sessions/api_1/rewind')
+      .send({ messageId: '2' })
+      .expect(409);
+
+    expect(refused.body.message).toBe('That is not one of your messages');
+  });
+
+  it('keeps a run as a workspace file a chat can open', async () => {
+    const kept = await request(baseUrl)
+      .post('/api/schedule/jobs/aaaaaaaaaaaa/runs/2026-12-04T08:00:00/file')
+      .expect(201);
+
+    expect(kept.body.path).toBe('uploads/Morning news 2026-12-04_08-00-00.md');
+    expect(await readFile(join(process.env.WORKSPACE_DIR!, kept.body.path), 'utf8')).toBe(
+      'Yesterday',
+    );
+    await request(baseUrl)
+      .post('/api/schedule/jobs/aaaaaaaaaaaa/runs/2026-01-01T00:00:00/file')
+      .expect(404);
+  });
+
+  it('reports memory, both services and the log with a repeated problem counted once', async () => {
+    const system = await request(baseUrl).get('/api/health/system').expect(200);
+
+    expect(system.body.memory.totalBytes).toBeGreaterThan(system.body.memory.availableBytes);
+    expect(system.body.services).toEqual([
+      { name: 'Assistant', running: true, detail: null },
+      { name: 'Model server', running: true, detail: 'large-model' },
+    ]);
+    expect(system.body.problems).toMatchObject([
+      { level: 'error', source: 'gateway.run', message: 'Model call failed', count: 2 },
+      { level: 'warning', source: 'agent.tool_executor', count: 1 },
+    ]);
+  });
+
+  it('changes the character where Hermes reads it, and restores the one it ships with', async () => {
+    const shipped = await request(baseUrl).get('/api/character').expect(200);
+
+    expect(shipped.body).toMatchObject({ changed: false, limit: 8000 });
+    expect(shipped.body.text).not.toBe('');
+
+    const changed = await request(baseUrl)
+      .put('/api/character')
+      .send({ text: 'Be brief.' })
+      .expect(200);
+
+    expect(changed.body).toMatchObject({ text: 'Be brief.', changed: true });
+    expect(await readFile(join(process.env.HERMES_HOME!, 'SOUL.md'), 'utf8')).toBe('Be brief.\n');
+    await request(baseUrl).put('/api/character').send({ text: ' ' }).expect(400);
+
+    const restored = await request(baseUrl).delete('/api/character').expect(200);
+
+    expect(restored.body).toEqual(shipped.body);
+  });
+
+  it('connects a service that answers, writes it where Hermes reads it, and removes it', async () => {
+    const service = { name: 'notes', url: `${hermes.url}/mcp` };
+
+    const refused = await request(baseUrl).post('/api/connections').send(service).expect(400);
+
+    expect(refused.body.message).toBe('That service refused the request. Check the token.');
+    await request(baseUrl)
+      .post('/api/connections')
+      .send({ name: 'nowhere', url: 'http://127.0.0.1:9/mcp' })
+      .expect(400);
+
+    const connected = await request(baseUrl)
+      .post('/api/connections')
+      .send({ ...service, token: API_KEY })
+      .expect(201);
+
+    expect(connected.body).toEqual([{ ...service, secured: true }]);
+
+    const profileConfig = join(process.env.HERMES_HOME!, 'config.yaml');
+    const written = await readFile(profileConfig, 'utf8');
+
+    expect(written).toContain('model:\n  default: large-model\n');
+    expect(written).toContain('mcp_servers:\n  "notes":\n');
+    expect(written).toContain(`Bearer ${API_KEY}`);
+    await request(baseUrl)
+      .post('/api/connections')
+      .send({ ...service, token: API_KEY })
+      .expect(409);
+
+    // Hermes rewrites its config when it saves a setting: comments go and its keys land at the end.
+    const rewrittenByHermes =
+      written.replace(/^# ── Connections.*\n/m, '') + 'gateway:\n  mode: x\n';
+
+    await writeFile(profileConfig, rewrittenByHermes);
+    await request(baseUrl).delete('/api/connections/notes').expect(200, []);
+    expect(await readFile(profileConfig, 'utf8')).toBe(
+      'model:\n  default: large-model\n\ngateway:\n  mode: x\n',
+    );
+    await request(baseUrl).delete('/api/connections/notes').expect(404);
+  });
+
+  it('transcribes a recording and reads text aloud on the model server', async () => {
+    await request(baseUrl).get('/api/voice').expect(200, { transcription: true, speech: true });
+
+    const transcript = await request(baseUrl)
+      .post('/api/voice/transcription')
+      .attach('recording', Buffer.from('RIFF'), 'speech.wav')
+      .expect(200);
+
+    expect(transcript.body).toEqual({ text: 'Weather in Leeds?' });
+    await request(baseUrl).post('/api/voice/transcription').expect(400);
+
+    const speech = await request(baseUrl)
+      .post('/api/voice/speech')
+      .send({ text: 'Rain until noon.' })
+      .expect(200)
+      .expect('Content-Type', /audio\/mpeg/);
+
+    expect(speech.body.toString()).toBe('spoken');
   });
 
   it('says push is off when the server has no keys', async () => {

@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse } from '@nestjs/swagger';
 import { AccessGuard } from '../../access/access.guard.js';
+import { FileEntryDto } from '../../files/files.dto.js';
 import { JobCreateDto, JobDto, JobRunDto, JobUpdateDto } from '../schedule.dto.js';
 import { ScheduleService } from '../schedule.service.js';
 
@@ -69,5 +70,11 @@ export class ScheduleAppController {
   @ApiOkResponse({ type: JobRunDto, isArray: true })
   runs(@Param('jobId') jobId: string): Promise<JobRunDto[]> {
     return this.schedule.listRuns(jobId);
+  }
+
+  @Post(':jobId/runs/:ranAt/file')
+  @ApiCreatedResponse({ type: FileEntryDto })
+  keepRun(@Param('jobId') jobId: string, @Param('ranAt') ranAt: string): Promise<FileEntryDto> {
+    return this.schedule.keepRun(jobId, ranAt);
   }
 }

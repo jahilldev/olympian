@@ -11,18 +11,26 @@ that keep being written while the phone is locked, and a notification when one i
 
 In the app you can:
 
-- chat, with images and files attached, by typing or by voice, and have a reply read aloud
+- chat, with images and files attached, by typing or by voice, and have a reply read aloud;
+  the listening and the speaking are done by the model server, so neither leaves your machine
+- change a message you sent, or have a reply written again; the chat goes back to that point
+- let it know roughly where your phone is, when you turn that on
+- answer from the chat or from a notification when it asks before running a risky command
 - share a link, some text or a file to it from another app on Android
 - add a note to a reply while it is being written, or stop it
 - open what went into a reply: its reasoning and each tool it used
-- search, rename, pin, duplicate and delete chats
-- schedule tasks, limit how many times one runs, and give it skills to load
+- search chats and the messages in them, and rename, pin, duplicate and delete chats
+- schedule tasks, limit how many times one runs, give it skills to load, and start a chat
+  about what a run produced
 - browse, upload, download and delete the files in its workspace, and open a file a reply or
   a scheduled run wrote straight from that reply
 - see which model is loaded and choose the one that answers
 - see how many tokens each day and each chat has used
 - stop a long reply from its notification
 - read and edit what it remembers between chats, and see the skills it has
+- rewrite its character: how it is told to be
+- connect services of your own as tools, each an MCP server at an address
+- see the machine's memory, whether each service is running, and what was last logged as wrong
 
 ```
  phone (PWA) ──HTTPS, Tailscale──▶ Achilles server ──▶ Hermes gateway ──▶ model server
@@ -59,18 +67,28 @@ To update: `git pull && ./setup.sh`.
 
 Everything is in `.env`; run `./setup.sh` after changing it.
 
-| Setting                                | What it decides                                                                                                                                                                                                                |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `MODEL_URL`, `MODEL_NAME`, `MODEL_KEY` | The OpenAI-compatible model server. The defaults are Lemonade's.                                                                                                                                                               |
-| `MODEL_CONTEXT`                        | The context window the model is loaded with. Hermes needs at least 64,000 tokens.                                                                                                                                              |
-| `TERMINAL_BACKEND`                     | `docker` runs commands in one long-lived container that sees only `WORKSPACE_DIR`. `local` runs them as you.                                                                                                                   |
-| `SANDBOX_IMAGE`                        | The image the sandbox container runs. Setup downloads it, so the first command does not wait for it.                                                                                                                           |
-| `WORKSPACE_DIR`                        | The folder the assistant works in, shared with the sandbox as `/workspace`.                                                                                                                                                    |
-| `SEARCH_BACKEND`                       | `ddgs` (DuckDuckGo) needs no key; setup installs it, and Hermes falls back to its own free search when DuckDuckGo returns nothing. `tavily` needs `TAVILY_API_KEY` (1,000 free searches a month) and is the dependable choice. |
-| `CAMOFOX_URL`                          | A running [Camofox](https://github.com/jo-inc/camofox-browser) server for the browser tools. Empty turns them off.                                                                                                             |
-| `ALLOWED_LOGINS`                       | Tailscale logins allowed in. Empty allows your whole tailnet.                                                                                                                                                                  |
+| Setting                                                                 | What it decides                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MODEL_URL`, `MODEL_NAME`, `MODEL_KEY`                                  | The OpenAI-compatible model server. The defaults are Lemonade's.                                                                                                                                                               |
+| `MODEL_CONTEXT`                                                         | The context window the model is loaded with. Hermes needs at least 64,000 tokens.                                                                                                                                              |
+| `TERMINAL_BACKEND`                                                      | `docker` runs commands in one long-lived container that sees only `WORKSPACE_DIR`. `local` runs them as you.                                                                                                                   |
+| `SANDBOX_IMAGE`                                                         | The image the sandbox container runs. Setup downloads it, so the first command does not wait for it.                                                                                                                           |
+| `WORKSPACE_DIR`                                                         | The folder the assistant works in, shared with the sandbox as `/workspace`.                                                                                                                                                    |
+| `SEARCH_BACKEND`                                                        | `ddgs` (DuckDuckGo) needs no key; setup installs it, and Hermes falls back to its own free search when DuckDuckGo returns nothing. `tavily` needs `TAVILY_API_KEY` (1,000 free searches a month) and is the dependable choice. |
+| `CAMOFOX_URL`                                                           | A running [Camofox](https://github.com/jo-inc/camofox-browser) server for the browser tools. Empty turns them off.                                                                                                             |
+| `MODEL_REASONING`                                                       | How hard the model thinks: a level its chat template accepts. Qwen takes `low`, `high` and `xhigh`; a level it does not take costs every new chat a failed first request.                                                      |
+| `VOICE_TRANSCRIPTION_MODEL`, `VOICE_SPEECH_MODEL`, `VOICE_SPEECH_VOICE` | The model server's models for dictation and reading aloud. Setup downloads them. Empty leaves that half to the phone's own speech.                                                                                             |
+| `ALLOWED_LOGINS`                                                        | Tailscale logins allowed in. Empty allows your whole tailnet.                                                                                                                                                                  |
 
-The assistant's character is `hermes/SOUL.md`, and its Hermes settings are `hermes/config.yaml`.
+The assistant's character starts as `hermes/SOUL.md`; one written in the app is kept in
+`data/SOUL.md` and takes its place. Services connected in the app are kept in
+`data/connections.json`. Its Hermes settings are `hermes/config.yaml`.
+
+Editing a message, or asking for a reply again, removes that message and everything after it
+from the chat for good. Duplicate the chat first to keep the old thread.
+
+With the `docker` sandbox Hermes runs most commands without asking, since they cannot reach past
+the workspace. It asks more often with `TERMINAL_BACKEND=local`.
 
 ### The sandbox
 
@@ -91,7 +109,7 @@ hermes -p achilles chat                           # talk to the same assistant i
 To back up and restore:
 
 ```bash
-scripts/backup.sh                       # one archive: conversations, memory, schedule, skills, .env, workspace
+scripts/backup.sh                       # one archive: conversations, memory, schedule, skills, character, connections, .env, workspace
 scripts/restore.sh <archive>            # on a new machine, after cloning; ends by running setup
 scripts/restore.sh <archive> --replace  # over an installation that already has conversations
 ```

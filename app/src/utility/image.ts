@@ -20,3 +20,22 @@ export async function resizedImage(file: File): Promise<string> {
 
   return canvas.toDataURL('image/jpeg', IMAGE_QUALITY);
 }
+
+/** An image at a URL as a data URL, or null when it cannot be loaded. */
+export async function imageDataUrl(url: string): Promise<string | null> {
+  const response = await fetch(url).catch(() => null);
+
+  if (!response?.ok) {
+    return null;
+  }
+
+  const image = await response.blob();
+
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(image);
+  });
+}

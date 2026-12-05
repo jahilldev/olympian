@@ -8,24 +8,34 @@ Achilles is a harness over the Hermes Agent gateway. Hermes owns the conversatio
 the memory, the scheduler and the model; Achilles reads and changes them through Hermes' API
 server and never keeps a copy.
 
-| What                              | Owner                                                   | Read through                     |
-| --------------------------------- | ------------------------------------------------------- | -------------------------------- |
-| Sessions and their messages       | Hermes (`state.db`)                                     | `chat/query/*.hermes.ts`         |
-| Scheduled jobs, and when they run | Hermes (`cron/jobs.json`)                               | `schedule/query/*.hermes.ts`     |
-| What a job's run produced         | Hermes (`cron/output/<job>/<time>.md`)                  | `ScheduleService.listRuns`       |
-| A reply while it is being written | `ChatService`, which holds the connection to Hermes     | `GET /api/chat/sessions/:id/run` |
-| What is remembered between chats  | Hermes (`memories/MEMORY.md`, `USER.md`)                | `MemoryService`                  |
-| Installed skills                  | Hermes                                                  | `skills/query/*.hermes.ts`       |
-| Files in the workspace            | The sandbox's workspace (`WORKSPACE_DIR`)               | `FilesService`                   |
-| Which models exist and are loaded | The model server (Lemonade)                             | `model/query/*.server.ts`        |
-| Which model answers a chat        | Hermes: the lock each message sends with its model      | `SessionChatMutation.stream`     |
-| Which devices are notified        | `NotifyService` (`data/push-subscriptions.json`)        | `NotifyService.send`             |
-| Model, tools, sandbox, search     | `hermes/config.yaml` and `.env`, rendered by `setup.sh` | Hermes                           |
+| What                                      | Owner                                                                                                                       | Read through                                  |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Sessions and their messages               | Hermes (`state.db`)                                                                                                         | `chat/query/*.hermes.ts`                      |
+| Searching messages, and going back to one | Hermes' storage, through the Achilles plugin (`hermes/plugins/achilles`)                                                    | `MessageSearchQuery`, `MessageRewindMutation` |
+| An approval a run is waiting on           | Hermes; `ChatService` holds it while the run is held                                                                        | The `approval` run event                      |
+| Scheduled jobs, and when they run         | Hermes (`cron/jobs.json`)                                                                                                   | `schedule/query/*.hermes.ts`                  |
+| What a job's run produced                 | Hermes (`cron/output/<job>/<time>.md`)                                                                                      | `ScheduleService.listRuns`                    |
+| A reply while it is being written         | `ChatService`, which holds the connection to Hermes                                                                         | `GET /api/chat/sessions/:id/run`              |
+| What is remembered between chats          | Hermes (`memories/MEMORY.md`, `USER.md`)                                                                                    | `MemoryService`                               |
+| Installed skills                          | Hermes                                                                                                                      | `skills/query/*.hermes.ts`                    |
+| Files in the workspace                    | The sandbox's workspace (`WORKSPACE_DIR`)                                                                                   | `FilesService`                                |
+| Which models exist and are loaded         | The model server (Lemonade)                                                                                                 | `model/query/*.server.ts`                     |
+| Which model answers a chat                | Hermes: the lock each message sends with its model                                                                          | `SessionChatMutation.stream`                  |
+| How the assistant is told to be           | `CharacterService` (`data/SOUL.md`, copied to the profile's `SOUL.md`)                                                      | `GET /api/character`                          |
+| Which services it can use as tools        | `ConnectionsService` (`data/connections.json`), written into the profile's `mcp_servers` by `scripts/apply-connections.mjs` | `GET /api/connections`                        |
+| Speech to text and text to speech         | The model server                                                                                                            | `voice/query/*.server.ts`                     |
+| Which devices are notified                | `NotifyService` (`data/push-subscriptions.json`)                                                                            | `NotifyService.send`                          |
+| Model, tools, sandbox, search             | `hermes/config.yaml` and `.env`, rendered by `setup.sh`                                                                     | Hermes                                        |
 
 Before adding a feature, check whether Hermes already has it. A database, a queue, a prompt or
 a tool in this repository is a sign that something Hermes owns is being rebuilt. The one piece
 of state the server holds is the run in progress, and only because Hermes interrupts a run when
 its client disconnects and a phone disconnects all the time.
+
+What Hermes' API server does not offer is added to Hermes, not rebuilt here: the plugin in
+`hermes/plugins/achilles` registers `hermes -p achilles achilles <command>`, which uses Hermes'
+own storage interface and prints one line of JSON. `HermesService.command` runs it. A new need
+of that kind is a new command there, never a second reader of `state.db`.
 
 ## Server modules (`api/src/<module>/`)
 
@@ -47,8 +57,15 @@ A module has at most one file of each kind, and each holds only what fits it:
 - **Calls to Hermes live in `query/`, one class per operation**, in `<name>.hermes.ts`:
   `<Name>Query` reads, `<Name>Mutation` writes. Each has a `private normaliseResponse` that
   maps Hermes' response to what the service uses; operations share a class only when they share
-  that normaliser. All of them call through `HermesService`. A call to the model server
-  itself, which Hermes does not relay, has the same shape in `<name>.server.ts`.
+  that normaliser. All of them call through `HermesService`, by its API or by a plugin
+  command. A call to the model server itself, which Hermes does not relay, has the same shape
+  in `<name>.server.ts`, and a call to an MCP server in `<name>.mcp.ts`.
+- **Hermes rewrites its `config.yaml`** when it saves a setting of its own: comments go and
+  keys move. Anything this repository writes there after setup is found by its key, never by a
+  marker or a position (`scripts/apply-connections.mjs`).
+- **A change that restarts the gateway is refused while a reply is being written**
+  (`ChatService.isBusy`), since the restart would end it. Tests name a unit that does not
+  exist in `HERMES_GATEWAY_UNIT`, so they never restart the real one.
 - **A path the assistant is given is the path it sees.** The sandbox mounts the workspace at
   `/workspace`, so a file is named to it through `FilesService.agentPath`, and a path in its
   reply is mapped back with `FilesService.mentioned`. Nothing else builds either form.
@@ -77,8 +94,9 @@ components/<Name>/index.tsx ← one component per directory; a child sits beside
   fetching of its own. A decision with more than two outcomes is a named utility with a test
   (`applyRunEvent`, `pushState`, `toolLabel`).
 - **Every call to the server goes through `service.ts`.** Types come from the generated
-  `schema.d.ts`, never redeclared. Three calls are plain `fetch`, since OpenAPI describes none
-  of them: the run stream, a file's bytes, and a multipart upload.
+  `schema.d.ts`, never redeclared. Five calls are plain `fetch`, since OpenAPI describes none
+  of them: the run stream, a file's bytes, a multipart upload, a recording sent to be
+  transcribed, and the audio of a reply read aloud.
 - **Colours are the tokens in `styles.css`** (`bg-surface`, `text-muted`, `text-accent`), which
   carry light and dark. No raw colour values in components.
 

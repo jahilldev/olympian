@@ -1,14 +1,18 @@
-import type { Draft } from '../../model';
+import type { ApprovalChoice, Draft } from '../../model';
 import { Icon } from '../Icon';
 import { Markdown } from '../Markdown';
+import { ApprovalCard } from './ApprovalCard';
 import { DraftStep } from './DraftStep';
 
 interface DraftBubbleProps {
   draft: Draft;
+  /** What to say while nothing has been written yet: working, or loading the model. */
+  waitingLabel: string;
+  onAnswer: (choice: ApprovalChoice) => void;
 }
 
-export function DraftBubble({ draft }: DraftBubbleProps) {
-  const waiting = !draft.text && !draft.failure;
+export function DraftBubble({ draft, waitingLabel, onAnswer }: DraftBubbleProps) {
+  const waiting = !draft.text && !draft.failure && !draft.approval;
 
   return (
     <div class="flex flex-col gap-2" aria-live="polite">
@@ -33,9 +37,10 @@ export function DraftBubble({ draft }: DraftBubbleProps) {
       {waiting && (
         <p class="flex items-center gap-2 text-sm text-muted">
           <span class="dot-pulse size-2 rounded-full bg-accent" />
-          Working
+          {draft.steps.length > 0 || draft.thinking ? 'Working' : waitingLabel}
         </p>
       )}
+      {draft.approval && <ApprovalCard approval={draft.approval} onAnswer={onAnswer} />}
       {draft.text && <Markdown text={draft.text} />}
       {draft.failure && (
         <p class="flex items-center gap-2 text-sm text-danger">

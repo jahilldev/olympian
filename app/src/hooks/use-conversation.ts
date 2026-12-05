@@ -1,20 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import { EMPTY_DRAFT, RUN_RETRY_DELAY_MS, type Draft, type Message, type Outgoing } from '../model';
 import {
+  EMPTY_DRAFT,
+  RUN_RETRY_DELAY_MS,
+  type ApprovalChoice,
+  type Draft,
+  type Location,
+  type Message,
+  type MessageEdit,
+  type Outgoing,
+} from '../model';
+import {
+  answerApproval,
   createSession,
   errorMessage,
   followRun,
   getSession,
+  messageImageUrl,
+  rewindSession,
   sendMessage,
   steerRun,
   stopRun,
 } from '../service';
+import { retryTarget } from '../utility/conversation';
+import { imageDataUrl } from '../utility/image';
 import { applyRunEvent } from '../utility/run';
 
 interface ConversationOptions {
   sessionId: string | null;
   /** The model that answers: the one this device chose, else the default; null until it is known. */
   model: string | null;
+  /** Where the phone is, when its owner shares that; asked for as each message is sent. */
+  locate: () => Promise<Location | null>;
   /** Called with the id of the session a first message created. */
   onCreated: (sessionId: string) => void;
   /** Called when a reply finishes, so lists that show the session can refresh. */
@@ -27,7 +43,8 @@ interface ConversationOptions {
  * and returning to the app reloads whatever happened meanwhile.
  */
 export function useConversation(options: ConversationOptions) {
-  const { sessionId, model, onCreated, onReplied } = options;
+  const { sessionId, model, locate, onCreated, onReplied } = options;
+  const [editing, setEditing] = useState<MessageEdit | null>(null);
   const [title, setTitle] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -108,6 +125,7 @@ export function useConversation(options: ConversationOptions) {
     setError(null);
     setDraft(null);
     setSteers([]);
+    setEditing(null);
 
     if (!sessionId) {
       setTitle(null);
@@ -146,13 +164,34 @@ export function useConversation(options: ConversationOptions) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [load, follow]);
 
-  const send = useCallback(
-    async (outgoing: Outgoing) => {
+  /**
+   * Sends a message. With `replacedMessageId` the chat first goes back to before that message,
+   * so the one sent takes its place and everything after it is written again.
+   */
+  const deliver = useCallback(
+    async (outgoing: Outgoing, replacedMessageId: string | null) => {
       const pendingId = `pending-${Date.now()}`;
 
       setError(null);
 
       let id = sessionIdRef.current;
+
+      if (id && replacedMessageId) {
+        const { error: rewindError } = await rewindSession(id, replacedMessageId);
+
+        if (rewindError) {
+          setError(errorMessage(rewindError));
+
+          return;
+        }
+
+        setMessages((current) =>
+          current.slice(
+            0,
+            current.findIndex((message) => message.id === replacedMessageId),
+          ),
+        );
+      }
 
       if (!id) {
         const { data, error: createError } = await createSession();
@@ -183,7 +222,10 @@ export function useConversation(options: ConversationOptions) {
       setSentImages((current) => ({ ...current, [pendingId]: outgoing.images }));
       setDraft(EMPTY_DRAFT);
 
-      const { error: sendError } = await sendMessage(id, outgoing, model);
+      const { error: sendError } = await sendMessage(id, outgoing, {
+        model,
+        location: await locate(),
+      });
 
       if (sendError) {
         setDraft(null);
@@ -198,8 +240,78 @@ export function useConversation(options: ConversationOptions) {
 
       void follow(id);
     },
-    [sessionId, model, onCreated, follow],
+    [sessionId, model, locate, onCreated, follow],
   );
+
+  const send = useCallback(
+    (outgoing: Outgoing) => {
+      const replacedMessageId = editing?.messageId ?? null;
+
+      setEditing(null);
+
+      return deliver(outgoing, replacedMessageId);
+    },
+    [deliver, editing],
+  );
+
+  /** The images a stored message carried, loaded back as data to send again. */
+  const storedImages = useCallback(async (message: Message): Promise<string[]> => {
+    const id = sessionIdRef.current;
+    const loaded = await Promise.all(
+      Array.from({ length: id ? message.images : 0 }, (_, index) =>
+        imageDataUrl(messageImageUrl(id ?? '', message.id, index)),
+      ),
+    );
+
+    return loaded.filter((image) => image !== null);
+  }, []);
+
+  /** Writes a reply again: the chat goes back to the message that asked for it, which is sent as it was. */
+  const retry = useCallback(
+    async (message: Message) => {
+      const asked = retryTarget(messages, message);
+
+      if (asked) {
+        await deliver(
+          { text: asked.content, images: await storedImages(asked), files: asked.files },
+          asked.id,
+        );
+      }
+    },
+    [messages, deliver, storedImages],
+  );
+
+  /** Takes a sent message back into the composer; sending it replaces the message and all after it. */
+  const startEdit = useCallback(
+    async (message: Message) => {
+      setEditing({
+        messageId: message.id,
+        text: message.content,
+        images: await storedImages(message),
+        files: message.files,
+      });
+    },
+    [storedImages],
+  );
+
+  const cancelEdit = useCallback(() => setEditing(null), []);
+
+  /** Answers what the reply is waiting to be allowed to do. The card goes at once; the run says when it moves on. */
+  const answer = useCallback(async (choice: ApprovalChoice) => {
+    const id = sessionIdRef.current;
+
+    if (!id) {
+      return;
+    }
+
+    setDraft((current) => (current ? { ...current, approval: null } : current));
+
+    const { error: answerError } = await answerApproval(id, choice);
+
+    if (answerError) {
+      setError(errorMessage(answerError));
+    }
+  }, []);
 
   /** Hands the reply being written a note to take into account, without stopping it. */
   const steer = useCallback(async (text: string) => {
@@ -237,7 +349,12 @@ export function useConversation(options: ConversationOptions) {
     running: draft !== null && !draft.failure,
     steers,
     sentImages,
+    editing,
     send,
+    retry,
+    startEdit,
+    cancelEdit,
+    answer,
     steer,
     stop,
   };

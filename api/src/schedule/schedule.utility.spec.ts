@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Job } from './schedule.model.js';
-import { jobsRunSince, runResponse, runTimeFromFileName, toJob } from './schedule.utility.js';
+import {
+  jobsRunSince,
+  runFileName,
+  runResponse,
+  runTimeFromFileName,
+  toJob,
+} from './schedule.utility.js';
 
 function job(overrides: Partial<Job>): Job {
   return {
@@ -58,6 +64,13 @@ describe('runTimeFromFileName', () => {
   it('reads the time Hermes puts in an output file name', () => {
     expect(runTimeFromFileName('2026-12-05_09-00-03.md')).toBe('2026-12-05T09:00:03');
     expect(runTimeFromFileName('.output_tmp')).toBeNull();
+  });
+});
+
+describe('runFileName', () => {
+  it('names the file of a run, and nothing for a time that could be a path', () => {
+    expect(runFileName('2026-12-05T09:00:03')).toBe('2026-12-05_09-00-03.md');
+    expect(runFileName('../../etc/passwd')).toBeNull();
   });
 });
 

@@ -5,11 +5,15 @@ interface MessageActionsProps {
   speaking: boolean;
   onCopy: () => void;
   onReadAloud?: () => void;
+  /** Absent while the reply cannot be written again. */
+  onRetry?: () => void;
 }
 
 const ACTION_CLASS = 'focus-ring rounded-md p-1.5 text-muted/70 transition-colors hover:text-ink';
 
-export function MessageActions({ copied, speaking, onCopy, onReadAloud }: MessageActionsProps) {
+export function MessageActions(props: MessageActionsProps) {
+  const { copied, speaking, onCopy, onReadAloud, onRetry } = props;
+
   return (
     <div class="-ml-1.5 flex items-center">
       <button
@@ -29,6 +33,16 @@ export function MessageActions({ copied, speaking, onCopy, onReadAloud }: Messag
           onClick={onReadAloud}
         >
           <Icon name={speaking ? 'stop' : 'speaker'} class="size-4" />
+        </button>
+      )}
+      {onRetry && (
+        <button
+          type="button"
+          class={ACTION_CLASS}
+          aria-label="Write this reply again"
+          onClick={onRetry}
+        >
+          <Icon name="retry" class="size-4" />
         </button>
       )}
     </div>

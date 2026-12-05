@@ -3,7 +3,12 @@ import { createReadStream, type ReadStream } from 'node:fs';
 import { mkdir, readdir, realpath, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, join, relative, resolve } from 'node:path';
 import { FilesConfig } from './files.config.js';
-import type { FileEntry, FileListing, UploadedFile } from './files.model.js';
+import {
+  UPLOADS_DIRECTORY,
+  type FileEntry,
+  type FileListing,
+  type UploadedFile,
+} from './files.model.js';
 import {
   isInside,
   mentionedPaths,
@@ -99,6 +104,23 @@ export class FilesService {
     }
 
     return savedEntries;
+  }
+
+  /**
+   * Keeps a piece of text as a file where attachments go, so a chat can be started about it.
+   *
+   * @throws BadRequestException when the workspace cannot take it.
+   */
+  async keepText(fileName: string, fileText: string): Promise<FileEntry> {
+    const [savedEntry] = await this.save(UPLOADS_DIRECTORY, [
+      { originalname: fileName, buffer: Buffer.from(fileText, 'utf8') },
+    ]);
+
+    if (!savedEntry) {
+      throw new BadRequestException('The workspace could not take that file');
+    }
+
+    return savedEntry;
   }
 
   /**

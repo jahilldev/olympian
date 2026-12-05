@@ -12,7 +12,9 @@ export const modelOverviewSchema = z.object({
   ),
 });
 
-export const modelListSchema = z.object({ data: z.array(z.looseObject({ id: z.string() })) });
+export const modelListSchema = z.object({
+  data: z.array(z.looseObject({ id: z.string(), labels: z.array(z.string()).nullish() })),
+});
 
 /** Lemonade's health report; other OpenAI-compatible servers have none, and that reads as nothing loaded. */
 export const modelStatusSchema = z.looseObject({

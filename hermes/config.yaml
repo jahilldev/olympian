@@ -31,6 +31,9 @@ auxiliary:
 # with the vision tool, which reads through the sandbox and cannot reach the saved image.
 agent:
   image_input_mode: native
+  # Asked for a level the model's chat template does not take, the model server refuses the
+  # request and Hermes sends it again without one, so every new chat would start with a failure.
+  reasoning_effort: '${MODEL_REASONING}'
 
 terminal:
   # docker: commands and scripts run in one long-lived container that sees only the workspace.
@@ -49,3 +52,4 @@ browser:
 plugins:
   enabled:
     - web_fetch
+    - achilles

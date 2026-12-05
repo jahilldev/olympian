@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ModelOverview } from '../model';
-import { modelSummary } from './model';
+import { modelSummary, waitingLabel } from './model';
 
 const overview: ModelOverview = {
   reachable: true,
@@ -22,5 +22,17 @@ describe('modelSummary', () => {
     expect(modelSummary({ ...overview, reachable: false }, 'large')).toBe(
       'The model server is not answering',
     );
+  });
+});
+
+describe('waitingLabel', () => {
+  it('says the model is loading when the one that answers is not in memory', () => {
+    expect(waitingLabel(overview, 'small')).toBe('Loading small');
+  });
+
+  it('says working when it is loaded, unknown, or the server has not answered', () => {
+    expect(waitingLabel(overview, 'large')).toBe('Working');
+    expect(waitingLabel(overview, 'missing')).toBe('Working');
+    expect(waitingLabel(null, 'small')).toBe('Working');
   });
 });

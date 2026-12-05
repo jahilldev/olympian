@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { join, resolve } from 'node:path';
-import { DEFAULT_DATA_DIR, DEFAULT_VAPID_SUBJECT, SUBSCRIPTIONS_FILE } from './notify.model.js';
+import { DEFAULT_DATA_DIR } from '../app.model.js';
+import { DEFAULT_VAPID_SUBJECT, SUBSCRIPTIONS_FILE } from './notify.model.js';
 
 @Injectable()
 export class NotifyConfig {

@@ -22,6 +22,41 @@ export type MemoryStore = Memory[MemoryStoreName];
 
 export type ModelOverview = components['schemas']['ModelOverviewDto'];
 
+export type SearchHit = components['schemas']['SearchHitDto'];
+
+export type System = components['schemas']['SystemDto'];
+
+export type Problem = System['problems'][number];
+
+export type Character = components['schemas']['CharacterDto'];
+
+export type Connection = components['schemas']['ConnectionDto'];
+
+export type ConnectionInput = components['schemas']['ConnectionCreateDto'];
+
+/** Which of listening and speaking the model server does; the phone's own speech does the rest. */
+export type Voice = components['schemas']['VoiceDto'];
+
+export type ApprovalChoice = components['schemas']['ApprovalDto']['choice'];
+
+export type Location = NonNullable<components['schemas']['MessageSendDto']['location']>;
+
+/** What a reply is waiting to be allowed to do. */
+export interface ApprovalRequest {
+  command: string | null;
+  description: string;
+  choices: ApprovalChoice[];
+}
+
+/** A user message taken back into the composer to be changed and sent again. */
+export interface MessageEdit {
+  messageId: string;
+  text: string;
+  /** The images it carried, as data URLs. */
+  images: string[];
+  files: string[];
+}
+
 /** What the composer hands over to be sent. */
 export interface Outgoing {
   text: string;
@@ -59,6 +94,8 @@ export type RunEvent =
   | { type: 'thinking'; text: string }
   | { type: 'tool'; name: string; status: StepStatus; preview: string | null }
   | { type: 'note'; text: string }
+  | ({ type: 'approval' } & ApprovalRequest)
+  | { type: 'approval-settled' }
   | { type: 'completed'; content: string }
   | { type: 'failed'; message: string }
   | { type: 'done' };
@@ -77,6 +114,8 @@ export interface Draft {
   thinking: string;
   steps: Step[];
   failure: string | null;
+  /** What the run is waiting to be allowed to do, until it is answered. */
+  approval: ApprovalRequest | null;
 }
 
 /** What a workspace file can be shown as without leaving the app. */
@@ -107,7 +146,13 @@ export const THEME_STORAGE_KEY = 'achilles:theme';
 /** The browser chrome around the app, matching each theme's canvas. */
 export const THEME_CHROME_COLOURS: Record<Theme, string> = { light: '#faf8f5', dark: '#0f0d0b' };
 
-export const EMPTY_DRAFT: Draft = { text: '', thinking: '', steps: [], failure: null };
+export const EMPTY_DRAFT: Draft = {
+  text: '',
+  thinking: '',
+  steps: [],
+  failure: null,
+  approval: null,
+};
 
 /** How long to wait before following a run again after the connection drops mid-reply. */
 export const RUN_RETRY_DELAY_MS = 1500;
@@ -213,3 +258,32 @@ export const MODEL_POLL_INTERVAL_MS = 10_000;
 export const USAGE_DAYS = 14;
 
 export const USAGE_TOP_CHATS = 8;
+
+export const LOCATION_STORAGE_KEY = 'achilles:location';
+
+/** A message is not held up for longer than this waiting on the phone's position. */
+export const LOCATION_TIMEOUT_MS = 4000;
+
+/** A position this recent is sent as it is, without asking the phone again. */
+export const LOCATION_MAX_AGE_MS = 5 * 60_000;
+
+export const SEARCH_MIN_LENGTH = 2;
+
+export const SEARCH_DEBOUNCE_MS = 300;
+
+export const SYSTEM_POLL_INTERVAL_MS = 15_000;
+
+/** Memory this close to full means the next model load may be slow or fail. */
+export const MEMORY_TIGHT_SHARE = 0.9;
+
+/** The rate speech is sent at: what transcription models are trained on. */
+export const RECORDING_SAMPLE_RATE = 16_000;
+
+export const MAX_RECORDING_MS = 120_000;
+
+export const APPROVAL_LABELS: Record<ApprovalChoice, string> = {
+  once: 'Allow once',
+  session: 'Allow in this chat',
+  always: 'Always allow',
+  deny: 'Deny',
+};

@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useJobRuns } from '../../hooks/use-job-runs';
 import { useSkills } from '../../hooks/use-skills';
-import { SCHEDULE_EXAMPLES, type Job, type JobInput } from '../../model';
+import { SCHEDULE_EXAMPLES, type Job, type JobInput, type JobRun } from '../../model';
 import { Icon } from '../Icon';
 import { JobRuns } from '../JobRuns';
 import { JobOptions } from './JobOptions';
@@ -12,12 +12,13 @@ interface JobEditorProps {
   error: string | null;
   onSave: (job: JobInput) => void;
   onDelete: () => void;
+  onAskRun: (run: JobRun) => void;
 }
 
 const FIELD_CLASS =
   'focus-ring w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[15px] placeholder:text-muted';
 
-export function JobEditor({ job, error, onSave, onDelete }: JobEditorProps) {
+export function JobEditor({ job, error, onSave, onDelete, onAskRun }: JobEditorProps) {
   const [name, setName] = useState(job?.name ?? '');
   const [schedule, setSchedule] = useState(job?.schedule ?? '');
   const [prompt, setPrompt] = useState(job?.prompt ?? '');
@@ -119,7 +120,7 @@ export function JobEditor({ job, error, onSave, onDelete }: JobEditorProps) {
             {job.lastError && job.lastStatus === 'error' && (
               <p class="text-sm text-danger">{job.lastError}</p>
             )}
-            <JobRuns runs={runs} />
+            <JobRuns runs={runs} onAsk={onAskRun} />
           </section>
         )}
       </div>

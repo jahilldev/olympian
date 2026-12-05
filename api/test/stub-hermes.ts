@@ -9,6 +9,8 @@ export interface StubHermes {
   lastChatBody: () => Record<string, unknown>;
   /** Text put in the stored user message, to stand for what Hermes keeps. */
   storedUserText: { value: string };
+  /** Whether the next chat stream stops to ask before a command. */
+  asksApproval: { value: boolean };
   /** Resolves once the chat stream's client has gone away, as Hermes sees a stop. */
   streamClosed: Promise<void>;
   /** Lets the held chat stream finish. */
@@ -44,6 +46,7 @@ function frame(event: string, data: object): string {
 export async function startStubHermes(apiKey: string): Promise<StubHermes> {
   const requests: string[] = [];
   const storedUserText = { value: 'Weather in Leeds?' };
+  const asksApproval = { value: false };
   let lastChatBody: Record<string, unknown> = {};
   let finishStream = (): void => undefined;
   let markStreamClosed = (): void => undefined;
@@ -90,6 +93,17 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
           frame('tool.started', { tool_name: 'web_search', preview: 'leeds weather' }),
         );
         response.write(frame('assistant.delta', { delta: 'Rain ' }));
+
+        if (asksApproval.value) {
+          response.write(
+            frame('approval.request', {
+              command: 'rm -rf build',
+              description: 'Deletes a folder',
+              choices: ['once', 'session', 'deny', 'unheard-of'],
+            }),
+          );
+        }
+
         request.socket.on('close', markStreamClosed);
         finishStream = () => {
           response.write(frame('assistant.delta', { delta: 'until noon.' }));
@@ -100,6 +114,14 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
 
         return;
       }
+      case 'POST /v1/runs/run_1/approval':
+        return json(response, 200, { resolved: 1 });
+      case 'POST /audio/transcriptions':
+        return json(response, 200, { text: ' Weather in\nLeeds? ' });
+      case 'POST /audio/speech':
+        return void response.writeHead(200, { 'Content-Type': 'audio/mpeg' }).end('spoken');
+      case 'POST /mcp':
+        return json(response, 200, { jsonrpc: '2.0', id: 1, result: {} });
       case 'POST /v1/runs/run_1/steer':
         return json(response, 200, { status: 'queued' });
       case 'PATCH /api/sessions/api_1':
@@ -137,6 +159,7 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
     requests,
     lastChatBody: () => lastChatBody,
     storedUserText,
+    asksApproval,
     streamClosed,
     finishStream: () => finishStream(),
     close: () =>

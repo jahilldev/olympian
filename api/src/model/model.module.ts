@@ -8,5 +8,6 @@ import { ModelStatusQuery } from './query/model-status.server.js';
 @Module({
   controllers: [ModelAppController],
   providers: [ModelConfig, ModelService, ModelListQuery, ModelStatusQuery],
+  exports: [ModelConfig, ModelService],
 })
 export class ModelModule {}

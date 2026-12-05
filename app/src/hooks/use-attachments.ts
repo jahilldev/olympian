@@ -84,6 +84,12 @@ export function useAttachments() {
     setFiles((current) => current.filter((path) => path !== removedPath));
   }, []);
 
+  /** Puts back what a sent message carried, in place of whatever was waiting. */
+  const restore = useCallback((carried: { images: string[]; files: string[] }) => {
+    setImages(carried.images.slice(0, MAX_IMAGES));
+    setFiles(carried.files.slice(0, MAX_FILES));
+  }, []);
+
   const clear = useCallback(() => {
     setImages([]);
     setFiles([]);
@@ -99,6 +105,7 @@ export function useAttachments() {
     addFromWorkspace,
     removeImage,
     removeFile,
+    restore,
     clear,
   };
 }

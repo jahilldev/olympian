@@ -1,6 +1,7 @@
 import { useSessionList } from '../../hooks/use-session-list';
 import type { Session, SessionChanges } from '../../model';
 import { Icon } from '../Icon';
+import { SearchHitRow } from './SearchHitRow';
 import { SessionRow } from './SessionRow';
 
 interface SessionListProps {
@@ -26,13 +27,15 @@ export function SessionList(props: SessionListProps) {
         <input
           type="search"
           class="min-w-0 flex-1 bg-transparent py-1.5 text-sm text-ink outline-none placeholder:text-muted"
-          placeholder="Search chats"
-          aria-label="Search chats"
+          placeholder="Search chats and messages"
+          aria-label="Search chats and messages"
           value={list.search}
           onInput={(event) => list.setSearch(event.currentTarget.value)}
         />
       </label>
-      {list.visible.length === 0 && <p class="px-3 py-2 text-sm text-muted">No chats match.</p>}
+      {list.visible.length === 0 && list.messageHits.length === 0 && (
+        <p class="px-3 py-2 text-sm text-muted">No chats match.</p>
+      )}
       <ul class="flex flex-col gap-0.5">
         {list.visible.map((session) => (
           <SessionRow
@@ -62,6 +65,18 @@ export function SessionList(props: SessionListProps) {
           />
         ))}
       </ul>
+      {list.messageHits.length > 0 && (
+        <>
+          <h3 class="px-3 pt-2 text-xs font-medium tracking-wide text-muted uppercase">
+            In messages
+          </h3>
+          <ul class="flex flex-col gap-0.5">
+            {list.messageHits.map((hit) => (
+              <SearchHitRow key={`${hit.sessionId}-${hit.messageId}`} hit={hit} />
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

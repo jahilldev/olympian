@@ -4,6 +4,8 @@ import {
   conversationMessages,
   messageContent,
   messageWithFiles,
+  locationInstructions,
+  snippetParts,
   toolDetail,
   userMessage,
   runEvent,
@@ -84,6 +86,24 @@ describe('runEvent', () => {
     expect(runEvent({ event: 'error', data: 'oops' })).toEqual({
       type: 'failed',
       message: 'The run failed',
+    });
+  });
+
+  it('asks for an approval with the answers this app knows, and offers two when Hermes names none', () => {
+    expect(
+      runEvent({
+        event: 'approval.request',
+        data: '{"command":"rm -rf build","description":"Deletes a folder","choices":["always","once","later"]}',
+      }),
+    ).toEqual({
+      type: 'approval',
+      command: 'rm -rf build',
+      description: 'Deletes a folder',
+      choices: ['once', 'always'],
+    });
+    expect(runEvent({ event: 'approval.request', data: '{}' })).toMatchObject({
+      command: null,
+      choices: ['once', 'deny'],
     });
   });
 
@@ -234,5 +254,26 @@ describe('messageContent', () => {
       { type: 'text', text: 'Look' },
       { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } },
     ]);
+  });
+});
+
+describe('snippetParts', () => {
+  it('splits a snippet at the marks Hermes puts round each match', () => {
+    expect(snippetParts('...the >>>rain<<< in >>>Leeds<<<')).toEqual([
+      { text: '...the ', match: false },
+      { text: 'rain', match: true },
+      { text: ' in ', match: false },
+      { text: 'Leeds', match: true },
+    ]);
+    expect(snippetParts('no marks')).toEqual([{ text: 'no marks', match: false }]);
+    expect(snippetParts('')).toEqual([]);
+  });
+});
+
+describe('locationInstructions', () => {
+  it('rounds to about a hundred metres, so a street is told and a door is not', () => {
+    expect(locationInstructions({ latitude: 51.015494, longitude: -3.106812 })).toContain(
+      'latitude 51.015, longitude -3.107.',
+    );
   });
 });

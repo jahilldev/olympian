@@ -27,6 +27,7 @@ export class SessionChatMutation {
           ...(turn.model
             ? { model: turn.model, provider: MODEL_PROVIDER, require_model_lock: true }
             : {}),
+          ...(turn.instructions ? { instructions: turn.instructions } : {}),
         },
         signal,
       },

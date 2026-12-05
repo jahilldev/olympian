@@ -19,6 +19,11 @@ const imageDataUrlSchema = z
     'An image must be a PNG, JPEG, WebP or GIF data URL',
   );
 
+export const locationSchema = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+});
+
 export const messageSendSchema = z.object({
   message: z.string().trim().min(1).max(20_000),
   images: z.array(imageDataUrlSchema).max(4).optional().describe('Images as data URLs'),
@@ -33,6 +38,31 @@ export const messageSendSchema = z.object({
     .max(200)
     .optional()
     .describe('A model the model server offers, in place of the default'),
+  location: locationSchema.optional().describe('Where the phone is, when its owner shares it'),
+});
+
+export const rewindSchema = z.object({
+  messageId: z
+    .string()
+    .regex(/^\d+$/)
+    .describe('The user message to go back to; it and all after it are removed'),
+});
+
+export const approvalChoiceSchema = z.enum(['once', 'session', 'always', 'deny']);
+
+export const approvalSchema = z.object({ choice: approvalChoiceSchema });
+
+export const searchQuerySchema = z.object({ q: z.string().trim().min(2).max(200) });
+
+export const searchHitSchema = z.object({
+  sessionId: z.string(),
+  messageId: z.string(),
+  title: z.string().nullable().describe("The chat's title"),
+  role: z.enum(['user', 'assistant']),
+  parts: z
+    .array(z.object({ text: z.string(), match: z.boolean() }))
+    .describe('The text around the match, in order, with the matching words marked'),
+  sentAt: z.string().nullable(),
 });
 
 export const steerSchema = z.object({
@@ -108,6 +138,25 @@ export const hermesMessageSchema = z.object({
       }),
     )
     .nullish(),
+});
+
+/** What the Achilles plugin's `search` prints. Matching words sit between `>>>` and `<<<`. */
+export const hermesSearchSchema = z.object({
+  hits: z.array(
+    z.object({
+      session_id: z.string(),
+      message_id: z.number(),
+      role: z.string(),
+      snippet: z.string().nullish(),
+      timestamp: z.number().nullish(),
+    }),
+  ),
+});
+
+/** What the Achilles plugin's `rewind` prints. */
+export const hermesRewindSchema = z.object({
+  removed: z.number().optional(),
+  error: z.string().optional(),
 });
 
 export const hermesMessageListSchema = z.object({ data: z.array(hermesMessageSchema) });

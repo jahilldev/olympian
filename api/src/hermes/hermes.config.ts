@@ -16,6 +16,11 @@ export class HermesConfig {
     return this.config.get<string>('HERMES_API_KEY') ?? '';
   }
 
+  /** The `hermes` launcher its installer puts in the user's own bin. */
+  get command(): string {
+    return this.config.get<string>('HERMES_COMMAND') ?? join(homedir(), '.local', 'bin', 'hermes');
+  }
+
   /** The Hermes profile directory: its cron output is read from disk. */
   get home(): string {
     return (

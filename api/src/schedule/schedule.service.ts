@@ -3,6 +3,7 @@ import { Interval } from '@nestjs/schedule';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { HermesConfig } from '../hermes/hermes.config.js';
+import type { FileEntry } from '../files/files.model.js';
 import { FilesService } from '../files/files.service.js';
 import { NotifyService } from '../notify/notify.service.js';
 import { notificationBody } from '../notify/notify.utility.js';
@@ -19,7 +20,13 @@ import {
   type JobRun,
   type JobUpdateInput,
 } from './schedule.model.js';
-import { jobFailed, jobsRunSince, runTimeFromFileName, runResponse } from './schedule.utility.js';
+import {
+  jobFailed,
+  jobsRunSince,
+  runFileName,
+  runResponse,
+  runTimeFromFileName,
+} from './schedule.utility.js';
 
 /**
  * Scheduled tasks. Hermes owns the jobs and runs them; this service edits them, reads what each
@@ -94,6 +101,30 @@ export class ScheduleService {
         };
       }),
     );
+  }
+
+  /**
+   * Puts what one run replied into the workspace as a file, so a chat can be started about it.
+   *
+   * @throws NotFoundException when the job has no run at that time.
+   */
+  async keepRun(jobId: string, ranAt: string): Promise<FileEntry> {
+    const fileName = runFileName(ranAt);
+    const outputFileText = fileName
+      ? await readFile(
+          join(this.hermesConfig.home, ...JOB_OUTPUT_PATH, this.validJobId(jobId), fileName),
+          'utf8',
+        ).catch(() => null)
+      : null;
+
+    if (!fileName || outputFileText === null) {
+      throw new NotFoundException('Run not found');
+    }
+
+    const jobs = await this.jobList.getAll();
+    const jobName = jobs.find((job) => job.id === jobId)?.name || 'Scheduled task';
+
+    return this.files.keepText(`${jobName} ${fileName}`, runResponse(outputFileText));
   }
 
   /** Announces each job that has run since the last look. */

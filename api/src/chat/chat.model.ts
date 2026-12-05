@@ -1,7 +1,12 @@
 import type { ReplaySubject } from 'rxjs';
 import type { z } from 'zod';
 import type {
+  approvalChoiceSchema,
+  approvalSchema,
   hermesMessageSchema,
+  locationSchema,
+  rewindSchema,
+  searchHitSchema,
   hermesSessionSchema,
   messageSchema,
   messageSendSchema,
@@ -17,6 +22,16 @@ export type SessionCreateInput = z.infer<typeof sessionCreateSchema>;
 export type SessionUpdateInput = z.infer<typeof sessionUpdateSchema>;
 
 export type SteerInput = z.infer<typeof steerSchema>;
+
+export type RewindInput = z.infer<typeof rewindSchema>;
+
+export type ApprovalInput = z.infer<typeof approvalSchema>;
+
+export type ApprovalChoice = z.infer<typeof approvalChoiceSchema>;
+
+export type Location = z.infer<typeof locationSchema>;
+
+export type SearchHit = z.infer<typeof searchHitSchema>;
 
 export type ToolUse = z.infer<typeof toolUseSchema>;
 
@@ -37,6 +52,8 @@ export type RunEvent =
   | { type: 'thinking'; text: string }
   | { type: 'tool'; name: string; status: ToolStatus; preview: string | null }
   | { type: 'note'; text: string }
+  | { type: 'approval'; command: string | null; description: string; choices: ApprovalChoice[] }
+  | { type: 'approval-settled' }
   | { type: 'completed'; content: string }
   | { type: 'failed'; message: string }
   | { type: 'done' };
@@ -55,6 +72,8 @@ export interface ActiveRun {
   viewers: number;
   /** Hermes' id for the run, known once it starts; steering is addressed to it. */
   runId: string | null;
+  /** What the run is waiting to be allowed to do, until it is answered. */
+  approval: Extract<RunEvent, { type: 'approval' }> | null;
   /** Fires once if the run is still going after a while, to tell a phone that is not watching. */
   longRunNotice: NodeJS.Timeout | null;
 }
@@ -105,11 +124,29 @@ export const LONG_RUN_NOTICE_MS = 2 * 60_000;
 
 export const LONG_RUN_NOTICE_BODY = 'Still working on this.';
 
+export const APPROVAL_NOTICE_TITLE = 'Achilles needs your permission';
+
+export const APPROVAL_FALLBACK_DESCRIPTION = 'Run a command that needs your permission';
+
+/** The choices Hermes may offer for an approval; anything else it sends is dropped. */
+export const APPROVAL_CHOICES: ApprovalChoice[] = ['once', 'session', 'always', 'deny'];
+
+/** The markers the search plugin puts around the words that matched. */
+export const SNIPPET_MATCH_PATTERN = />>>([\s\S]*?)<<</g;
+
+/**
+ * Decimal places a shared location is sent with: about a hundred metres. Coarse enough that a
+ * phone at rest sends the same instructions each turn, so the model's cached conversation holds.
+ */
+export const LOCATION_PRECISION = 3;
+
 /** What one turn sends to Hermes. */
 export interface ChatTurn {
   /** Text, or OpenAI content parts when images are attached. */
   content: unknown;
   model?: string;
+  /** Said to the model for this turn only, and not kept in the conversation. */
+  instructions?: string;
 }
 
 /** An image a stored message carries: a file Hermes saved, or the data it kept inline. */

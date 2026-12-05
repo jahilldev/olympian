@@ -87,9 +87,17 @@ step "Configuring the Hermes profile"
 [ -d "${PROFILE_DIR}" ] || hermes profile create "${PROFILE}"
 mkdir -p "${PROFILE_DIR}/plugins"
 node "${REPO}/scripts/render-config.mjs" "${REPO}/hermes/config.yaml" > "${PROFILE_DIR}/config.yaml"
-cp "${REPO}/hermes/SOUL.md" "${PROFILE_DIR}/SOUL.md"
-rm -rf "${PROFILE_DIR}/plugins/web_fetch"
-cp -r "${REPO}/hermes/plugins/web_fetch" "${PROFILE_DIR}/plugins/web_fetch"
+# A character changed in the app is kept in data/ and wins over the one this repo ships.
+if [ -f "${REPO}/data/SOUL.md" ]; then
+  cp "${REPO}/data/SOUL.md" "${PROFILE_DIR}/SOUL.md"
+else
+  cp "${REPO}/hermes/SOUL.md" "${PROFILE_DIR}/SOUL.md"
+fi
+node "${REPO}/scripts/apply-connections.mjs" "${PROFILE_DIR}/config.yaml" "${REPO}/data/connections.json"
+for plugin in "${REPO}"/hermes/plugins/*/; do
+  rm -rf "${PROFILE_DIR}/plugins/$(basename "${plugin}")"
+  cp -r "${plugin%/}" "${PROFILE_DIR}/plugins/$(basename "${plugin}")"
+done
 # The profile's own .env: what Hermes reads at start. Rewritten whole on every run.
 cat > "${PROFILE_DIR}/.env" <<ENV
 API_SERVER_ENABLED=true
@@ -108,6 +116,15 @@ if [ "${SEARCH_BACKEND}" = "ddgs" ]; then
     && note "DuckDuckGo search is installed." \
     || note "Could not install DuckDuckGo search; Hermes will use its own free search instead."
 fi
+for voice_model in "${VOICE_TRANSCRIPTION_MODEL}" "${VOICE_SPEECH_MODEL}"; do
+  [ -n "${voice_model}" ] || continue
+  # Lemonade's own command fetches a model it does not have; another model server is left alone.
+  if command -v lemonade >/dev/null; then
+    lemonade pull "${voice_model}" >/dev/null 2>&1 \
+      && note "The voice model ${voice_model} is ready." \
+      || note "Could not download ${voice_model}; the phone's own speech is used until it is there. Run: lemonade pull ${voice_model}"
+  fi
+done
 if [ -n "${CAMOFOX_URL}" ]; then
   # The config written above lists only this repo's plugins, so a Camofox plugin already
   # installed is enabled again; installing it twice is refused.

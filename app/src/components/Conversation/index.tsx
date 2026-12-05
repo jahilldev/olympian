@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'preact/hooks';
 import { useConversation } from '../../hooks/use-conversation';
 import { useCopied } from '../../hooks/use-copied';
 import { useReadAloud } from '../../hooks/use-read-aloud';
-import type { Message, SharedOpening } from '../../model';
+import type { Location, Message, SharedOpening, Voice } from '../../model';
+import { isStored } from '../../utility/conversation';
 import { messageImageUrl } from '../../service';
 import { Composer } from '../Composer';
 import { DraftBubble } from '../DraftBubble';
@@ -12,6 +13,10 @@ import { Welcome } from '../Welcome';
 interface ConversationProps {
   sessionId: string | null;
   model: string | null;
+  /** What a reply that has not started is waiting on. */
+  waitingLabel: string;
+  voice: Voice;
+  locate: () => Promise<Location | null>;
   opening: SharedOpening | null;
   onOpeningTaken: () => void;
   onCreated: (sessionId: string) => void;
@@ -19,12 +24,18 @@ interface ConversationProps {
 }
 
 export function Conversation(props: ConversationProps) {
-  const { sessionId, model, opening, onOpeningTaken, onCreated, onReplied } = props;
-  const conversation = useConversation({ sessionId, model, onCreated, onReplied });
+  const { sessionId, model, waitingLabel, voice, locate, opening, onOpeningTaken } = props;
+  const conversation = useConversation({
+    sessionId,
+    model,
+    locate,
+    onCreated: props.onCreated,
+    onReplied: props.onReplied,
+  });
   const { messages, draft, steers, sentImages, loading, error, running, send, steer, stop } =
     conversation;
   const { copiedId, copy } = useCopied();
-  const readAloud = useReadAloud();
+  const readAloud = useReadAloud(voice.speech);
   const end = useRef<HTMLDivElement>(null);
   const empty = messages.length === 0 && !draft && !loading;
 
@@ -35,7 +46,18 @@ export function Conversation(props: ConversationProps) {
     );
 
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' });
+    // A search result opens the chat at the message it found; anything else opens at the end.
+    const found = location.hash.startsWith('#message-')
+      ? document.getElementById(location.hash.slice(1))
+      : null;
+
+    if (found) {
+      found.scrollIntoView({ block: 'center' });
+      // Taken once: later messages in this chat scroll to the end as usual.
+      history.replaceState(null, '', location.pathname);
+    } else {
+      end.current?.scrollIntoView({ block: 'end' });
+    }
   }, [messages, draft, steers]);
 
   return (
@@ -58,9 +80,23 @@ export function Conversation(props: ConversationProps) {
                     ? () => readAloud.toggle(message.id, message.content)
                     : undefined
                 }
+                onRetry={
+                  !running && isStored(message) ? () => void conversation.retry(message) : undefined
+                }
+                onEdit={
+                  !running && isStored(message)
+                    ? () => void conversation.startEdit(message)
+                    : undefined
+                }
               />
             ))}
-            {draft && <DraftBubble draft={draft} />}
+            {draft && (
+              <DraftBubble
+                draft={draft}
+                waitingLabel={waitingLabel}
+                onAnswer={(choice) => void conversation.answer(choice)}
+              />
+            )}
             {steers.map((note, index) => (
               <div key={index} class="flex flex-col items-end gap-1">
                 <div class="max-w-[85%] rounded-2xl rounded-br-md border border-dashed border-line px-4 py-2 text-sm leading-relaxed whitespace-pre-wrap">
@@ -80,6 +116,9 @@ export function Conversation(props: ConversationProps) {
             running={running}
             opening={opening}
             onOpeningTaken={onOpeningTaken}
+            editing={conversation.editing}
+            onCancelEdit={conversation.cancelEdit}
+            transcribeOnServer={voice.transcription}
             onSend={send}
             onSteer={steer}
             onStop={stop}

@@ -4,6 +4,9 @@ import { NotifyModule } from '../notify/notify.module.js';
 import { ChatService } from './chat.service.js';
 import { ChatAppController } from './controllers/app.controller.js';
 import { MessageImagesQuery } from './query/message-images.hermes.js';
+import { MessageRewindMutation } from './query/message-rewind.hermes.js';
+import { MessageSearchQuery } from './query/message-search.hermes.js';
+import { RunApprovalMutation } from './query/run-approval.hermes.js';
 import { RunSteerMutation } from './query/run-steer.hermes.js';
 import { SessionChatMutation } from './query/session-chat.hermes.js';
 import { SessionDeleteMutation } from './query/session-delete.hermes.js';
@@ -17,6 +20,9 @@ import { SessionWriteMutation } from './query/session-write.hermes.js';
   providers: [
     ChatService,
     MessageImagesQuery,
+    MessageRewindMutation,
+    MessageSearchQuery,
+    RunApprovalMutation,
     RunSteerMutation,
     SessionChatMutation,
     SessionDeleteMutation,
@@ -24,5 +30,6 @@ import { SessionWriteMutation } from './query/session-write.hermes.js';
     SessionReadQuery,
     SessionWriteMutation,
   ],
+  exports: [ChatService],
 })
 export class ChatModule {}

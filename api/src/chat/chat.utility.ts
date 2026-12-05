@@ -1,4 +1,11 @@
 import {
+  APPROVAL_CHOICES,
+  APPROVAL_FALLBACK_DESCRIPTION,
+  LOCATION_PRECISION,
+  SNIPPET_MATCH_PATTERN,
+  type ApprovalChoice,
+  type Location,
+  type SearchHit,
   THINKING_TOOL_NAME,
   ATTACHED_FILE_PATTERN,
   ATTACHED_IMAGE_PATTERN,
@@ -83,6 +90,13 @@ export function runEvent(serverSentEvent: ServerSentEvent): RunEvent | null {
       };
     case 'assistant.commentary':
       return payload.already_streamed ? null : { type: 'note', text: text(payload.text) };
+    case 'approval.request':
+      return {
+        type: 'approval',
+        command: text(payload.command) || null,
+        description: text(payload.description) || APPROVAL_FALLBACK_DESCRIPTION,
+        choices: approvalChoices(payload.choices),
+      };
     case 'assistant.completed':
       return { type: 'completed', content: text(payload.content) };
     case 'run.failed':
@@ -98,6 +112,15 @@ export function runEvent(serverSentEvent: ServerSentEvent): RunEvent | null {
     default:
       return null;
   }
+}
+
+/** The answers Hermes offers for an approval, of those this app knows; allow once or deny when it names none. */
+function approvalChoices(offered: unknown): ApprovalChoice[] {
+  const known = APPROVAL_CHOICES.filter(
+    (choice) => Array.isArray(offered) && offered.includes(choice),
+  );
+
+  return known.length > 0 ? known : ['once', 'deny'];
 }
 
 function parsePayload(data: string): Record<string, unknown> {
@@ -277,4 +300,28 @@ export function messageContent(message: string, images: string[] = []): unknown 
 /** Hermes stores times as epoch seconds. */
 export function isoTime(epochSeconds: number | null | undefined): string | null {
   return epochSeconds ? new Date(epochSeconds * 1000).toISOString() : null;
+}
+
+/** A search snippet as runs of text, the words that matched marked, without Hermes' markers. */
+export function snippetParts(snippet: string): SearchHit['parts'] {
+  const parts: SearchHit['parts'] = [];
+  let readTo = 0;
+
+  for (const match of snippet.matchAll(SNIPPET_MATCH_PATTERN)) {
+    parts.push({ text: snippet.slice(readTo, match.index), match: false });
+    parts.push({ text: match[1], match: true });
+    readTo = match.index + match[0].length;
+  }
+
+  parts.push({ text: snippet.slice(readTo), match: false });
+
+  return parts.filter((part) => part.text);
+}
+
+/** What the model is told, for one turn, about where the phone is. */
+export function locationInstructions(location: Location): string {
+  const latitude = location.latitude.toFixed(LOCATION_PRECISION);
+  const longitude = location.longitude.toFixed(LOCATION_PRECISION);
+
+  return `The user's phone reports that they are at latitude ${latitude}, longitude ${longitude}. Use this when what they ask depends on where they are, and do not mention the coordinates unless asked.`;
 }

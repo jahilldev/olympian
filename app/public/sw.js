@@ -1,4 +1,4 @@
-const CACHE = 'achilles-v2';
+const CACHE = 'achilles-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.add('/')));
@@ -61,18 +61,48 @@ self.addEventListener('push', (event) => {
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
       tag: notification.path,
-      // A reply still being written can be stopped from the notification itself.
-      actions: notification.stopSessionId ? [{ action: 'stop', title: 'Stop' }] : [],
-      data: { path: notification.path ?? '/', stopSessionId: notification.stopSessionId },
+      // A reply still being written can be stopped, and one waiting for permission answered,
+      // from the notification itself.
+      actions: notificationActions(notification),
+      requireInteraction: Boolean(notification.approvalSessionId),
+      data: {
+        path: notification.path ?? '/',
+        stopSessionId: notification.stopSessionId,
+        approvalSessionId: notification.approvalSessionId,
+      },
     }),
   );
 });
 
+function notificationActions(notification) {
+  if (notification.approvalSessionId) {
+    return [
+      { action: 'allow', title: 'Allow once' },
+      { action: 'deny', title: 'Deny' },
+    ];
+  }
+
+  return notification.stopSessionId ? [{ action: 'stop', title: 'Stop' }] : [];
+}
+
 self.addEventListener('notificationclick', (event) => {
   const path = event.notification.data?.path ?? '/';
   const stopSessionId = event.notification.data?.stopSessionId;
+  const approvalSessionId = event.notification.data?.approvalSessionId;
 
   event.notification.close();
+
+  if ((event.action === 'allow' || event.action === 'deny') && approvalSessionId) {
+    event.waitUntil(
+      fetch(`/api/chat/sessions/${encodeURIComponent(approvalSessionId)}/approval`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ choice: event.action === 'allow' ? 'once' : 'deny' }),
+      }),
+    );
+
+    return;
+  }
 
   if (event.action === 'stop' && stopSessionId) {
     event.waitUntil(

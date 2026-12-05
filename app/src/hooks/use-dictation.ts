@@ -1,21 +1,65 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import type { SpeechRecognitionLike } from '../model';
+import { MAX_RECORDING_MS, type SpeechRecognitionLike } from '../model';
+import { transcribe } from '../service';
+import { recordingAsWav } from '../utility/audio';
 import { speechRecognition } from '../utility/speech';
 
 /**
- * Speaking a message instead of typing it, where the browser can listen. Each phrase heard is
- * handed to `onHeard`; listening ends by itself at a pause.
+ * Speaking a message instead of typing it. Where the model server transcribes, the microphone is
+ * recorded until it is tapped again and the recording is sent there, so the words stay on the
+ * user's own machine. Otherwise the browser listens, where it can, and stops at a pause.
  */
-export function useDictation(onHeard: (phrase: string) => void) {
+export function useDictation(onHeard: (phrase: string) => void, onServer: boolean) {
   const [listening, setListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const recognition = useRef<SpeechRecognitionLike | null>(null);
+  const recorder = useRef<MediaRecorder | null>(null);
   const heard = useRef(onHeard);
 
   heard.current = onHeard;
 
-  const stop = useCallback(() => recognition.current?.stop(), []);
+  const stop = useCallback(() => {
+    recognition.current?.stop();
 
-  const start = useCallback(() => {
+    if (recorder.current?.state === 'recording') {
+      recorder.current.stop();
+    }
+  }, []);
+
+  const record = useCallback(async () => {
+    const microphone = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+
+    if (!microphone) {
+      return;
+    }
+
+    const recording: Blob[] = [];
+    const mediaRecorder = new MediaRecorder(microphone);
+    const limit = setTimeout(() => mediaRecorder.stop(), MAX_RECORDING_MS);
+
+    mediaRecorder.ondataavailable = (event) => recording.push(event.data);
+    mediaRecorder.onstop = async () => {
+      clearTimeout(limit);
+      microphone.getTracks().forEach((track) => track.stop());
+      setListening(false);
+      setTranscribing(true);
+
+      const phrase = await recordingAsWav(new Blob(recording, { type: mediaRecorder.mimeType }))
+        .then(transcribe)
+        .catch(() => null);
+
+      setTranscribing(false);
+
+      if (phrase) {
+        heard.current(phrase);
+      }
+    };
+    recorder.current = mediaRecorder;
+    mediaRecorder.start();
+    setListening(true);
+  }, []);
+
+  const listen = useCallback(() => {
     const Recognition = speechRecognition();
 
     if (!Recognition) {
@@ -41,5 +85,11 @@ export function useDictation(onHeard: (phrase: string) => void) {
 
   useEffect(() => stop, [stop]);
 
-  return { supported: speechRecognition() !== null, listening, start, stop };
+  return {
+    supported: onServer ? 'mediaDevices' in navigator : speechRecognition() !== null,
+    listening,
+    transcribing,
+    start: onServer ? record : listen,
+    stop,
+  };
 }

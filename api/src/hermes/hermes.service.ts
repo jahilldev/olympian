@@ -4,11 +4,19 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { HermesConfig } from './hermes.config.js';
-import { HERMES_REQUEST_TIMEOUT_MS, type HermesRequest } from './hermes.model.js';
+import {
+  HERMES_COMMAND_TIMEOUT_MS,
+  HERMES_PROFILE,
+  HERMES_REQUEST_TIMEOUT_MS,
+  PLUGIN_COMMAND,
+  type HermesRequest,
+} from './hermes.model.js';
 import { hermesErrorMessage, hermesUrl } from './hermes.utility.js';
 
-/** The one door to the Hermes gateway's API server: every query class calls through it. */
+/** The one door to Hermes: its gateway's API server, and the Achilles plugin's commands for what that API lacks. */
 @Injectable()
 export class HermesService {
   constructor(private readonly config: HermesConfig) {}
@@ -62,5 +70,26 @@ export class HermesService {
     }
 
     throw new BadGatewayException(message);
+  }
+
+  /**
+   * Runs one of the Achilles plugin's commands (`hermes -p achilles achilles …`) and returns the
+   * JSON it prints. The plugin prints its JSON whether or not it succeeded, so a refusal comes
+   * back as `{ error }` for the caller to read.
+   *
+   * @throws BadGatewayException when the command cannot run or prints no JSON.
+   */
+  async command(commandArguments: string[]): Promise<unknown> {
+    const { stdout } = await promisify(execFile)(
+      this.config.command,
+      ['-p', HERMES_PROFILE, PLUGIN_COMMAND, ...commandArguments],
+      { timeout: HERMES_COMMAND_TIMEOUT_MS },
+    ).catch((error: { stdout?: string }) => ({ stdout: error.stdout ?? '' }));
+
+    try {
+      return JSON.parse(stdout.trim().split('\n').at(-1) ?? '') as unknown;
+    } catch {
+      throw new BadGatewayException('Hermes did not answer the command');
+    }
   }
 }

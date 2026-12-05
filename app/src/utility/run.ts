@@ -28,8 +28,19 @@ export function applyRunEvent(draft: Draft, event: RunEvent): Draft {
       return { ...draft, steps: applyStep(draft.steps, event) };
     case 'completed':
       return { ...draft, text: event.content || draft.text };
+    case 'approval':
+      return {
+        ...draft,
+        approval: {
+          command: event.command,
+          description: event.description,
+          choices: event.choices,
+        },
+      };
+    case 'approval-settled':
+      return { ...draft, approval: null };
     case 'failed':
-      return { ...draft, failure: event.message };
+      return { ...draft, failure: event.message, approval: null };
     case 'done':
       return draft;
   }

@@ -1,7 +1,10 @@
 import createClient from 'openapi-fetch';
 import type {
+  ApprovalChoice,
+  ConnectionInput,
   FileEntry,
   JobInput,
+  Location,
   MemoryStoreName,
   Outgoing,
   RunEvent,
@@ -56,14 +59,19 @@ export function deleteSession(sessionId: string) {
   return client.DELETE('/api/chat/sessions/{sessionId}', { params: { path: { sessionId } } });
 }
 
-export function sendMessage(sessionId: string, outgoing: Outgoing, model: string | null) {
+export function sendMessage(
+  sessionId: string,
+  outgoing: Outgoing,
+  context: { model: string | null; location: Location | null },
+) {
   return client.POST('/api/chat/sessions/{sessionId}/messages', {
     params: { path: { sessionId } },
     body: {
       message: outgoing.text,
       ...(outgoing.images.length > 0 ? { images: outgoing.images } : {}),
       ...(outgoing.files.length > 0 ? { files: outgoing.files } : {}),
-      ...(model ? { model } : {}),
+      ...(context.model ? { model: context.model } : {}),
+      ...(context.location ? { location: context.location } : {}),
     },
   });
 }
@@ -205,4 +213,85 @@ export function deleteFile(path: string) {
 
 export function getModelOverview() {
   return client.GET('/api/model');
+}
+
+export function searchMessages(searchText: string) {
+  return client.GET('/api/chat/sessions/search', { params: { query: { q: searchText } } });
+}
+
+export function rewindSession(sessionId: string, messageId: string) {
+  return client.POST('/api/chat/sessions/{sessionId}/rewind', {
+    params: { path: { sessionId } },
+    body: { messageId },
+  });
+}
+
+export function answerApproval(sessionId: string, choice: ApprovalChoice) {
+  return client.POST('/api/chat/sessions/{sessionId}/approval', {
+    params: { path: { sessionId } },
+    body: { choice },
+  });
+}
+
+export function keepJobRun(jobId: string, ranAt: string) {
+  return client.POST('/api/schedule/jobs/{jobId}/runs/{ranAt}/file', {
+    params: { path: { jobId, ranAt } },
+  });
+}
+
+export function getSystem() {
+  return client.GET('/api/health/system');
+}
+
+export function getCharacter() {
+  return client.GET('/api/character');
+}
+
+export function saveCharacter(text: string) {
+  return client.PUT('/api/character', { body: { text } });
+}
+
+export function resetCharacter() {
+  return client.DELETE('/api/character');
+}
+
+export function listConnections() {
+  return client.GET('/api/connections');
+}
+
+export function addConnection(connection: ConnectionInput) {
+  return client.POST('/api/connections', { body: connection });
+}
+
+export function removeConnection(name: string) {
+  return client.DELETE('/api/connections/{name}', { params: { path: { name } } });
+}
+
+export function getVoice() {
+  return client.GET('/api/voice');
+}
+
+/** The words in a recording, or null when it could not be transcribed. A form upload, as `uploadFiles` is. */
+export async function transcribe(recording: Blob): Promise<string | null> {
+  const form = new FormData();
+
+  form.append('recording', recording, 'recording.wav');
+
+  const response = await fetch('/api/voice/transcription', { method: 'POST', body: form }).catch(
+    () => null,
+  );
+
+  return response?.ok ? ((await response.json()) as { text: string }).text : null;
+}
+
+/** Text read aloud, as audio to play, or null when it could not be spoken. The route answers with sound, not JSON. */
+export async function speak(text: string, signal: AbortSignal): Promise<Blob | null> {
+  const response = await fetch('/api/voice/speech', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+    signal,
+  }).catch(() => null);
+
+  return response?.ok ? response.blob() : null;
 }

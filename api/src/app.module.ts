@@ -7,7 +7,9 @@ import { ZodValidationPipe } from 'nestjs-zod';
 import { fileURLToPath } from 'node:url';
 import { AccessModule } from './access/access.module.js';
 import { ENV_FILES, PWA_DIRECTORY } from './app.model.js';
+import { CharacterModule } from './character/character.module.js';
 import { ChatModule } from './chat/chat.module.js';
+import { ConnectionsModule } from './connections/connections.module.js';
 import { FilesModule } from './files/files.module.js';
 import { HealthModule } from './health/health.module.js';
 import { HermesModule } from './hermes/hermes.module.js';
@@ -16,6 +18,7 @@ import { ModelModule } from './model/model.module.js';
 import { NotifyModule } from './notify/notify.module.js';
 import { ScheduleModule } from './schedule/schedule.module.js';
 import { SkillsModule } from './skills/skills.module.js';
+import { VoiceModule } from './voice/voice.module.js';
 
 @Module({
   imports: [
@@ -35,6 +38,9 @@ import { SkillsModule } from './skills/skills.module.js';
     MemoryModule,
     ModelModule,
     SkillsModule,
+    CharacterModule,
+    ConnectionsModule,
+    VoiceModule,
   ],
   providers: [{ provide: APP_PIPE, useClass: ZodValidationPipe }],
 })
