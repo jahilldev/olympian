@@ -10,12 +10,15 @@ interface LoadChartProps {
   note?: string;
   /** Each sample from 0 to 1, oldest first. */
   shares: number[];
+  /** What each sample reads as under the pointer; a percentage when absent. */
+  sampleLabels?: string[];
   /** Draws the plot in the warning colour. */
   tight?: boolean;
 }
 
 /** One measure over the last few minutes. The sample under the pointer is read out in place of the latest. */
-export function LoadChart({ title, readout, note, shares, tight = false }: LoadChartProps) {
+export function LoadChart(props: LoadChartProps) {
+  const { title, readout, note, shares, sampleLabels, tight = false } = props;
   const [inspectedIndex, setInspectedIndex] = useState<number | null>(null);
   const { width, height } = LOAD_CHART_SIZE;
   const points = plotPoints(shares, { width, height, capacity: LOAD_HISTORY_SAMPLES });
@@ -45,7 +48,7 @@ export function LoadChart({ title, readout, note, shares, tight = false }: LoadC
         <h2 class="text-[15px] font-medium">{title}</h2>
         <p class="text-sm text-muted tabular-nums" aria-live="off">
           {inspected && inspectedIndex !== null
-            ? `${percent(shares[inspectedIndex])} · ${secondsAgo === 0 ? 'now' : `${secondsAgo}s ago`}`
+            ? `${sampleLabels?.[inspectedIndex] ?? percent(shares[inspectedIndex])} · ${secondsAgo === 0 ? 'now' : `${secondsAgo}s ago`}`
             : readout}
         </p>
       </figcaption>

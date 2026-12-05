@@ -481,7 +481,13 @@ describe('Achilles API over a stub Hermes', () => {
 
     const load = await request(baseUrl).get('/api/health/load').expect(200);
 
-    expect(Object.keys(load.body)).toEqual(['memory', 'gpu']);
+    expect(Object.keys(load.body)).toEqual(['memory', 'gpu', 'speed']);
+    expect(load.body.speed).toEqual({
+      generating: true,
+      liveTokensPerSecond: 48,
+      lastTokensPerSecond: 51.3,
+      lastSecondsToFirstToken: 1.2,
+    });
     expect(load.body.memory.totalBytes).toBe(system.body.memory.totalBytes);
     expect(system.body.services).toEqual([
       { name: 'Assistant', running: true, detail: null },

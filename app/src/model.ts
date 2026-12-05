@@ -183,6 +183,19 @@ export const EMPTY_DRAFT: Draft = {
   approval: null,
 };
 
+/**
+ * How often a reply being written is redrawn. The model writes fifty or more pieces a second
+ * and each redraw parses the whole reply so far, so drawing every piece makes a long reply
+ * stutter; several a frame-and-a-bit apart read as smooth.
+ */
+export const DRAFT_REDRAW_INTERVAL_MS = 80;
+
+/** The tallest the message box grows before it scrolls. */
+export const COMPOSER_MAX_HEIGHT_PX = 200;
+
+/** From here up a response is the server or the proxy failing, not an answer about the thing asked for. */
+export const SERVER_ERROR_STATUS = 500;
+
 /** How long to wait before following a run again after the connection drops mid-reply. */
 export const RUN_RETRY_DELAY_MS = 1500;
 

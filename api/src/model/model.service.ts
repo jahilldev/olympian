@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ModelConfig } from './model.config.js';
 import type { ModelOverview } from './model.model.js';
 import { ModelListQuery } from './query/model-list.server.js';
+import { ModelSpeedQuery, type ModelSpeed } from './query/model-speed.server.js';
 import { ModelStatusQuery } from './query/model-status.server.js';
 
 @Injectable()
@@ -10,7 +11,13 @@ export class ModelService {
     private readonly config: ModelConfig,
     private readonly modelList: ModelListQuery,
     private readonly modelStatus: ModelStatusQuery,
+    private readonly modelSpeed: ModelSpeedQuery,
   ) {}
+
+  /** How fast the model is writing now and wrote its last reply; null when the server does not say. */
+  speed(): Promise<ModelSpeed> {
+    return this.modelSpeed.getCurrent();
+  }
 
   /** The models the assistant can answer with, and which are in memory or busy now. */
   async overview(): Promise<ModelOverview> {

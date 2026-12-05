@@ -79,3 +79,33 @@ export function plotPaths(
     area: `${line} L${points.at(-1)!.x.toFixed(1)} ${height} L${points[0].x.toFixed(1)} ${height} Z`,
   };
 }
+
+/** 51.28 → "51 tokens/s": how fast the model writes. */
+export function tokensPerSecond(rate: number): string {
+  return `${Math.round(rate)} tokens/s`;
+}
+
+/**
+ * What the speed tile says: how fast the model is writing while it writes, else how its last
+ * reply went, else that it has not written yet.
+ */
+export function speedReadout(speed: NonNullable<Load['speed']>): string {
+  if (speed.generating && speed.liveTokensPerSecond > 0) {
+    return `Writing at ${tokensPerSecond(speed.liveTokensPerSecond)}`;
+  }
+
+  if (speed.generating) {
+    return 'Reading the prompt';
+  }
+
+  return speed.lastTokensPerSecond > 0
+    ? `Last reply ${tokensPerSecond(speed.lastTokensPerSecond)}`
+    : 'Nothing written yet';
+}
+
+/** Rates as shares of the fastest among them, so the plot fills its height whatever the model's speed. */
+export function sharesOfPeak(rates: number[]): number[] {
+  const peak = Math.max(0, ...rates);
+
+  return rates.map((rate) => (peak > 0 ? rate / peak : 0));
+}

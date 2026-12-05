@@ -3,6 +3,9 @@ import {
   EMPTY_DRAFT,
   RUN_RETRY_DELAY_MS,
   type ApprovalChoice,
+  DRAFT_REDRAW_INTERVAL_MS,
+  type RunEvent,
+  SERVER_ERROR_STATUS,
   type Draft,
   type Location,
   type Message,
@@ -61,7 +64,16 @@ export function useConversation(options: ConversationOptions) {
   const sessionIdRef = useRef(sessionId);
 
   const load = useCallback(async (id: string): Promise<boolean> => {
-    const { data, error: loadError } = await getSession(id);
+    // The server restarting, or the proxy in front of it, fails a read for a moment; that is
+    // tried once more before it is shown as an error.
+    const readSession = () =>
+      getSession(id).catch(() => ({ data: undefined, error: undefined, response: undefined }));
+    let { data, error: loadError, response } = await readSession();
+
+    if (!data && (!response || response.status >= SERVER_ERROR_STATUS)) {
+      await new Promise((resolve) => setTimeout(resolve, RUN_RETRY_DELAY_MS));
+      ({ data, error: loadError, response } = await readSession());
+    }
 
     if (sessionIdRef.current !== id) {
       return false;
@@ -89,17 +101,41 @@ export function useConversation(options: ConversationOptions) {
       setDraft((current) => current ?? EMPTY_DRAFT);
 
       let finished = false;
+      let unshownEvents: RunEvent[] = [];
+      let redraw: ReturnType<typeof setTimeout> | null = null;
+
+      const showEvents = () => {
+        const events = unshownEvents;
+
+        unshownEvents = [];
+        redraw = null;
+
+        if (events.length === 0) {
+          return;
+        }
+
+        setDraft((current) => events.reduce(applyRunEvent, current ?? EMPTY_DRAFT));
+      };
 
       try {
         for await (const event of followRun(id, controller.signal)) {
           if (event.type === 'done') {
             finished = true;
           } else {
-            setDraft((current) => applyRunEvent(current ?? EMPTY_DRAFT, event));
+            unshownEvents.push(event);
+            redraw ??= setTimeout(showEvents, DRAFT_REDRAW_INTERVAL_MS);
           }
         }
       } catch {
         // A dropped connection ends the stream without `done`; the check below follows it again.
+      }
+
+      if (redraw) {
+        clearTimeout(redraw);
+      }
+
+      if (!controller.signal.aborted) {
+        showEvents();
       }
 
       if (controller.signal.aborted || sessionIdRef.current !== id) {

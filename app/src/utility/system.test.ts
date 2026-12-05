@@ -7,6 +7,8 @@ import {
   percent,
   plotPaths,
   plotPoints,
+  sharesOfPeak,
+  speedReadout,
   systemSummary,
 } from './system';
 
@@ -14,6 +16,7 @@ function system(overrides: Partial<System>): System {
   return {
     memory: { totalBytes: 32 * 1024 ** 3, availableBytes: 16 * 1024 ** 3 },
     gpu: null,
+    speed: null,
     services: [
       { name: 'Assistant', running: true, detail: null },
       { name: 'Model server', running: true, detail: null },
@@ -97,5 +100,30 @@ describe('gpuMemoryShare and percent', () => {
   it('read a card as a share of its memory, and a share as a whole percentage', () => {
     expect(gpuMemoryShare({ busyShare: 0, memoryUsedBytes: 24, memoryTotalBytes: 96 })).toBe(0.25);
     expect(percent(0.4239)).toBe('42%');
+  });
+});
+
+describe('speedReadout', () => {
+  const speed = {
+    generating: false,
+    liveTokensPerSecond: 0,
+    lastTokensPerSecond: 51.3,
+    lastSecondsToFirstToken: 1.2,
+  };
+
+  it('says how fast the model is writing, that it is still reading, or how the last reply went', () => {
+    expect(speedReadout({ ...speed, generating: true, liveTokensPerSecond: 48.2 })).toBe(
+      'Writing at 48 tokens/s',
+    );
+    expect(speedReadout({ ...speed, generating: true })).toBe('Reading the prompt');
+    expect(speedReadout(speed)).toBe('Last reply 51 tokens/s');
+    expect(speedReadout({ ...speed, lastTokensPerSecond: 0 })).toBe('Nothing written yet');
+  });
+});
+
+describe('sharesOfPeak', () => {
+  it('scales rates to the fastest, and stays flat when nothing was written', () => {
+    expect(sharesOfPeak([0, 25, 50])).toEqual([0, 0.5, 1]);
+    expect(sharesOfPeak([0, 0])).toEqual([0, 0]);
   });
 });

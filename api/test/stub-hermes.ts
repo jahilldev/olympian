@@ -116,6 +116,12 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
       }
       case 'POST /v1/runs/run_1/approval':
         return json(response, 200, { resolved: 1 });
+      case 'GET /stats':
+        return json(response, 200, {
+          tokens_per_second: 51.3,
+          time_to_first_token: 1.2,
+          live: { active_requests: 1, estimated_tokens_per_second: 48 },
+        });
       case 'POST /audio/transcriptions':
         return json(response, 200, { text: ' Weather in\nLeeds? ' });
       case 'POST /audio/speech':

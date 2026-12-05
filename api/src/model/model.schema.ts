@@ -22,3 +22,24 @@ export const modelStatusSchema = z.looseObject({
     .array(z.looseObject({ model_name: z.string(), is_busy: z.boolean().nullish() }))
     .nullish(),
 });
+
+export const modelSpeedSchema = z.object({
+  generating: z.boolean().describe('Whether the model is writing now'),
+  liveTokensPerSecond: z.number().describe('How fast it is writing now; 0 when it is not'),
+  lastTokensPerSecond: z.number().describe('How fast it wrote its last reply'),
+  lastSecondsToFirstToken: z
+    .number()
+    .describe('How long the last reply took to start, most of it reading the prompt'),
+});
+
+/** Lemonade's running statistics; other OpenAI-compatible servers have none. */
+export const modelStatsSchema = z.looseObject({
+  tokens_per_second: z.number().nullish(),
+  time_to_first_token: z.number().nullish(),
+  live: z
+    .looseObject({
+      active_requests: z.number().nullish(),
+      estimated_tokens_per_second: z.number().nullish(),
+    })
+    .nullish(),
+});

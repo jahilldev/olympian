@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { modelSpeedSchema } from '../model/model.schema.js';
 
 export const healthSchema = z.object({
   hermes: z.boolean().describe('Whether the Hermes gateway answers and accepts this server'),
@@ -21,6 +22,7 @@ export const loadSchema = z.object({
     })
     .nullable()
     .describe('Null where no graphics card reports its load'),
+  speed: modelSpeedSchema.nullable().describe('Null where the model server keeps no figures'),
 });
 
 export const systemSchema = loadSchema.extend({

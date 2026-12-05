@@ -50,14 +50,15 @@ export class HealthService {
     };
   }
 
-  /** How full the machine's memory is and how hard its graphics card is working, right now. */
+  /** How full the machine's memory is, how hard its graphics card is working and how fast the model is writing, right now. */
   async load(): Promise<Load> {
-    const [meminfoText, gpu] = await Promise.all([
+    const [meminfoText, gpu, speed] = await Promise.all([
       readFile(MEMINFO_FILE, 'utf8').catch(() => ''),
       this.gpuLoad(),
+      this.model.speed(),
     ]);
 
-    return { memory: memoryFromMeminfo(meminfoText), gpu };
+    return { memory: memoryFromMeminfo(meminfoText), gpu, speed };
   }
 
   /** The first graphics card whose driver reports its load. */

@@ -1,7 +1,15 @@
 import { useLoadHistory } from '../../hooks/use-load-history';
 import { useSystem } from '../../hooks/use-system';
 import { MEMORY_TIGHT_SHARE } from '../../model';
-import { gigabytes, gpuMemoryShare, memoryShare, percent } from '../../utility/system';
+import {
+  gigabytes,
+  gpuMemoryShare,
+  memoryShare,
+  percent,
+  sharesOfPeak,
+  speedReadout,
+  tokensPerSecond,
+} from '../../utility/system';
 import { BackLink } from '../BackLink';
 import { LoadChart } from './LoadChart';
 import { ProblemRow } from './ProblemRow';
@@ -10,6 +18,9 @@ export function System() {
   const system = useSystem();
   const history = useLoadHistory();
   const latest = history.at(-1);
+  const speedRates = history.flatMap((load) =>
+    load.speed ? [load.speed.liveTokensPerSecond] : [],
+  );
   const memoryTight = latest?.memory ? memoryShare(latest.memory) >= MEMORY_TIGHT_SHARE : false;
 
   return (
@@ -19,6 +30,19 @@ export function System() {
         <p class="text-sm text-muted">
           The machine Achilles runs on, the services behind it and what they last complained about.
         </p>
+        {latest?.speed && (
+          <LoadChart
+            title="Model speed"
+            readout={speedReadout(latest.speed)}
+            note={
+              latest.speed.lastSecondsToFirstToken > 0
+                ? `The last reply began after ${latest.speed.lastSecondsToFirstToken.toFixed(1)} s, most of it reading the prompt.`
+                : undefined
+            }
+            shares={sharesOfPeak(speedRates)}
+            sampleLabels={speedRates.map(tokensPerSecond)}
+          />
+        )}
         {latest?.memory && (
           <LoadChart
             title="Memory"

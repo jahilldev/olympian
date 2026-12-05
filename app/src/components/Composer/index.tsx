@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useAttachments } from '../../hooks/use-attachments';
 import { useDictation } from '../../hooks/use-dictation';
-import type { MessageEdit, Outgoing, SharedOpening } from '../../model';
+import {
+  COMPOSER_MAX_HEIGHT_PX,
+  type MessageEdit,
+  type Outgoing,
+  type SharedOpening,
+} from '../../model';
 import { Icon } from '../Icon';
 import { Attachments } from './Attachments';
 
@@ -85,12 +90,16 @@ export function Composer(props: ComposerProps) {
 
     if (textarea.current) {
       textarea.current.style.height = 'auto';
+      textarea.current.style.overflowY = 'hidden';
     }
   };
 
   const grow = (element: HTMLTextAreaElement) => {
     element.style.height = 'auto';
-    element.style.height = `${Math.min(element.scrollHeight, 200)}px`;
+    element.style.height = `${Math.min(element.scrollHeight, COMPOSER_MAX_HEIGHT_PX)}px`;
+    // The box scrolls, and shows a scrollbar, only once it has stopped growing. Left to scroll
+    // always, a phone draws a scrollbar thumb beside two lines of text as a stray grey line.
+    element.style.overflowY = element.scrollHeight > COMPOSER_MAX_HEIGHT_PX ? 'auto' : 'hidden';
   };
 
   return (
@@ -122,17 +131,17 @@ export function Composer(props: ComposerProps) {
         onRemoveFile={attachments.removeFile}
       />
       {attachments.error && <p class="px-3 pt-1 text-xs text-danger">{attachments.error}</p>}
-      <div class="flex items-end gap-0.5">
-        <input
-          ref={filePicker}
-          type="file"
-          multiple
-          class="hidden"
-          onChange={(event) => {
-            void attachments.add([...(event.currentTarget.files ?? [])]);
-            event.currentTarget.value = '';
-          }}
-        />
+      <input
+        ref={filePicker}
+        type="file"
+        multiple
+        class="hidden"
+        onChange={(event) => {
+          void attachments.add([...(event.currentTarget.files ?? [])]);
+          event.currentTarget.value = '';
+        }}
+      />
+      <div class="flex items-start gap-0.5">
         <button
           type="button"
           class={QUIET_BUTTON}
@@ -144,8 +153,8 @@ export function Composer(props: ComposerProps) {
         </button>
         <textarea
           ref={textarea}
-          class="max-h-[200px] min-h-[24px] flex-1 resize-none self-center bg-transparent px-1.5 py-1.5 text-[15px] leading-6 outline-none placeholder:text-muted"
-          rows={1}
+          class="max-h-[200px] min-h-[48px] min-w-0 flex-1 resize-none overflow-y-hidden bg-transparent py-1.5 pr-2 pl-1 text-[15px] leading-6 outline-none placeholder:text-muted"
+          rows={2}
           placeholder={running ? 'Add a note while Achilles works' : 'Ask Achilles'}
           aria-label="Message"
           value={text}
@@ -168,6 +177,8 @@ export function Composer(props: ComposerProps) {
             }
           }}
         />
+      </div>
+      <div class="flex items-center justify-end gap-0.5">
         {dictation.supported && (
           <button
             type="button"
@@ -187,7 +198,7 @@ export function Composer(props: ComposerProps) {
         {(!running || hasText) && (
           <button
             type="submit"
-            class={`${ROUND_BUTTON} bg-accent text-accent-ink transition-opacity disabled:opacity-30`}
+            class={`${ROUND_BUTTON} bg-accent text-accent-ink transition-colors disabled:bg-raised disabled:text-muted`}
             aria-label={running ? 'Add this note' : 'Send'}
             disabled={!hasText || attachments.uploading}
           >
