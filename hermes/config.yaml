@@ -26,6 +26,12 @@ auxiliary:
   vision:
     timeout: 900
 
+# The model sees attached images itself. Left to decide, Hermes cannot tell that a local model
+# has vision, so it describes each image in text first and the model then tries to look again
+# with the vision tool, which reads through the sandbox and cannot reach the saved image.
+agent:
+  image_input_mode: native
+
 terminal:
   # docker: commands and scripts run in one long-lived container that sees only the workspace.
   # local: they run as this user, with this user's files and credentials.
