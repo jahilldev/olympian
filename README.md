@@ -54,15 +54,15 @@ To update: `git pull && ./setup.sh`.
 
 Everything is in `.env`; run `./setup.sh` after changing it.
 
-| Setting                                | What it decides                                                                                                    |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `MODEL_URL`, `MODEL_NAME`, `MODEL_KEY` | The OpenAI-compatible model server. The defaults are Lemonade's.                                                   |
-| `MODEL_CONTEXT`                        | The context window the model is loaded with. Hermes needs at least 64,000 tokens.                                  |
-| `TERMINAL_BACKEND`                     | `docker` runs commands in one long-lived container that sees only `WORKSPACE_DIR`. `local` runs them as you.       |
-| `WORKSPACE_DIR`                        | The folder the assistant works in, shared with the sandbox as `/workspace`.                                        |
-| `SEARCH_BACKEND`                       | `ddgs` needs no key. `tavily` needs `TAVILY_API_KEY` (1,000 free searches a month).                                |
-| `CAMOFOX_URL`                          | A running [Camofox](https://github.com/jo-inc/camofox-browser) server for the browser tools. Empty turns them off. |
-| `ALLOWED_LOGINS`                       | Tailscale logins allowed in. Empty allows your whole tailnet.                                                      |
+| Setting                                | What it decides                                                                                                                                                                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MODEL_URL`, `MODEL_NAME`, `MODEL_KEY` | The OpenAI-compatible model server. The defaults are Lemonade's.                                                                                                                                                               |
+| `MODEL_CONTEXT`                        | The context window the model is loaded with. Hermes needs at least 64,000 tokens.                                                                                                                                              |
+| `TERMINAL_BACKEND`                     | `docker` runs commands in one long-lived container that sees only `WORKSPACE_DIR`. `local` runs them as you.                                                                                                                   |
+| `WORKSPACE_DIR`                        | The folder the assistant works in, shared with the sandbox as `/workspace`.                                                                                                                                                    |
+| `SEARCH_BACKEND`                       | `ddgs` (DuckDuckGo) needs no key; setup installs it, and Hermes falls back to its own free search when DuckDuckGo returns nothing. `tavily` needs `TAVILY_API_KEY` (1,000 free searches a month) and is the dependable choice. |
+| `CAMOFOX_URL`                          | A running [Camofox](https://github.com/jo-inc/camofox-browser) server for the browser tools. Empty turns them off.                                                                                                             |
+| `ALLOWED_LOGINS`                       | Tailscale logins allowed in. Empty allows your whole tailnet.                                                                                                                                                                  |
 
 The assistant's character is `hermes/SOUL.md`, and its Hermes settings are `hermes/config.yaml`.
 

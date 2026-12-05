@@ -38,7 +38,8 @@ if [ ! -f "${REPO}/.env" ]; then
   note "Created .env from .env.example. The defaults suit Lemonade on this machine;"
   note "edit .env and run ./setup.sh again to change the model, search or sandbox."
 fi
-set -a; . "${REPO}/.env"; set +a
+# .env.example is read first, so a setting added since this .env was written has its default.
+set -a; . "${REPO}/.env.example"; . "${REPO}/.env"; set +a
 WORKSPACE_DIR="${WORKSPACE_DIR/#\~/${HOME}}"
 export WORKSPACE_DIR
 
@@ -92,9 +93,25 @@ TAVILY_API_KEY=${TAVILY_API_KEY}
 CAMOFOX_URL=${CAMOFOX_URL}
 ENV
 chmod 600 "${PROFILE_DIR}/.env"
+if [ "${SEARCH_BACKEND}" = "ddgs" ]; then
+  # Hermes ships without the DuckDuckGo package and keeps its packages in an environment of its
+  # own, so only its own command can add one. Without it every search fails over to Hermes'
+  # free search. `hermes update` can drop the package; running this again puts it back.
+  hermes -p "${PROFILE}" tools post-setup ddgs </dev/null >/dev/null 2>&1 \
+    && note "DuckDuckGo search is installed." \
+    || note "Could not install DuckDuckGo search; Hermes will use its own free search instead."
+fi
 if [ -n "${CAMOFOX_URL}" ]; then
-  hermes -p "${PROFILE}" plugins install camofox --enable \
-    || note "Could not install the Camofox plugin; the browser tools stay off. Run: hermes -p ${PROFILE} plugins install camofox"
+  # The config written above lists only this repo's plugins, so a Camofox plugin already
+  # installed is enabled again; installing it twice is refused.
+  if [ -d "${PROFILE_DIR}/plugins/camofox" ]; then
+    hermes -p "${PROFILE}" plugins enable camofox >/dev/null \
+      && note "The Camofox plugin is enabled." \
+      || note "Could not enable the Camofox plugin; the browser tools stay off. Run: hermes -p ${PROFILE} plugins enable camofox"
+  else
+    hermes -p "${PROFILE}" plugins install camofox --enable \
+      || note "Could not install the Camofox plugin; the browser tools stay off. Run: hermes -p ${PROFILE} plugins install camofox"
+  fi
   curl -fs -m 3 "${CAMOFOX_URL}/health" >/dev/null 2>&1 \
     || note "Nothing answers at ${CAMOFOX_URL}. Start Camofox, or empty CAMOFOX_URL in .env."
 fi
