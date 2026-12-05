@@ -1,0 +1,117 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+export interface StubHermes {
+  url: string;
+  /** Requests received, as `METHOD path`. */
+  requests: string[];
+  /** Resolves once the chat stream's client has gone away, as Hermes sees a stop. */
+  streamClosed: Promise<void>;
+  /** Lets the held chat stream finish. */
+  finishStream: () => void;
+  close: () => Promise<void>;
+}
+
+const SESSION = {
+  id: 'api_1',
+  title: 'Leeds weather',
+  preview: 'Weather in Leeds?',
+  last_active: 1_800_000_000,
+};
+
+const JOB = {
+  id: 'aaaaaaaaaaaa',
+  name: 'Morning news',
+  prompt: 'Summarise the news',
+  schedule_display: 'every day 8am',
+  enabled: true,
+  state: 'scheduled',
+  next_run_at: '2026-12-06T08:00:00',
+  last_run_at: null,
+};
+
+function frame(event: string, data: object): string {
+  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+}
+
+/** A stand-in for the Hermes gateway's API server, answering in the shapes its source defines. */
+export async function startStubHermes(apiKey: string): Promise<StubHermes> {
+  const requests: string[] = [];
+  let finishStream = (): void => undefined;
+  let markStreamClosed = (): void => undefined;
+  const streamClosed = new Promise<void>((resolve) => (markStreamClosed = resolve));
+
+  const json = (response: ServerResponse, status: number, body: object): void => {
+    response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+  };
+
+  const handle = (request: IncomingMessage, response: ServerResponse): void => {
+    const route = `${request.method} ${request.url?.split('?')[0]}`;
+
+    requests.push(route);
+
+    if (request.headers.authorization !== `Bearer ${apiKey}`) {
+      return json(response, 401, { error: { message: 'Invalid API key' } });
+    }
+
+    switch (route) {
+      case 'GET /health/detailed':
+        return json(response, 200, { status: 'ok' });
+      case 'GET /api/sessions':
+        return json(response, 200, { object: 'list', data: [SESSION] });
+      case 'GET /api/sessions/api_1':
+        return json(response, 200, { object: 'hermes.session', session: SESSION });
+      case 'GET /api/sessions/missing':
+        return json(response, 404, { error: { message: 'Session not found' } });
+      case 'GET /api/sessions/api_1/messages':
+        return json(response, 200, {
+          object: 'list',
+          data: [
+            { id: 2, role: 'assistant', content: 'Rain until noon.', timestamp: 1_800_000_010 },
+            { id: 1, role: 'user', content: 'Weather in Leeds?', timestamp: 1_800_000_000 },
+          ],
+        });
+      case 'POST /api/sessions/api_1/chat/stream': {
+        response.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        response.write(frame('run.started', {}));
+        response.write(
+          frame('tool.started', { tool_name: 'web_search', preview: 'leeds weather' }),
+        );
+        response.write(frame('assistant.delta', { delta: 'Rain ' }));
+        request.socket.on('close', markStreamClosed);
+        finishStream = () => {
+          response.write(frame('assistant.delta', { delta: 'until noon.' }));
+          response.write(frame('assistant.completed', { content: 'Rain until noon.' }));
+          response.write(frame('run.completed', {}));
+          response.end(frame('done', {}));
+        };
+
+        return;
+      }
+      case 'GET /api/jobs':
+        return json(response, 200, { jobs: [JOB] });
+      case 'POST /api/jobs':
+        return json(response, 200, { job: JOB });
+      case 'POST /api/jobs/aaaaaaaaaaaa/pause':
+        return json(response, 200, { job: { ...JOB, state: 'paused' } });
+      default:
+        return json(response, 404, { error: 'Not found' });
+    }
+  };
+
+  const server: Server = createServer(handle);
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    requests,
+    streamClosed,
+    finishStream: () => finishStream(),
+    close: () =>
+      new Promise((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  };
+}

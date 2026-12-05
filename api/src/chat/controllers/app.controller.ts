@@ -1,0 +1,90 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  type MessageEvent,
+  Param,
+  Patch,
+  Post,
+  Sse,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiAcceptedResponse,
+  ApiCreatedResponse,
+  ApiExcludeEndpoint,
+  ApiNoContentResponse,
+  ApiOkResponse,
+} from '@nestjs/swagger';
+import { type Observable, map } from 'rxjs';
+import { AccessGuard } from '../../access/access.guard.js';
+import {
+  MessageSendDto,
+  SessionCreateDto,
+  SessionDetailDto,
+  SessionDto,
+  SessionRenameDto,
+} from '../chat.dto.js';
+import { ChatService } from '../chat.service.js';
+
+@Controller('api/chat/sessions')
+@UseGuards(AccessGuard)
+export class ChatAppController {
+  constructor(private readonly chat: ChatService) {}
+
+  @Get()
+  @ApiOkResponse({ type: SessionDto, isArray: true })
+  list(): Promise<SessionDto[]> {
+    return this.chat.listSessions();
+  }
+
+  @Post()
+  @ApiCreatedResponse({ type: SessionDto })
+  create(@Body() body: SessionCreateDto): Promise<SessionDto> {
+    return this.chat.createSession(body);
+  }
+
+  @Get(':sessionId')
+  @ApiOkResponse({ type: SessionDetailDto })
+  get(@Param('sessionId') sessionId: string): Promise<SessionDetailDto> {
+    return this.chat.getSession(sessionId);
+  }
+
+  @Patch(':sessionId')
+  @ApiOkResponse({ type: SessionDto })
+  rename(
+    @Param('sessionId') sessionId: string,
+    @Body() body: SessionRenameDto,
+  ): Promise<SessionDto> {
+    return this.chat.renameSession(sessionId, body);
+  }
+
+  @Delete(':sessionId')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  async remove(@Param('sessionId') sessionId: string): Promise<void> {
+    await this.chat.deleteSession(sessionId);
+  }
+
+  @Post(':sessionId/messages')
+  @HttpCode(202)
+  @ApiAcceptedResponse({ description: 'The reply has started; follow it on the run stream' })
+  async send(@Param('sessionId') sessionId: string, @Body() body: MessageSendDto): Promise<void> {
+    await this.chat.sendMessage(sessionId, body);
+  }
+
+  @Post(':sessionId/stop')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  stop(@Param('sessionId') sessionId: string): void {
+    this.chat.stopRun(sessionId);
+  }
+
+  @Sse(':sessionId/run')
+  @ApiExcludeEndpoint()
+  run(@Param('sessionId') sessionId: string): Observable<MessageEvent> {
+    return this.chat.followRun(sessionId).pipe(map((event) => ({ data: event })));
+  }
+}

@@ -1,0 +1,95 @@
+# <img src="assets/logo.svg" alt="" width="50" valign="middle" /> Achilles
+
+A personal assistant you talk to from your phone. It answers questions, searches the web, uses
+a browser, writes and runs small scripts, and does things on a schedule, on a model that runs
+on your own machine.
+
+Achilles is a thin layer over [Hermes Agent](https://github.com/NousResearch/hermes-agent).
+Hermes does the thinking and the work: the conversations, the tools, the memory and the
+scheduler are all its own. Achilles adds what Hermes does not have: an app for a phone, replies
+that keep being written while the phone is locked, and a notification when one is ready.
+
+```
+ phone (PWA) ──HTTPS, Tailscale──▶ Achilles server ──▶ Hermes gateway ──▶ model server
+                                    127.0.0.1:3040      127.0.0.1:8642     (Lemonade)
+                                                              │
+                                                              ├─▶ sandbox container (commands, scripts)
+                                                              ├─▶ web search, web fetch
+                                                              └─▶ Camofox browser
+```
+
+## Install
+
+On Linux with systemd, Node.js 22 and, for the default sandbox, Docker:
+
+```bash
+git clone git@github.com:jahilldev/achilles.git && cd achilles
+./setup.sh
+```
+
+The script is the whole installation, and is safe to run again after any change:
+
+1. Creates `.env` from `.env.example` and generates the keys it needs.
+2. Builds the server and the app.
+3. Installs Hermes if it is missing, and writes its `achilles` profile from `hermes/`.
+4. Installs two user services, `hermes-gateway-achilles` and `achilles`, that start at boot.
+5. Checks that the server and Hermes answer, and publishes the app to your tailnet.
+
+It ends by printing the address to open on your phone. Add it to the home screen, then turn on
+notifications under Settings.
+
+To update: `git pull && ./setup.sh`.
+
+## Settings
+
+Everything is in `.env`; run `./setup.sh` after changing it.
+
+| Setting                                | What it decides                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `MODEL_URL`, `MODEL_NAME`, `MODEL_KEY` | The OpenAI-compatible model server. The defaults are Lemonade's.                                                   |
+| `MODEL_CONTEXT`                        | The context window the model is loaded with. Hermes needs at least 64,000 tokens.                                  |
+| `TERMINAL_BACKEND`                     | `docker` runs commands in one long-lived container that sees only `WORKSPACE_DIR`. `local` runs them as you.       |
+| `WORKSPACE_DIR`                        | The folder the assistant works in, shared with the sandbox as `/workspace`.                                        |
+| `SEARCH_BACKEND`                       | `ddgs` needs no key. `tavily` needs `TAVILY_API_KEY` (1,000 free searches a month).                                |
+| `CAMOFOX_URL`                          | A running [Camofox](https://github.com/jo-inc/camofox-browser) server for the browser tools. Empty turns them off. |
+| `ALLOWED_LOGINS`                       | Tailscale logins allowed in. Empty allows your whole tailnet.                                                      |
+
+The assistant's character is `hermes/SOUL.md`, and its Hermes settings are `hermes/config.yaml`.
+
+### The sandbox
+
+The assistant reads pages from the open web and can run commands, so a page can try to talk it
+into running something. With `TERMINAL_BACKEND=docker` the most that reaches is the workspace
+folder. With `local` it is everything your user can read, including keys and other projects.
+The container is started once and reused, so the sandbox costs nothing per command.
+
+## Running it
+
+```bash
+systemctl --user status achilles hermes-gateway-achilles
+journalctl --user -u achilles -f                  # the server
+journalctl --user -u hermes-gateway-achilles -f   # Hermes
+hermes -p achilles chat                           # talk to the same assistant in a terminal
+```
+
+To remove it:
+
+```bash
+systemctl --user disable --now achilles
+rm ~/.config/systemd/user/achilles.service
+# Stops and removes the gateway service too, and deletes the conversations, memory and schedule.
+hermes profile delete achilles
+```
+
+## Development
+
+```bash
+npm install
+npm run dev      # server on :3040 (watch) and the app on :5180, proxying /api
+npm test         # unit tests, and the API end to end against a stub Hermes
+npm run lint && npm run check
+```
+
+`api/` is the NestJS server and `app/` the Preact PWA. The app's API types are generated from
+the server's OpenAPI document (`api/src/openapi/schema.json`), which `npm run build` rewrites.
+Conventions are in [AGENTS.md](AGENTS.md).

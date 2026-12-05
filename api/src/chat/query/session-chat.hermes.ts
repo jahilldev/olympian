@@ -1,0 +1,44 @@
+import { BadGatewayException, HttpException, Injectable } from '@nestjs/common';
+import { HermesService } from '../../hermes/hermes.service.js';
+import { hermesErrorMessage } from '../../hermes/hermes.utility.js';
+import { runEvent, serverSentEvents } from '../chat.utility.js';
+
+@Injectable()
+export class SessionChatMutation {
+  constructor(private readonly hermes: HermesService) {}
+
+  /**
+   * Sends a message and returns the reply as it is written. Hermes interrupts the run when this
+   * connection closes, so the caller holds it open for the whole run and aborts `signal` to stop.
+   *
+   * @throws HttpException with Hermes' status when it refuses the turn (404 unknown session,
+   *   429 too many runs).
+   */
+  async stream(sessionId: string, message: string, signal: AbortSignal) {
+    const response = await this.hermes.request(
+      `/api/sessions/${encodeURIComponent(sessionId)}/chat/stream`,
+      { method: 'POST', body: { message }, signal },
+    );
+
+    if (!response.ok || !response.body) {
+      const body: unknown = await response.json().catch(() => null);
+      const errorMessage = hermesErrorMessage(body, response.status);
+
+      throw response.status >= 400 && response.status < 500
+        ? new HttpException(errorMessage, response.status)
+        : new BadGatewayException(errorMessage);
+    }
+
+    return this.normaliseResponse(response.body);
+  }
+
+  private async *normaliseResponse(body: ReadableStream<Uint8Array>) {
+    for await (const serverSentEvent of serverSentEvents(body)) {
+      const event = runEvent(serverSentEvent);
+
+      if (event) {
+        yield event;
+      }
+    }
+  }
+}

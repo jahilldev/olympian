@@ -1,0 +1,109 @@
+import { useState } from 'preact/hooks';
+import { useJobRuns } from '../../hooks/use-job-runs';
+import { SCHEDULE_EXAMPLES, type Job, type JobInput } from '../../model';
+import { Icon } from '../Icon';
+import { JobRuns } from '../JobRuns';
+
+interface JobEditorProps {
+  /** The job being edited, or null for a new one. */
+  job: Job | null;
+  error: string | null;
+  onSave: (job: JobInput) => void;
+  onDelete: () => void;
+}
+
+const FIELD_CLASS =
+  'focus-ring w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[15px] placeholder:text-muted';
+
+export function JobEditor({ job, error, onSave, onDelete }: JobEditorProps) {
+  const [name, setName] = useState(job?.name ?? '');
+  const [schedule, setSchedule] = useState(job?.schedule ?? '');
+  const [prompt, setPrompt] = useState(job?.prompt ?? '');
+  const runs = useJobRuns(job?.id ?? null, job?.lastRunAt ?? null);
+  const complete = name.trim() && schedule.trim() && prompt.trim();
+
+  return (
+    <div class="min-h-0 flex-1 overflow-y-auto px-4">
+      <div class="mx-auto flex max-w-2xl flex-col gap-8 py-6">
+        <form
+          class="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSave({ name: name.trim(), schedule: schedule.trim(), prompt: prompt.trim() });
+          }}
+        >
+          <label class="flex flex-col gap-1.5 text-sm font-medium">
+            Name
+            <input
+              class={FIELD_CLASS}
+              value={name}
+              placeholder="Morning news"
+              onInput={(event) => setName(event.currentTarget.value)}
+            />
+          </label>
+          <div class="flex flex-col gap-1.5">
+            <label class="flex flex-col gap-1.5 text-sm font-medium">
+              When
+              <input
+                class={FIELD_CLASS}
+                value={schedule}
+                placeholder="every day 8am"
+                onInput={(event) => setSchedule(event.currentTarget.value)}
+              />
+            </label>
+            <div class="flex flex-wrap gap-1.5">
+              {SCHEDULE_EXAMPLES.map((example) => (
+                <button
+                  key={example}
+                  type="button"
+                  class="focus-ring rounded-full border border-line px-2.5 py-1 text-xs text-muted hover:text-ink"
+                  onClick={() => setSchedule(example)}
+                >
+                  {example}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label class="flex flex-col gap-1.5 text-sm font-medium">
+            What to do
+            <textarea
+              class={`${FIELD_CLASS} min-h-32 resize-y leading-6`}
+              value={prompt}
+              placeholder="Search for today's top technology headlines and summarise the five most important."
+              onInput={(event) => setPrompt(event.currentTarget.value)}
+            />
+          </label>
+          {error && <p class="text-sm text-danger">{error}</p>}
+          <div class="flex items-center gap-2">
+            <button
+              type="submit"
+              class="focus-ring rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-accent-ink disabled:opacity-30"
+              disabled={!complete}
+            >
+              {job ? 'Save' : 'Add task'}
+            </button>
+            {job && (
+              <button
+                type="button"
+                class="focus-ring ml-auto flex items-center gap-1.5 rounded-full px-3 py-2.5 text-sm text-danger"
+                onClick={onDelete}
+              >
+                <Icon name="trash" class="size-4" />
+                Delete
+              </button>
+            )}
+          </div>
+        </form>
+        {job && (
+          <section class="flex flex-col gap-3">
+            <h2 class="text-xs font-medium tracking-wide text-muted uppercase">Recent runs</h2>
+            {job.lastError && job.lastStatus === 'error' && (
+              <p class="text-sm text-danger">{job.lastError}</p>
+            )}
+            <JobRuns runs={runs} />
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}

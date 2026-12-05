@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+/data/
+app/src/schema.d.ts
+__pycache__/

@@ -1,0 +1,22 @@
+import type { z } from 'zod';
+import type { pushSubscriptionSchema } from './notify.schema.js';
+
+export type PushSubscriptionInput = z.infer<typeof pushSubscriptionSchema>;
+
+export interface PushNotification {
+  title: string;
+  body: string;
+  /** The in-app path the notification opens. */
+  path: string;
+}
+
+export const DEFAULT_DATA_DIR = '../data';
+
+export const SUBSCRIPTIONS_FILE = 'push-subscriptions.json';
+
+export const DEFAULT_VAPID_SUBJECT = 'mailto:achilles@localhost';
+
+export const NOTIFICATION_BODY_LENGTH = 160;
+
+/** A push service answers one of these once the browser has dropped the subscription. */
+export const GONE_STATUSES = [404, 410];

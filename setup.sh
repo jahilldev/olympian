@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# Installs Achilles on this machine and starts it, now and on every boot.
+# Safe to run again: it updates what is there. Linux with systemd; run as your own user.
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROFILE="achilles"
+PROFILE_DIR="${HOME}/.hermes/profiles/${PROFILE}"
+UNIT_DIR="${HOME}/.config/systemd/user"
+HERMES_INSTALLER="https://hermes-agent.nousresearch.com/install.sh"
+
+step() { printf '\n\033[1m%s\033[0m\n' "$1"; }
+note() { printf '  %s\n' "$1"; }
+fail() { printf '\n\033[31m%s\033[0m\n' "$1" >&2; exit 1; }
+
+# Sets KEY=value in .env, replacing the line if the key is already there.
+set_env() {
+  if grep -q "^$1=" "${REPO}/.env"; then
+    sed -i "s|^$1=.*|$1=$2|" "${REPO}/.env"
+  else
+    printf '%s=%s\n' "$1" "$2" >> "${REPO}/.env"
+  fi
+}
+
+step "Checking this machine"
+command -v systemctl >/dev/null || fail "systemd is required: Achilles runs as two user services."
+command -v node >/dev/null || fail "Node.js 22 or newer is required (https://nodejs.org)."
+[ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ] || fail "Node.js 22 or newer is required; found $(node -v)."
+for tool in git curl openssl; do
+  command -v "${tool}" >/dev/null || fail "${tool} is required."
+done
+note "node $(node -v), $(systemctl --version | head -1)"
+
+step "Reading settings"
+if [ ! -f "${REPO}/.env" ]; then
+  cp "${REPO}/.env.example" "${REPO}/.env"
+  chmod 600 "${REPO}/.env"
+  note "Created .env from .env.example. The defaults suit Lemonade on this machine;"
+  note "edit .env and run ./setup.sh again to change the model, search or sandbox."
+fi
+set -a; . "${REPO}/.env"; set +a
+WORKSPACE_DIR="${WORKSPACE_DIR/#\~/${HOME}}"
+export WORKSPACE_DIR
+
+if [ "${TERMINAL_BACKEND}" = "docker" ]; then
+  docker info >/dev/null 2>&1 || fail "TERMINAL_BACKEND=docker needs a running Docker this user can use. Install Docker, or set TERMINAL_BACKEND=local in .env to run commands as this user."
+fi
+if [ "${SEARCH_BACKEND}" = "tavily" ] && [ -z "${TAVILY_API_KEY}" ]; then
+  fail "SEARCH_BACKEND=tavily needs TAVILY_API_KEY in .env."
+fi
+mkdir -p "${WORKSPACE_DIR}"
+
+step "Building the server and the app"
+cd "${REPO}"
+npm ci --no-audit --no-fund
+if [ -z "${HERMES_API_KEY}" ]; then
+  HERMES_API_KEY="$(openssl rand -hex 32)"
+  set_env HERMES_API_KEY "${HERMES_API_KEY}"
+  note "Generated the key the server uses to talk to Hermes."
+fi
+if [ -z "${VAPID_PUBLIC_KEY}" ]; then
+  VAPID_KEYS="$(npx --no-install web-push generate-vapid-keys --json)"
+  set_env VAPID_PUBLIC_KEY "$(node -p 'JSON.parse(process.argv[1]).publicKey' "${VAPID_KEYS}")"
+  set_env VAPID_PRIVATE_KEY "$(node -p 'JSON.parse(process.argv[1]).privateKey' "${VAPID_KEYS}")"
+  note "Generated the keys that sign notifications."
+fi
+npm run build
+
+step "Installing Hermes"
+export PATH="${HOME}/.local/bin:${PATH}"
+if command -v hermes >/dev/null; then
+  note "Found $(hermes --version 2>/dev/null | head -1)"
+else
+  curl -fsSL "${HERMES_INSTALLER}" | bash -s -- --non-interactive --skip-browser --skip-computer-use
+fi
+command -v hermes >/dev/null || fail "Hermes did not install to ~/.local/bin. See the installer output above."
+
+step "Configuring the Hermes profile"
+[ -d "${PROFILE_DIR}" ] || hermes profile create "${PROFILE}"
+mkdir -p "${PROFILE_DIR}/plugins"
+node "${REPO}/scripts/render-config.mjs" "${REPO}/hermes/config.yaml" > "${PROFILE_DIR}/config.yaml"
+cp "${REPO}/hermes/SOUL.md" "${PROFILE_DIR}/SOUL.md"
+rm -rf "${PROFILE_DIR}/plugins/web_fetch"
+cp -r "${REPO}/hermes/plugins/web_fetch" "${PROFILE_DIR}/plugins/web_fetch"
+# The profile's own .env: what Hermes reads at start. Rewritten whole on every run.
+cat > "${PROFILE_DIR}/.env" <<ENV
+API_SERVER_ENABLED=true
+API_SERVER_HOST=127.0.0.1
+API_SERVER_PORT=${HERMES_API_URL##*:}
+API_SERVER_KEY=${HERMES_API_KEY}
+TAVILY_API_KEY=${TAVILY_API_KEY}
+CAMOFOX_URL=${CAMOFOX_URL}
+ENV
+chmod 600 "${PROFILE_DIR}/.env"
+if [ -n "${CAMOFOX_URL}" ]; then
+  hermes -p "${PROFILE}" plugins install camofox --enable \
+    || note "Could not install the Camofox plugin; the browser tools stay off. Run: hermes -p ${PROFILE} plugins install camofox"
+  curl -fs -m 3 "${CAMOFOX_URL}/health" >/dev/null 2>&1 \
+    || note "Nothing answers at ${CAMOFOX_URL}. Start Camofox, or empty CAMOFOX_URL in .env."
+fi
+
+step "Installing the services"
+mkdir -p "${UNIT_DIR}"
+# The installer asks whether to start the gateway now and at boot; both answers are yes.
+hermes -p "${PROFILE}" gateway install --force < <(yes)
+cat > "${UNIT_DIR}/achilles.service" <<UNIT
+[Unit]
+Description=Achilles
+After=network-online.target hermes-gateway-${PROFILE}.service
+Wants=hermes-gateway-${PROFILE}.service
+
+[Service]
+WorkingDirectory=${REPO}/api
+Environment=NODE_ENV=production
+ExecStart=$(command -v node) --enable-source-maps dist/main.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+UNIT
+systemctl --user daemon-reload
+hermes -p "${PROFILE}" gateway restart || hermes -p "${PROFILE}" gateway start
+systemctl --user enable achilles.service >/dev/null
+systemctl --user restart achilles.service
+# Without lingering, user services stop at logout and do not start at boot.
+loginctl enable-linger "${USER}" 2>/dev/null \
+  || note "To start at boot, run once: sudo loginctl enable-linger ${USER}"
+
+step "Checking it works"
+for attempt in $(seq 1 30); do
+  HEALTH="$(curl -fs -m 3 "http://127.0.0.1:${PORT}/api/health" || true)"
+  [ "${HEALTH}" = '{"hermes":true}' ] && break
+  sleep 2
+done
+if [ "${HEALTH}" != '{"hermes":true}' ]; then
+  note "The server answered: ${HEALTH:-nothing}"
+  note "Server log:  journalctl --user -u achilles -n 50"
+  note "Hermes log:  journalctl --user -u hermes-gateway-${PROFILE} -n 50"
+  fail "Achilles is installed but is not healthy yet."
+fi
+curl -fs -m 5 -H "Authorization: Bearer ${MODEL_KEY}" "${MODEL_URL}/models" >/dev/null 2>&1 \
+  || note "The model server at ${MODEL_URL} is not answering; chats will fail until it is."
+
+step "Publishing to your tailnet"
+if command -v tailscale >/dev/null && tailscale status >/dev/null 2>&1; then
+  tailscale serve --bg "http://127.0.0.1:${PORT}" >/dev/null 2>&1 \
+    && note "Open on your phone: https://$(tailscale status --json | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).Self.DNSName.replace(/\.$/,"")')" \
+    || note "Run once, then ./setup.sh again: sudo tailscale set --operator=${USER}"
+else
+  note "Tailscale is not signed in. Run 'sudo tailscale up', then ./setup.sh again."
+  note "A phone needs the HTTPS address Tailscale gives: the app cannot be installed without it."
+fi
+
+printf '\n\033[32mAchilles is running at http://127.0.0.1:%s\033[0m\n' "${PORT}"

@@ -1,0 +1,52 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Achilles</title>
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="26%" r="80%">
+      <stop offset="0%" stop-color="#2B2118"/>
+      <stop offset="55%" stop-color="#14110F"/>
+      <stop offset="100%" stop-color="#0A0908"/>
+    </radialGradient>
+    <linearGradient id="bronze" x1="290" y1="230" x2="760" y2="830" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE9A8"/>
+      <stop offset="34%" stop-color="#F5C04E"/>
+      <stop offset="72%" stop-color="#D08A1E"/>
+      <stop offset="100%" stop-color="#8F5410"/>
+    </linearGradient>
+    <linearGradient id="crest" x1="512" y1="96" x2="512" y2="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF8A5B"/>
+      <stop offset="100%" stop-color="#C2371F"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="300" y1="250" x2="560" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="180" y="60" width="664" height="900" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="28" stdDeviation="30" flood-color="#000000" flood-opacity="0.5"/>
+      <feDropShadow dx="0" dy="0" stdDeviation="22" flood-color="#F5B041" flood-opacity="0.16"/>
+    </filter>
+    <mask id="openings" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <!-- each opening: an eye that rises to the temple, then the gap beside the nose guard down to the chin -->
+      <path d="M532 520C592 474 668 474 722 510C692 568 624 592 562 582L548 860H512V706L532 664Z" fill="#000"/>
+      <path d="M492 520C432 474 356 474 302 510C332 568 400 592 462 582L476 860H512V706L492 664Z" fill="#000"/>
+    </mask>
+  </defs>
+
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <rect x="42" y="42" width="940" height="940" rx="190" stroke="#F5B041" stroke-opacity="0.22" stroke-width="2"/>
+
+  <g filter="url(#shadow)">
+    <!-- crest -->
+    <path d="M512 84C566 104 604 196 580 318H444C420 196 458 104 512 84Z" fill="url(#crest)"/>
+    <path d="M512 84C520 150 522 236 518 318H506C502 236 504 150 512 84Z" fill="#FFFFFF" opacity="0.22"/>
+    <path d="M478 150C468 204 468 262 476 318M546 150C556 204 556 262 548 318" stroke="#7E1F10" stroke-opacity="0.4" stroke-width="6" stroke-linecap="round"/>
+
+    <!-- helmet -->
+    <g mask="url(#openings)">
+      <path d="M512 256C660 256 762 364 762 512V640C762 706 742 762 700 804L622 852H402L324 804C282 762 262 706 262 640V512C262 364 364 256 512 256Z" fill="url(#bronze)"/>
+      <path d="M512 256C364 256 262 364 262 512V640C262 692 276 738 302 776C292 620 322 410 512 256Z" fill="url(#sheen)"/>
+      <!-- brow ridge -->
+      <path d="M296 474C366 428 450 430 512 480C574 430 658 428 728 474" stroke="#7A4A0E" stroke-opacity="0.5" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

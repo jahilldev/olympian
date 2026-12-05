@@ -1,0 +1,23 @@
+{
+  "name": "achilles",
+  "version": "0.1.0",
+  "description": "A personal assistant: a thin NestJS harness and phone PWA over the Hermes Agent gateway.",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "api",
+    "app"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run -w api start:dev & npm run -w app dev",
+    "build": "npm run -w api build && npm run -w api openapi && npm run -w app build",
+    "start": "npm run -w api start:prod",
+    "lint": "npm run lint --workspaces --if-present",
+    "check": "npm run check --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "format": "prettier --write ."
+  }
+}

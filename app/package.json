@@ -1,0 +1,30 @@
+{
+  "name": "@achilles/app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "codegen": "openapi-typescript ../api/src/openapi/schema.json -o src/schema.d.ts",
+    "dev": "npm run codegen && vite",
+    "build": "npm run codegen && tsc --noEmit && vite build",
+    "check": "npm run codegen && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@tailwindcss/typography": "^0.5.20",
+    "@tailwindcss/vite": "^4.3.5",
+    "openapi-typescript": "^7.13.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "dompurify": "^3.5.1",
+    "marked": "^18.4.0",
+    "openapi-fetch": "^0.17.0",
+    "preact": "^11.3.0",
+    "wouter-preact": "^3.13.0"
+  }
+}

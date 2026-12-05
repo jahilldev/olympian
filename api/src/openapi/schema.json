@@ -1,0 +1,857 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/notify/key": {
+      "get": {
+        "operationId": "NotifyAppController_key",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushKeyDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "NotifyApp"
+        ]
+      }
+    },
+    "/api/notify/subscriptions": {
+      "post": {
+        "operationId": "NotifyAppController_subscribe",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscriptionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "NotifyApp"
+        ]
+      },
+      "delete": {
+        "operationId": "NotifyAppController_unsubscribe",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushUnsubscribeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "NotifyApp"
+        ]
+      }
+    },
+    "/api/chat/sessions": {
+      "get": {
+        "operationId": "ChatAppController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SessionDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ChatApp"
+        ]
+      },
+      "post": {
+        "operationId": "ChatAppController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ChatApp"
+        ]
+      }
+    },
+    "/api/chat/sessions/{sessionId}": {
+      "get": {
+        "operationId": "ChatAppController_get",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ChatApp"
+        ]
+      },
+      "patch": {
+        "operationId": "ChatAppController_rename",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionRenameDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ChatApp"
+        ]
+      },
+      "delete": {
+        "operationId": "ChatAppController_remove",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ChatApp"
+        ]
+      }
+    },
+    "/api/chat/sessions/{sessionId}/messages": {
+      "post": {
+        "operationId": "ChatAppController_send",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageSendDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The reply has started; follow it on the run stream"
+          }
+        },
+        "tags": [
+          "ChatApp"
+        ]
+      }
+    },
+    "/api/chat/sessions/{sessionId}/stop": {
+      "post": {
+        "operationId": "ChatAppController_stop",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ChatApp"
+        ]
+      }
+    },
+    "/api/schedule/jobs": {
+      "get": {
+        "operationId": "ScheduleAppController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      },
+      "post": {
+        "operationId": "ScheduleAppController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      }
+    },
+    "/api/schedule/jobs/{jobId}": {
+      "patch": {
+        "operationId": "ScheduleAppController_update",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      },
+      "delete": {
+        "operationId": "ScheduleAppController_remove",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      }
+    },
+    "/api/schedule/jobs/{jobId}/pause": {
+      "post": {
+        "operationId": "ScheduleAppController_pause",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      }
+    },
+    "/api/schedule/jobs/{jobId}/resume": {
+      "post": {
+        "operationId": "ScheduleAppController_resume",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      }
+    },
+    "/api/schedule/jobs/{jobId}/run": {
+      "post": {
+        "operationId": "ScheduleAppController_runNow",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      }
+    },
+    "/api/schedule/jobs/{jobId}/runs": {
+      "get": {
+        "operationId": "ScheduleAppController_runs",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobRunDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "HealthPublicController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "HealthPublic"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Achilles",
+    "description": "",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "schemas": {
+      "PushKeyDto": {
+        "type": "object",
+        "properties": {
+          "publicKey": {
+            "description": "Null when the server has no VAPID keys, so push is off",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "publicKey"
+        ]
+      },
+      "PushSubscriptionDto": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "keys": {
+            "type": "object",
+            "properties": {
+              "p256dh": {
+                "type": "string",
+                "minLength": 1
+              },
+              "auth": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "p256dh",
+              "auth"
+            ]
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
+        ]
+      },
+      "PushUnsubscribeDto": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "endpoint"
+        ]
+      },
+      "SessionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "preview": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastActiveAt": {
+            "description": "ISO time of the last message",
+            "type": "string",
+            "nullable": true
+          },
+          "running": {
+            "type": "boolean",
+            "description": "Whether a reply is being written now"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "preview",
+          "lastActiveAt",
+          "running"
+        ]
+      },
+      "SessionCreateDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        }
+      },
+      "SessionDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "preview": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastActiveAt": {
+            "description": "ISO time of the last message",
+            "type": "string",
+            "nullable": true
+          },
+          "running": {
+            "type": "boolean",
+            "description": "Whether a reply is being written now"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "assistant"
+                  ]
+                },
+                "content": {
+                  "type": "string"
+                },
+                "sentAt": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "tools": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Tools the assistant used before writing this message"
+                }
+              },
+              "required": [
+                "id",
+                "role",
+                "content",
+                "sentAt",
+                "tools"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "preview",
+          "lastActiveAt",
+          "running",
+          "messages"
+        ]
+      },
+      "SessionRenameDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "MessageSendDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "JobDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "schedule": {
+            "type": "string",
+            "description": "The schedule as Hermes reads it back"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "nextRunAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastRunAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastStatus": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastError": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prompt",
+          "schedule",
+          "paused",
+          "nextRunAt",
+          "lastRunAt",
+          "lastStatus",
+          "lastError"
+        ]
+      },
+      "JobCreateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "schedule": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Hermes schedule text: \"every 2h\", \"every monday 9am\", \"0 9 * * *\", \"30m\" or an ISO time"
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "name",
+          "schedule",
+          "prompt"
+        ]
+      },
+      "JobUpdateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "schedule": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Hermes schedule text: \"every 2h\", \"every monday 9am\", \"0 9 * * *\", \"30m\" or an ISO time"
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          }
+        }
+      },
+      "JobRunDto": {
+        "type": "object",
+        "properties": {
+          "ranAt": {
+            "type": "string",
+            "description": "ISO time the run finished"
+          },
+          "output": {
+            "type": "string",
+            "description": "What the run produced, as markdown"
+          }
+        },
+        "required": [
+          "ranAt",
+          "output"
+        ]
+      },
+      "HealthDto": {
+        "type": "object",
+        "properties": {
+          "hermes": {
+            "type": "boolean",
+            "description": "Whether the Hermes gateway answers and accepts this server"
+          }
+        },
+        "required": [
+          "hermes"
+        ]
+      }
+    }
+  }
+}

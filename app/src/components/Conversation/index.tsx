@@ -1,0 +1,47 @@
+import { useEffect, useRef } from 'preact/hooks';
+import { useConversation } from '../../hooks/use-conversation';
+import { Composer } from '../Composer';
+import { DraftBubble } from '../DraftBubble';
+import { MessageBubble } from '../MessageBubble';
+import { Welcome } from '../Welcome';
+
+interface ConversationProps {
+  sessionId: string | null;
+  onCreated: (sessionId: string) => void;
+  onReplied: () => void;
+}
+
+export function Conversation({ sessionId, onCreated, onReplied }: ConversationProps) {
+  const conversation = useConversation({ sessionId, onCreated, onReplied });
+  const { messages, draft, loading, error, running, send, stop } = conversation;
+  const end = useRef<HTMLDivElement>(null);
+  const empty = messages.length === 0 && !draft && !loading;
+
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [messages, draft]);
+
+  return (
+    <div class="flex min-h-0 flex-1 flex-col">
+      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
+        {empty ? (
+          <Welcome onPick={send} />
+        ) : (
+          <div class="mx-auto flex max-w-2xl flex-col gap-6 py-6">
+            {messages.map((message) => (
+              <MessageBubble key={message.id} message={message} />
+            ))}
+            {draft && <DraftBubble draft={draft} />}
+            <div ref={end} />
+          </div>
+        )}
+      </div>
+      <div class="pb-safe px-3">
+        <div class="mx-auto max-w-2xl pb-3">
+          {error && <p class="px-2 pb-2 text-sm text-danger">{error}</p>}
+          <Composer running={running} onSend={send} onStop={stop} />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,103 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/typography';
+
+@theme {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+}
+
+:root {
+  color-scheme: light;
+  --canvas: #faf8f5;
+  --surface: #ffffff;
+  --raised: #f2eee8;
+  --line: #e4ddd2;
+  --ink: #1c1814;
+  --muted: #756b5d;
+  --accent: #a8650f;
+  --accent-ink: #ffffff;
+  --danger: #b3261e;
+  --ok: #2f7d4f;
+}
+
+/* Set on <html> by the script in index.html before first paint, then by useTheme. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #0f0d0b;
+  --surface: #171411;
+  --raised: #221d18;
+  --line: #2f2821;
+  --ink: #f3ede4;
+  --muted: #a39887;
+  --accent: #f5b942;
+  --accent-ink: #1c1408;
+  --danger: #ff8a7a;
+  --ok: #7fd1a0;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility focus-ring {
+  outline: none;
+
+  &:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--canvas),
+      0 0 0 4px var(--accent);
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@utility dot-pulse {
+  animation: pulse-dot 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
