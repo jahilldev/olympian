@@ -1,5 +1,12 @@
 import createClient from 'openapi-fetch';
-import type { JobInput, MemoryStoreName, RunEvent, SessionChanges } from './model';
+import type {
+  FileEntry,
+  JobInput,
+  MemoryStoreName,
+  Outgoing,
+  RunEvent,
+  SessionChanges,
+} from './model';
 import type { paths } from './schema';
 import { serverSentEvents } from './utility/stream';
 
@@ -49,11 +56,21 @@ export function deleteSession(sessionId: string) {
   return client.DELETE('/api/chat/sessions/{sessionId}', { params: { path: { sessionId } } });
 }
 
-export function sendMessage(sessionId: string, message: string, images: string[]) {
+export function sendMessage(sessionId: string, outgoing: Outgoing, model: string | null) {
   return client.POST('/api/chat/sessions/{sessionId}/messages', {
     params: { path: { sessionId } },
-    body: images.length > 0 ? { message, images } : { message },
+    body: {
+      message: outgoing.text,
+      ...(outgoing.images.length > 0 ? { images: outgoing.images } : {}),
+      ...(outgoing.files.length > 0 ? { files: outgoing.files } : {}),
+      ...(model ? { model } : {}),
+    },
   });
+}
+
+/** Where the app loads one of a stored message's images from. */
+export function messageImageUrl(sessionId: string, messageId: string, index: number): string {
+  return `/api/chat/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}/images/${index}`;
 }
 
 export function steerRun(sessionId: string, message: string) {
@@ -163,4 +180,29 @@ export function saveMemory(store: MemoryStoreName, entries: string[]) {
 
 export function listSkills() {
   return client.GET('/api/skills');
+}
+
+/**
+ * Puts files into a workspace folder and resolves with what was saved, or null when the upload
+ * was refused. A form upload, which the typed client does not send.
+ */
+export async function uploadFiles(path: string, files: File[]): Promise<FileEntry[] | null> {
+  const form = new FormData();
+
+  files.forEach((file) => form.append('files', file, file.name));
+
+  const response = await fetch(`/api/files?path=${encodeURIComponent(path)}`, {
+    method: 'POST',
+    body: form,
+  }).catch(() => null);
+
+  return response?.ok ? ((await response.json()) as FileEntry[]) : null;
+}
+
+export function deleteFile(path: string) {
+  return client.DELETE('/api/files', { params: { query: { path } } });
+}
+
+export function getModelOverview() {
+  return client.GET('/api/model');
 }

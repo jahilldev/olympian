@@ -1,6 +1,9 @@
 import {
   THINKING_TOOL_NAME,
+  ATTACHED_FILE_PATTERN,
   ATTACHED_IMAGE_PATTERN,
+  FILE_WRITING_TOOLS,
+  type MessageImageSource,
   STEER_NOTE_PATTERN,
   TOOL_DETAIL_ARGUMENTS,
   TOOL_DETAIL_LENGTH,
@@ -120,6 +123,7 @@ export function conversationMessages(transcript: HermesMessage[]): Message[] {
   const messages: Message[] = [];
   let toolsSinceLastReply: ToolUse[] = [];
   let thinkingSinceLastReply: string[] = [];
+  let filesSinceLastReply: string[] = [];
 
   for (const row of transcript) {
     if (row.role !== 'user' && row.role !== 'assistant') {
@@ -127,11 +131,14 @@ export function conversationMessages(transcript: HermesMessage[]): Message[] {
     }
 
     const written =
-      row.role === 'user' ? userMessage(row) : { content: messageText(row.content), images: 0 };
+      row.role === 'user'
+        ? userMessage(row)
+        : { content: messageText(row.content), images: 0, files: [] as string[] };
     const { content } = written;
 
     if (row.role === 'assistant') {
       toolsSinceLastReply.push(...toolUses(row));
+      filesSinceLastReply.push(...writtenFiles(row));
 
       if (row.reasoning?.trim()) {
         thinkingSinceLastReply.push(row.reasoning.trim());
@@ -150,11 +157,13 @@ export function conversationMessages(transcript: HermesMessage[]): Message[] {
       tools: row.role === 'assistant' ? toolsSinceLastReply : [],
       thinking: row.role === 'assistant' ? thinkingSinceLastReply.join('\n\n') || null : null,
       images: written.images,
+      files: row.role === 'assistant' ? filesSinceLastReply : written.files,
     });
 
     if (row.role === 'assistant') {
       toolsSinceLastReply = [];
       thinkingSinceLastReply = [];
+      filesSinceLastReply = [];
     }
   }
 
@@ -171,22 +180,57 @@ function messageText(content: HermesMessage['content']): string {
 
 /**
  * A user's message as they wrote it. Hermes keeps an attached image as a line naming where it
- * saved the file, with a caption line after it, and wraps a note added mid-reply in markers; the
- * message is shown without either, and the images are counted.
+ * saved the file, with a caption line after it, and wraps a note added mid-reply in markers; this
+ * server leaves a like line for each attached file. The message is shown without any of them;
+ * the images are counted and the files named, as the assistant sees their paths.
  */
-export function userMessage(row: HermesMessage): { content: string; images: number } {
+export function userMessage(row: HermesMessage): {
+  content: string;
+  images: number;
+  files: string[];
+} {
   const storedText = messageText(row.content);
-  const attachedImages = storedText.match(ATTACHED_IMAGE_PATTERN) ?? [];
   const steerNote = STEER_NOTE_PATTERN.exec(storedText);
+  const writtenText = storedText
+    .replace(ATTACHED_IMAGE_PATTERN, '')
+    .replace(ATTACHED_FILE_PATTERN, '');
 
   return {
-    content: (steerNote?.[1] ?? storedText.replace(ATTACHED_IMAGE_PATTERN, '')).trim(),
-    images: attachedImages.length + imageCount(row.content),
+    content: (steerNote?.[1] ?? writtenText).trim(),
+    images: messageImages(row).length,
+    files: [...storedText.matchAll(ATTACHED_FILE_PATTERN)].map((match) => match[1]),
   };
 }
 
-function imageCount(content: HermesMessage['content']): number {
-  return Array.isArray(content) ? content.filter((part) => part.type === 'image_url').length : 0;
+/** The images a stored message carries, in order: files Hermes saved, then data it kept inline. */
+export function messageImages(row: HermesMessage): MessageImageSource[] {
+  const savedImages = [...messageText(row.content).matchAll(ATTACHED_IMAGE_PATTERN)].map(
+    (match): MessageImageSource => ({ path: match[1] }),
+  );
+  const contentParts = Array.isArray(row.content) ? row.content : [];
+  const inlineImages = contentParts.flatMap((part): MessageImageSource[] =>
+    part.type === 'image_url' && part.image_url?.url ? [{ dataUrl: part.image_url.url }] : [],
+  );
+
+  return [...savedImages, ...inlineImages];
+}
+
+/** A message for Hermes with a line for each attached file, naming it as the assistant can open it. */
+export function messageWithFiles(message: string, agentPaths: string[]): string {
+  return [message, ...agentPaths.map((agentPath) => `[File attached at: ${agentPath}]`)].join(
+    '\n\n',
+  );
+}
+
+/** The files a row's tool calls wrote, as the paths the tools were given. */
+function writtenFiles(row: HermesMessage): string[] {
+  return (row.tool_calls ?? []).flatMap((toolCall) => {
+    const path = parsePayload(toolCall.function?.arguments ?? '').path;
+
+    return FILE_WRITING_TOOLS.includes(toolCall.function?.name ?? '') && typeof path === 'string'
+      ? [path]
+      : [];
+  });
 }
 
 function toolUses(row: HermesMessage): ToolUse[] {

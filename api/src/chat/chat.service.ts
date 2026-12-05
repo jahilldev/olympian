@@ -1,10 +1,27 @@
-import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  StreamableFile,
+} from '@nestjs/common';
+import { createReadStream } from 'node:fs';
+import { realpath } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import { FilesService } from '../files/files.service.js';
+import { isInside } from '../files/files.utility.js';
+import { HermesConfig } from '../hermes/hermes.config.js';
 import { EMPTY, Observable, ReplaySubject, finalize } from 'rxjs';
 import { NotifyService } from '../notify/notify.service.js';
 import { notificationBody } from '../notify/notify.utility.js';
-import { messageContent } from './chat.utility.js';
+import { messageContent, messageWithFiles } from './chat.utility.js';
 import {
   DEFAULT_NOTIFICATION_TITLE,
+  HERMES_CACHE_DIRECTORY,
+  IMAGE_CONTENT_TYPES,
+  LONG_RUN_NOTICE_BODY,
+  LONG_RUN_NOTICE_MS,
+  type Message,
   type ActiveRun,
   type MessageSendInput,
   type RunEvent,
@@ -13,6 +30,7 @@ import {
   type SessionUpdateInput,
   type SteerInput,
 } from './chat.model.js';
+import { MessageImagesQuery } from './query/message-images.hermes.js';
 import { RunSteerMutation } from './query/run-steer.hermes.js';
 import { SessionChatMutation } from './query/session-chat.hermes.js';
 import { SessionDeleteMutation } from './query/session-delete.hermes.js';
@@ -37,7 +55,10 @@ export class ChatService {
     private readonly sessionMessages: SessionMessagesQuery,
     private readonly sessionChat: SessionChatMutation,
     private readonly runSteer: RunSteerMutation,
+    private readonly messageImages: MessageImagesQuery,
     private readonly notify: NotifyService,
+    private readonly files: FilesService,
+    private readonly hermesConfig: HermesConfig,
   ) {}
 
   async listSessions(): Promise<Session[]> {
@@ -57,7 +78,10 @@ export class ChatService {
       throw new NotFoundException('Session not found');
     }
 
-    return { ...this.withRunning(storedSession), messages };
+    return {
+      ...this.withRunning(storedSession),
+      messages: await Promise.all(messages.map((message) => this.withWorkspaceFiles(message))),
+    };
   }
 
   /** @throws NotFoundException when Hermes created nothing it could name. */
@@ -100,17 +124,26 @@ export class ChatService {
       abort: new AbortController(),
       viewers: 0,
       runId: null,
+      longRunNotice: null,
     };
 
     this.activeRuns.set(sessionId, run);
 
     try {
+      const attachedFiles = (input.files ?? []).map((path) => this.files.agentPath(path));
       const replyEvents = await this.sessionChat.stream(
         sessionId,
-        messageContent(input.message, input.images),
+        {
+          content: messageContent(messageWithFiles(input.message, attachedFiles), input.images),
+          model: input.model,
+        },
         run.abort.signal,
       );
 
+      run.longRunNotice = setTimeout(
+        () => void this.notifyStillWorking(sessionId, run),
+        LONG_RUN_NOTICE_MS,
+      );
       void this.relayRun({ sessionId, run, replyEvents });
     } catch (error) {
       this.activeRuns.delete(sessionId);
@@ -192,6 +225,10 @@ export class ChatService {
     // it still marked as running. Viewers are counted first: completing the stream drops them.
     this.activeRuns.delete(sessionId);
 
+    if (run.longRunNotice) {
+      clearTimeout(run.longRunNotice);
+    }
+
     const watched = run.viewers > 0;
 
     run.events.next({ type: 'done' });
@@ -200,6 +237,71 @@ export class ChatService {
     if (reply && !watched) {
       await this.notifyReply(sessionId, reply);
     }
+  }
+
+  /**
+   * One image a stored message carries, for the app to show beside it.
+   *
+   * @throws NotFoundException when the message has no such image, or the image Hermes saved is
+   *   no longer in its cache.
+   */
+  async openImage(image: { sessionId: string; messageId: string; index: number }) {
+    const sources = await this.messageImages.getForMessage(image.sessionId, image.messageId);
+    const source = sources[image.index];
+
+    if (source && 'dataUrl' in source) {
+      const [, contentType, encoded] =
+        /^data:(image\/[a-z]+);base64,(.+)$/.exec(source.dataUrl) ?? [];
+
+      if (Object.values(IMAGE_CONTENT_TYPES).includes(contentType)) {
+        return new StreamableFile(Buffer.from(encoded, 'base64'), { type: contentType });
+      }
+    }
+
+    const cache = await realpath(join(this.hermesConfig.home, HERMES_CACHE_DIRECTORY)).catch(
+      () => null,
+    );
+    const savedImage =
+      source && 'path' in source ? await realpath(source.path).catch(() => null) : null;
+    const contentType =
+      IMAGE_CONTENT_TYPES[
+        extname(savedImage ?? '')
+          .slice(1)
+          .toLowerCase()
+      ];
+
+    // The path comes from a stored message, so it is served only from Hermes' own cache.
+    if (!cache || !savedImage || !contentType || !isInside(cache, savedImage)) {
+      throw new NotFoundException('That image is no longer kept');
+    }
+
+    return new StreamableFile(createReadStream(savedImage), { type: contentType });
+  }
+
+  /**
+   * A message with its files as workspace paths the app can open: the ones a user attached, or
+   * the ones a reply wrote or names that are still there.
+   */
+  private async withWorkspaceFiles(message: Message): Promise<Message> {
+    const namedPaths =
+      message.role === 'assistant' ? [...message.files, message.content] : message.files;
+
+    return { ...message, files: await this.files.mentioned(namedPaths.join('\n')) };
+  }
+
+  private async notifyStillWorking(sessionId: string, run: ActiveRun): Promise<void> {
+    if (this.activeRuns.get(sessionId) !== run || run.viewers > 0) {
+      return;
+    }
+
+    const storedSession = await this.sessionRead.getById(sessionId).catch(() => null);
+
+    await this.notify.send({
+      title: storedSession?.title ?? storedSession?.preview ?? DEFAULT_NOTIFICATION_TITLE,
+      body: LONG_RUN_NOTICE_BODY,
+      path: `/chat/${sessionId}`,
+      stopSessionId: sessionId,
+    });
   }
 
   private async notifyReply(sessionId: string, reply: string): Promise<void> {

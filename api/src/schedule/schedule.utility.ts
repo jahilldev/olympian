@@ -1,4 +1,10 @@
-import { FAILED_STATUS, PAUSED_STATE, type HermesJob, type Job } from './schedule.model.js';
+import {
+  FAILED_STATUS,
+  PAUSED_STATE,
+  RUN_RESPONSE_HEADING,
+  type HermesJob,
+  type Job,
+} from './schedule.model.js';
 
 export function toJob(hermesJob: HermesJob): Job {
   return {
@@ -41,4 +47,16 @@ export function runTimeFromFileName(fileName: string): string | null {
   const match = /^(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})-(\d{2})\.md$/.exec(fileName);
 
   return match ? `${match[1]}T${match[2]}:${match[3]}:${match[4]}` : null;
+}
+
+/**
+ * What a run replied. Hermes writes each run's file with a header and the whole prompt before the
+ * reply; a file without that layout is shown as it is.
+ */
+export function runResponse(outputFileText: string): string {
+  const headingIndex = outputFileText.lastIndexOf(RUN_RESPONSE_HEADING);
+
+  return headingIndex === -1
+    ? outputFileText.trim()
+    : outputFileText.slice(headingIndex + RUN_RESPONSE_HEADING.length).trim();
 }

@@ -1,11 +1,13 @@
 import type { Message } from '../../model';
-import { Icon } from '../Icon';
+import { FileChips } from '../FileChips';
 import { Markdown } from '../Markdown';
 import { MessageActions } from './MessageActions';
 import { WorkLog } from './WorkLog';
 
 interface MessageBubbleProps {
   message: Message;
+  /** Where each image the message carried loads from. */
+  imageUrls: string[];
   copied: boolean;
   speaking: boolean;
   onCopy: () => void;
@@ -13,25 +15,34 @@ interface MessageBubbleProps {
   onReadAloud?: () => void;
 }
 
-export function MessageBubble({
-  message,
-  copied,
-  speaking,
-  onCopy,
-  onReadAloud,
-}: MessageBubbleProps) {
+export function MessageBubble(props: MessageBubbleProps) {
+  const { message, imageUrls, copied, speaking, onCopy, onReadAloud } = props;
+
   if (message.role === 'user') {
     return (
-      <div class="flex flex-col items-end gap-1">
+      <div class="flex flex-col items-end gap-1.5">
+        {imageUrls.length > 0 && (
+          <ul class="flex max-w-[85%] flex-wrap justify-end gap-1.5">
+            {imageUrls.map((imageUrl) => (
+              <li key={imageUrl}>
+                <img
+                  src={imageUrl}
+                  alt="Attached image"
+                  loading="lazy"
+                  class="max-h-48 max-w-full rounded-xl border border-line object-cover"
+                  // An image Hermes no longer keeps leaves no broken frame behind.
+                  onError={(event) => event.currentTarget.closest('li')?.remove()}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
         <div class="max-w-[85%] rounded-2xl rounded-br-md bg-raised px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap">
           {message.content}
         </div>
-        {message.images > 0 && (
-          <p class="flex items-center gap-1 text-xs text-muted">
-            <Icon name="paperclip" class="size-3.5" />
-            {message.images === 1 ? '1 image' : `${message.images} images`}
-          </p>
-        )}
+        <div class="flex max-w-[85%] justify-end">
+          <FileChips files={message.files} />
+        </div>
       </div>
     );
   }
@@ -40,6 +51,7 @@ export function MessageBubble({
     <div class="flex flex-col gap-1.5">
       <WorkLog tools={message.tools} thinking={message.thinking} />
       <Markdown text={message.content} />
+      <FileChips files={message.files} />
       <MessageActions
         copied={copied}
         speaking={speaking}

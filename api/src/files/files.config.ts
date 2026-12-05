@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DEFAULT_WORKSPACE_DIR } from './files.model.js';
+import { DEFAULT_WORKSPACE_DIR, LOCAL_TERMINAL_BACKEND, SANDBOX_WORKSPACE } from './files.model.js';
 import { expandHome } from './files.utility.js';
 
 @Injectable()
@@ -10,5 +10,12 @@ export class FilesConfig {
   /** The directory the assistant's sandbox sees as /workspace. */
   get workspace(): string {
     return expandHome(this.config.get<string>('WORKSPACE_DIR') ?? DEFAULT_WORKSPACE_DIR);
+  }
+
+  /** The workspace's path as the assistant names it in a message or a command. */
+  get agentRoot(): string {
+    return this.config.get<string>('TERMINAL_BACKEND') === LOCAL_TERMINAL_BACKEND
+      ? this.workspace
+      : SANDBOX_WORKSPACE;
   }
 }

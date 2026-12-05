@@ -51,6 +51,13 @@ if [ "${SEARCH_BACKEND}" = "tavily" ] && [ -z "${TAVILY_API_KEY}" ]; then
 fi
 mkdir -p "${WORKSPACE_DIR}"
 
+if [ "${TERMINAL_BACKEND}" = "docker" ] && ! docker image inspect "${SANDBOX_IMAGE}" >/dev/null 2>&1; then
+  step "Downloading the sandbox image"
+  note "${SANDBOX_IMAGE} is several gigabytes; this happens once."
+  docker pull "${SANDBOX_IMAGE}" \
+    || note "Could not download it now. Hermes will try again at the first command, which will be slow."
+fi
+
 step "Building the server and the app"
 cd "${REPO}"
 npm ci --no-audit --no-fund

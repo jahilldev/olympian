@@ -3,7 +3,10 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
+  ParseIntPipe,
+  type StreamableFile,
   type MessageEvent,
   Param,
   Patch,
@@ -80,6 +83,18 @@ export class ChatAppController {
   @ApiAcceptedResponse({ description: 'The reply has started; follow it on the run stream' })
   async send(@Param('sessionId') sessionId: string, @Body() body: MessageSendDto): Promise<void> {
     await this.chat.sendMessage(sessionId, body);
+  }
+
+  @Get(':sessionId/messages/:messageId/images/:index')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Header('Cache-Control', 'private, max-age=86400')
+  @ApiExcludeEndpoint()
+  image(
+    @Param('sessionId') sessionId: string,
+    @Param('messageId') messageId: string,
+    @Param('index', ParseIntPipe) index: number,
+  ): Promise<StreamableFile> {
+    return this.chat.openImage({ sessionId, messageId, index });
   }
 
   @Post(':sessionId/steer')

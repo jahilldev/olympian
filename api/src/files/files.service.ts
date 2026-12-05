@@ -1,10 +1,16 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { createReadStream, type ReadStream } from 'node:fs';
-import { readdir, realpath, stat } from 'node:fs/promises';
+import { mkdir, readdir, realpath, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, join, relative, resolve } from 'node:path';
 import { FilesConfig } from './files.config.js';
-import type { FileEntry, FileListing } from './files.model.js';
-import { isInside, sortedEntries } from './files.utility.js';
+import type { FileEntry, FileListing, UploadedFile } from './files.model.js';
+import {
+  isInside,
+  mentionedPaths,
+  numberedFileName,
+  safeFileName,
+  sortedEntries,
+} from './files.utility.js';
 
 @Injectable()
 export class FilesService {
@@ -57,6 +63,111 @@ export class FilesService {
     }
 
     return { name: basename(file), size: fileStat.size, content: createReadStream(file) };
+  }
+
+  /**
+   * Writes uploaded files into a workspace folder, making the folder if need be. A name already
+   * taken is numbered, so nothing the assistant wrote is replaced.
+   *
+   * @throws BadRequestException when the folder is outside the workspace.
+   */
+  async save(directoryPath: string, uploads: UploadedFile[]): Promise<FileEntry[]> {
+    await mkdir(this.config.workspace, { recursive: true });
+
+    const workspace = await realpath(this.config.workspace);
+    const requestedDirectory = resolve(workspace, directoryPath);
+
+    if (!isInside(workspace, requestedDirectory)) {
+      throw new BadRequestException('That folder is outside the workspace');
+    }
+
+    await mkdir(requestedDirectory, { recursive: true });
+
+    const directory = await this.resolveInside(workspace, directoryPath);
+    const savedEntries: FileEntry[] = [];
+
+    for (const upload of uploads) {
+      const location = await this.freeLocation(directory, safeFileName(upload.originalname));
+
+      await writeFile(location, upload.buffer);
+
+      const savedEntry = await this.entry(workspace, location);
+
+      if (savedEntry) {
+        savedEntries.push(savedEntry);
+      }
+    }
+
+    return savedEntries;
+  }
+
+  /**
+   * Deletes one workspace file. Folders are left to the assistant.
+   *
+   * @throws NotFoundException when the path is not a file inside the workspace.
+   */
+  async remove(path: string): Promise<void> {
+    const workspace = await this.workspaceRoot();
+    const file = workspace ? await this.resolveInside(workspace, path) : null;
+
+    if (!file || !(await stat(file)).isFile()) {
+      throw new NotFoundException('No such file in the workspace');
+    }
+
+    await unlink(file);
+  }
+
+  /** A workspace path as the assistant names it. */
+  agentPath(path: string): string {
+    return join(this.config.agentRoot, path);
+  }
+
+  /**
+   * The workspace files a text names (a reply, a tool's arguments, a task's output) that are
+   * there to open, as workspace paths.
+   */
+  async mentioned(text: string): Promise<string[]> {
+    const candidatePaths = mentionedPaths(text, this.config.agentRoot);
+
+    if (candidatePaths.length === 0) {
+      return [];
+    }
+
+    const workspace = await this.workspaceRoot();
+
+    if (!workspace) {
+      return [];
+    }
+
+    const checkedPaths = await Promise.all(
+      candidatePaths.map(async (candidatePath) => {
+        const location = await realpath(resolve(workspace, candidatePath)).catch(() => null);
+        const isFile =
+          location !== null &&
+          isInside(workspace, location) &&
+          (await stat(location)
+            .then((found) => found.isFile())
+            .catch(() => false));
+
+        return isFile ? relative(workspace, location) : null;
+      }),
+    );
+
+    return checkedPaths.filter((path) => path !== null);
+  }
+
+  private async freeLocation(directory: string, fileName: string): Promise<string> {
+    let candidateName = fileName;
+
+    for (
+      let copyNumber = 2;
+      await stat(join(directory, candidateName)).catch(() => null);
+      copyNumber += 1
+    ) {
+      candidateName = numberedFileName(fileName, copyNumber);
+    }
+
+    return join(directory, candidateName);
   }
 
   private workspaceRoot(): Promise<string | null> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fileSize, parentPath, pathCrumbs, previewKind } from './files';
+import { fileSize, parentPath, pathCrumbs, previewKind, sharedOpening } from './files';
 
 describe('fileSize', () => {
   it('reads as the largest unit that keeps the figure short', () => {
@@ -32,5 +32,19 @@ describe('previewKind', () => {
     expect(previewKind('chart.png')).toBe('image');
     expect(previewKind('archive.zip')).toBe('none');
     expect(previewKind('Makefile')).toBe('none');
+  });
+});
+
+describe('sharedOpening', () => {
+  it('reads the text and every file from the address', () => {
+    expect(sharedOpening('?text=Read%20this&file=uploads%2Fa.pdf&file=uploads%2Fb.png')).toEqual({
+      text: 'Read this',
+      files: ['uploads/a.pdf', 'uploads/b.png'],
+    });
+  });
+
+  it('is nothing for an ordinary address', () => {
+    expect(sharedOpening('')).toBeNull();
+    expect(sharedOpening('?text=')).toBeNull();
   });
 });

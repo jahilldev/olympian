@@ -11,12 +11,17 @@ that keep being written while the phone is locked, and a notification when one i
 
 In the app you can:
 
-- chat, with images attached, by typing or by voice, and have a reply read aloud
+- chat, with images and files attached, by typing or by voice, and have a reply read aloud
+- share a link, some text or a file to it from another app on Android
 - add a note to a reply while it is being written, or stop it
 - open what went into a reply: its reasoning and each tool it used
 - search, rename, pin, duplicate and delete chats
 - schedule tasks, limit how many times one runs, and give it skills to load
-- browse and download the files the assistant writes to its workspace
+- browse, upload, download and delete the files in its workspace, and open a file a reply or
+  a scheduled run wrote straight from that reply
+- see which model is loaded and choose the one that answers
+- see how many tokens each day and each chat has used
+- stop a long reply from its notification
 - read and edit what it remembers between chats, and see the skills it has
 
 ```
@@ -59,6 +64,7 @@ Everything is in `.env`; run `./setup.sh` after changing it.
 | `MODEL_URL`, `MODEL_NAME`, `MODEL_KEY` | The OpenAI-compatible model server. The defaults are Lemonade's.                                                                                                                                                               |
 | `MODEL_CONTEXT`                        | The context window the model is loaded with. Hermes needs at least 64,000 tokens.                                                                                                                                              |
 | `TERMINAL_BACKEND`                     | `docker` runs commands in one long-lived container that sees only `WORKSPACE_DIR`. `local` runs them as you.                                                                                                                   |
+| `SANDBOX_IMAGE`                        | The image the sandbox container runs. Setup downloads it, so the first command does not wait for it.                                                                                                                           |
 | `WORKSPACE_DIR`                        | The folder the assistant works in, shared with the sandbox as `/workspace`.                                                                                                                                                    |
 | `SEARCH_BACKEND`                       | `ddgs` (DuckDuckGo) needs no key; setup installs it, and Hermes falls back to its own free search when DuckDuckGo returns nothing. `tavily` needs `TAVILY_API_KEY` (1,000 free searches a month) and is the dependable choice. |
 | `CAMOFOX_URL`                          | A running [Camofox](https://github.com/jo-inc/camofox-browser) server for the browser tools. Empty turns them off.                                                                                                             |
@@ -81,6 +87,16 @@ journalctl --user -u achilles -f                  # the server
 journalctl --user -u hermes-gateway-achilles -f   # Hermes
 hermes -p achilles chat                           # talk to the same assistant in a terminal
 ```
+
+To back up and restore:
+
+```bash
+scripts/backup.sh                       # one archive: conversations, memory, schedule, skills, .env, workspace
+scripts/restore.sh <archive>            # on a new machine, after cloning; ends by running setup
+scripts/restore.sh <archive> --replace  # over an installation that already has conversations
+```
+
+The archive holds your keys, so keep it somewhere private.
 
 To remove it:
 

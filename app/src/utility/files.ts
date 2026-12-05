@@ -51,3 +51,15 @@ export function previewKind(name: string): PreviewKind {
 
   return IMAGE_FILE_TYPES[extension] ? 'image' : 'none';
 }
+
+/** What a shared link opens with: the text and files in the address, or null when it carries neither. */
+export function sharedOpening(search: string): { text: string; files: string[] } | null {
+  const params = new URLSearchParams(search);
+  const opening = { text: params.get('text') ?? '', files: params.getAll('file') };
+
+  return opening.text || opening.files.length > 0 ? opening : null;
+}
+
+export function isImagePath(path: string): boolean {
+  return previewKind(path) === 'image';
+}

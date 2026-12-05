@@ -32,3 +32,6 @@ export const JOB_WATCH_INTERVAL_MS = 60_000;
 export const PAUSED_STATE = 'paused';
 
 export const FAILED_STATUS = 'error';
+
+/** In a run's output file, everything after this heading is what the assistant replied. */
+export const RUN_RESPONSE_HEADING = '\n## Response\n';

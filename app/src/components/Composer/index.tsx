@@ -1,12 +1,16 @@
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useAttachments } from '../../hooks/use-attachments';
 import { useDictation } from '../../hooks/use-dictation';
+import type { Outgoing, SharedOpening } from '../../model';
 import { Icon } from '../Icon';
 import { Attachments } from './Attachments';
 
 interface ComposerProps {
   running: boolean;
-  onSend: (text: string, images: string[]) => void;
+  /** What another app shared, to start the message with; taken once. */
+  opening: SharedOpening | null;
+  onOpeningTaken: () => void;
+  onSend: (outgoing: Outgoing) => void;
   /** Adds a note to the reply being written. */
   onSteer: (text: string) => void;
   onStop: () => void;
@@ -16,23 +20,33 @@ const ROUND_BUTTON = 'focus-ring grid size-9 shrink-0 place-items-center rounded
 
 const QUIET_BUTTON = `${ROUND_BUTTON} text-muted transition-colors hover:text-ink disabled:opacity-30`;
 
-export function Composer({ running, onSend, onSteer, onStop }: ComposerProps) {
+export function Composer(props: ComposerProps) {
+  const { running, opening, onOpeningTaken, onSend, onSteer, onStop } = props;
   const [text, setText] = useState('');
   const textarea = useRef<HTMLTextAreaElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
   const attachments = useAttachments();
   const dictation = useDictation((phrase) => setText((current) => `${current} ${phrase}`.trim()));
   const hasText = text.trim().length > 0;
+  const { addFromWorkspace } = attachments;
+
+  useEffect(() => {
+    if (opening) {
+      setText(opening.text);
+      void addFromWorkspace(opening.files);
+      onOpeningTaken();
+    }
+  }, [opening, addFromWorkspace, onOpeningTaken]);
 
   const submit = () => {
-    if (!hasText) {
+    if (!hasText || attachments.uploading) {
       return;
     }
 
     if (running) {
       onSteer(text.trim());
     } else {
-      onSend(text.trim(), attachments.images);
+      onSend({ text: text.trim(), images: attachments.images, files: attachments.files });
       attachments.clear();
     }
 
@@ -56,12 +70,18 @@ export function Composer({ running, onSend, onSteer, onStop }: ComposerProps) {
         submit();
       }}
     >
-      <Attachments images={attachments.images} onRemove={attachments.remove} />
+      <Attachments
+        images={attachments.images}
+        files={attachments.files}
+        uploading={attachments.uploading}
+        onRemoveImage={attachments.removeImage}
+        onRemoveFile={attachments.removeFile}
+      />
+      {attachments.error && <p class="px-3 pt-1 text-xs text-danger">{attachments.error}</p>}
       <div class="flex items-end gap-0.5">
         <input
           ref={filePicker}
           type="file"
-          accept="image/*"
           multiple
           class="hidden"
           onChange={(event) => {
@@ -72,7 +92,7 @@ export function Composer({ running, onSend, onSteer, onStop }: ComposerProps) {
         <button
           type="button"
           class={QUIET_BUTTON}
-          aria-label="Attach an image"
+          aria-label="Attach a file or image"
           disabled={running || attachments.full}
           onClick={() => filePicker.current?.click()}
         >
@@ -120,7 +140,7 @@ export function Composer({ running, onSend, onSteer, onStop }: ComposerProps) {
             type="submit"
             class={`${ROUND_BUTTON} bg-accent text-accent-ink transition-opacity disabled:opacity-30`}
             aria-label={running ? 'Add this note' : 'Send'}
-            disabled={!hasText}
+            disabled={!hasText || attachments.uploading}
           >
             <Icon name="send" class="size-4" />
           </button>

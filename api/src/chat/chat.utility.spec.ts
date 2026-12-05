@@ -3,6 +3,7 @@ import type { HermesMessage, ServerSentEvent } from './chat.model.js';
 import {
   conversationMessages,
   messageContent,
+  messageWithFiles,
   toolDetail,
   userMessage,
   runEvent,
@@ -118,6 +119,7 @@ describe('conversationMessages', () => {
         tools: [],
         thinking: null,
         images: 0,
+        files: [],
       },
       {
         id: '4',
@@ -130,6 +132,7 @@ describe('conversationMessages', () => {
         ],
         thinking: 'They want today.',
         images: 0,
+        files: [],
       },
     ]);
   });
@@ -158,7 +161,7 @@ describe('userMessage', () => {
         'What is this?\n\n[Image attached at: /home/a/.hermes/cache/api_9f.png]\n[screenshot]',
     });
 
-    expect(userMessage(stored)).toEqual({ content: 'What is this?', images: 1 });
+    expect(userMessage(stored)).toEqual({ content: 'What is this?', images: 1, files: [] });
   });
 
   it('unwraps a note added while a reply was being written', () => {
@@ -168,7 +171,41 @@ describe('userMessage', () => {
         '[OUT-OF-BAND USER MESSAGE — a direct message from the user, delivered once]\nUse Celsius.\n[/OUT-OF-BAND USER MESSAGE]',
     });
 
-    expect(userMessage(stored)).toEqual({ content: 'Use Celsius.', images: 0 });
+    expect(userMessage(stored)).toEqual({ content: 'Use Celsius.', images: 0, files: [] });
+  });
+
+  it('names the files attached to a message and shows it without their lines', () => {
+    const stored = hermesMessage({
+      role: 'user',
+      content: messageWithFiles('Summarise this', ['/workspace/uploads/q3.pdf']),
+    });
+
+    expect(userMessage(stored)).toEqual({
+      content: 'Summarise this',
+      images: 0,
+      files: ['/workspace/uploads/q3.pdf'],
+    });
+  });
+
+  it('carries a file a tool wrote onto the reply that follows', () => {
+    const messages = conversationMessages([
+      hermesMessage({
+        id: 1,
+        content: '',
+        tool_calls: [
+          {
+            function: {
+              name: 'write_file',
+              arguments: '{"path":"/workspace/note.md","content":"x"}',
+            },
+          },
+          { function: { name: 'read_file', arguments: '{"path":"/workspace/other.md"}' } },
+        ],
+      }),
+      hermesMessage({ id: 2, content: 'Done.' }),
+    ]);
+
+    expect(messages[0].files).toEqual(['/workspace/note.md']);
   });
 
   it('leaves square brackets a person typed alone', () => {

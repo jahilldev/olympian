@@ -16,7 +16,9 @@ server and never keeps a copy.
 | A reply while it is being written | `ChatService`, which holds the connection to Hermes     | `GET /api/chat/sessions/:id/run` |
 | What is remembered between chats  | Hermes (`memories/MEMORY.md`, `USER.md`)                | `MemoryService`                  |
 | Installed skills                  | Hermes                                                  | `skills/query/*.hermes.ts`       |
-| Files the assistant writes        | The sandbox's workspace (`WORKSPACE_DIR`)               | `FilesService`, read-only        |
+| Files in the workspace            | The sandbox's workspace (`WORKSPACE_DIR`)               | `FilesService`                   |
+| Which models exist and are loaded | The model server (Lemonade)                             | `model/query/*.server.ts`        |
+| Which model answers a chat        | Hermes: the lock each message sends with its model      | `SessionChatMutation.stream`     |
 | Which devices are notified        | `NotifyService` (`data/push-subscriptions.json`)        | `NotifyService.send`             |
 | Model, tools, sandbox, search     | `hermes/config.yaml` and `.env`, rendered by `setup.sh` | Hermes                           |
 
@@ -45,7 +47,11 @@ A module has at most one file of each kind, and each holds only what fits it:
 - **Calls to Hermes live in `query/`, one class per operation**, in `<name>.hermes.ts`:
   `<Name>Query` reads, `<Name>Mutation` writes. Each has a `private normaliseResponse` that
   maps Hermes' response to what the service uses; operations share a class only when they share
-  that normaliser. All of them call through `HermesService`.
+  that normaliser. All of them call through `HermesService`. A call to the model server
+  itself, which Hermes does not relay, has the same shape in `<name>.server.ts`.
+- **A path the assistant is given is the path it sees.** The sandbox mounts the workspace at
+  `/workspace`, so a file is named to it through `FilesService.agentPath`, and a path in its
+  reply is mapped back with `FilesService.mentioned`. Nothing else builds either form.
 - **A request's shape is defined once**, as a Zod schema. The controller takes its DTO; the
   service takes the type inferred from the same schema, declared in `<module>.model.ts`.
 - **Parse with `parseSchema`** (`common/schema.utility.ts`), never `safeParse` directly. A
@@ -71,8 +77,8 @@ components/<Name>/index.tsx ← one component per directory; a child sits beside
   fetching of its own. A decision with more than two outcomes is a named utility with a test
   (`applyRunEvent`, `pushState`, `toolLabel`).
 - **Every call to the server goes through `service.ts`.** Types come from the generated
-  `schema.d.ts`, never redeclared. The run stream is the one exception, since OpenAPI does not
-  describe a stream.
+  `schema.d.ts`, never redeclared. Three calls are plain `fetch`, since OpenAPI describes none
+  of them: the run stream, a file's bytes, and a multipart upload.
 - **Colours are the tokens in `styles.css`** (`bg-surface`, `text-muted`, `text-accent`), which
   carry light and dark. No raw colour values in components.
 

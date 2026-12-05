@@ -4,6 +4,12 @@ export const fileQuerySchema = z.object({
   path: z.string().max(1000).default('').describe('Path inside the workspace; empty is its root'),
 });
 
+export const shareSchema = z.object({
+  title: z.string().max(500).optional(),
+  text: z.string().max(20_000).optional(),
+  url: z.string().max(2_000).optional(),
+});
+
 export const fileEntrySchema = z.object({
   name: z.string(),
   path: z.string().describe('Path inside the workspace'),

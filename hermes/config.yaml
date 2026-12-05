@@ -36,6 +36,7 @@ terminal:
   # docker: commands and scripts run in one long-lived container that sees only the workspace.
   # local: they run as this user, with this user's files and credentials.
   backend: '${TERMINAL_BACKEND}'
+  docker_image: '${SANDBOX_IMAGE}'
   docker_volumes:
     - '${WORKSPACE_DIR}:/workspace'
 

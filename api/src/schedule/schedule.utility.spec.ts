@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Job } from './schedule.model.js';
-import { jobsRunSince, runTimeFromFileName, toJob } from './schedule.utility.js';
+import { jobsRunSince, runResponse, runTimeFromFileName, toJob } from './schedule.utility.js';
 
 function job(overrides: Partial<Job>): Job {
   return {
@@ -58,5 +58,25 @@ describe('runTimeFromFileName', () => {
   it('reads the time Hermes puts in an output file name', () => {
     expect(runTimeFromFileName('2026-12-05_09-00-03.md')).toBe('2026-12-05T09:00:03');
     expect(runTimeFromFileName('.output_tmp')).toBeNull();
+  });
+});
+
+describe('runResponse', () => {
+  it('keeps only what the assistant replied', () => {
+    const outputFile = [
+      '# Cron Job: Morning news',
+      '## Prompt',
+      'Summarise the news',
+      '## Response',
+      '',
+      'Three stories today.',
+      '',
+    ].join('\n');
+
+    expect(runResponse(outputFile)).toBe('Three stories today.');
+  });
+
+  it('shows a file without the layout as it is', () => {
+    expect(runResponse('Yesterday\n')).toBe('Yesterday');
   });
 });

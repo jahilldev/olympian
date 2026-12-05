@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import { EMPTY_DRAFT, RUN_RETRY_DELAY_MS, type Draft, type Message } from '../model';
+import { EMPTY_DRAFT, RUN_RETRY_DELAY_MS, type Draft, type Message, type Outgoing } from '../model';
 import {
   createSession,
   errorMessage,
@@ -13,6 +13,8 @@ import { applyRunEvent } from '../utility/run';
 
 interface ConversationOptions {
   sessionId: string | null;
+  /** The model that answers: the one this device chose, else the default; null until it is known. */
+  model: string | null;
   /** Called with the id of the session a first message created. */
   onCreated: (sessionId: string) => void;
   /** Called when a reply finishes, so lists that show the session can refresh. */
@@ -24,13 +26,16 @@ interface ConversationOptions {
  * holds the run, so this only watches it: a dropped connection is followed again from the start,
  * and returning to the app reloads whatever happened meanwhile.
  */
-export function useConversation({ sessionId, onCreated, onReplied }: ConversationOptions) {
+export function useConversation(options: ConversationOptions) {
+  const { sessionId, model, onCreated, onReplied } = options;
   const [title, setTitle] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [steers, setSteers] = useState<string[]>([]);
+  // A message just sent shows the images it carried from here until the server can serve them.
+  const [sentImages, setSentImages] = useState<Record<string, string[]>>({});
   const following = useRef<AbortController | null>(null);
   const sessionIdRef = useRef(sessionId);
 
@@ -142,7 +147,9 @@ export function useConversation({ sessionId, onCreated, onReplied }: Conversatio
   }, [load, follow]);
 
   const send = useCallback(
-    async (text: string, images: string[] = []) => {
+    async (outgoing: Outgoing) => {
+      const pendingId = `pending-${Date.now()}`;
+
       setError(null);
 
       let id = sessionIdRef.current;
@@ -163,18 +170,20 @@ export function useConversation({ sessionId, onCreated, onReplied }: Conversatio
       setMessages((current) => [
         ...current,
         {
-          id: `pending-${Date.now()}`,
+          id: pendingId,
           role: 'user',
-          content: text,
+          content: outgoing.text,
           sentAt: new Date().toISOString(),
           tools: [],
           thinking: null,
-          images: images.length,
+          images: outgoing.images.length,
+          files: outgoing.files,
         },
       ]);
+      setSentImages((current) => ({ ...current, [pendingId]: outgoing.images }));
       setDraft(EMPTY_DRAFT);
 
-      const { error: sendError } = await sendMessage(id, text, images);
+      const { error: sendError } = await sendMessage(id, outgoing, model);
 
       if (sendError) {
         setDraft(null);
@@ -189,7 +198,7 @@ export function useConversation({ sessionId, onCreated, onReplied }: Conversatio
 
       void follow(id);
     },
-    [sessionId, onCreated, follow],
+    [sessionId, model, onCreated, follow],
   );
 
   /** Hands the reply being written a note to take into account, without stopping it. */
@@ -227,6 +236,7 @@ export function useConversation({ sessionId, onCreated, onReplied }: Conversatio
     error,
     running: draft !== null && !draft.failure,
     steers,
+    sentImages,
     send,
     steer,
     stop,

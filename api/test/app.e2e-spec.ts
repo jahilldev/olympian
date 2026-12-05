@@ -35,10 +35,18 @@ describe('Achilles API over a stub Hermes', () => {
 
     await mkdir(outputDirectory, { recursive: true });
     await writeFile(join(outputDirectory, '2026-12-04_08-00-00.md'), 'Yesterday');
-    await writeFile(join(outputDirectory, '2026-12-05_08-00-00.md'), 'Today');
+    await writeFile(
+      join(outputDirectory, '2026-12-05_08-00-00.md'),
+      'Saved to /workspace/reports/week.md',
+    );
+    await mkdir(join(hermesHome, 'cache', 'documents'), { recursive: true });
+    await writeFile(join(hermesHome, 'cache', 'documents', 'photo.png'), 'not really a png');
 
     process.env.HERMES_API_URL = hermes.url;
     process.env.HERMES_API_KEY = API_KEY;
+    process.env.MODEL_URL = hermes.url;
+    process.env.MODEL_KEY = API_KEY;
+    process.env.MODEL_NAME = 'large-model';
     process.env.HERMES_HOME = hermesHome;
     process.env.WORKSPACE_DIR = await mkdtemp(join(tmpdir(), 'achilles-workspace-'));
     await mkdir(join(process.env.WORKSPACE_DIR, 'reports'));
@@ -195,6 +203,98 @@ describe('Achilles API over a stub Hermes', () => {
       .expect(400);
   });
 
+  it('takes uploads into the workspace under safe names, numbers a clash, and deletes a file', async () => {
+    const first = await request(baseUrl)
+      .post('/api/files?path=uploads')
+      .attach('files', Buffer.from('one'), '../../escape.txt')
+      .expect(201);
+    const second = await request(baseUrl)
+      .post('/api/files?path=uploads')
+      .attach('files', Buffer.from('two'), 'escape.txt')
+      .expect(201);
+
+    expect(first.body).toMatchObject([{ name: 'escape.txt', path: 'uploads/escape.txt', size: 3 }]);
+    expect(second.body).toMatchObject([{ path: 'uploads/escape-2.txt' }]);
+    await request(baseUrl)
+      .post('/api/files?path=../outside')
+      .attach('files', Buffer.from('x'), 'x.txt')
+      .expect(400);
+    await request(baseUrl).delete('/api/files?path=uploads/escape-2.txt').expect(204);
+    await request(baseUrl).delete('/api/files?path=uploads/escape-2.txt').expect(404);
+    await request(baseUrl).delete('/api/files?path=reports').expect(404);
+  });
+
+  it('keeps what another app shares and opens a chat that carries it', async () => {
+    const shared = await request(baseUrl)
+      .post('/api/files/share')
+      .field('title', 'A page')
+      .field('url', 'https://example.com')
+      .attach('files', Buffer.from('%PDF'), 'paper.pdf')
+      .expect(303);
+    const opening = new URL(shared.headers.location, baseUrl).searchParams;
+
+    expect(opening.get('text')).toBe('A page\nhttps://example.com');
+    expect(opening.getAll('file')).toEqual(['uploads/paper.pdf']);
+  });
+
+  it('sends attached files as paths the assistant can open, with the model asked for', async () => {
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/messages')
+      .send({ message: 'Summarise this', files: ['uploads/paper.pdf'], model: 'small-model' })
+      .expect(202);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(hermes.lastChatBody()).toEqual({
+      message: 'Summarise this\n\n[File attached at: /workspace/uploads/paper.pdf]',
+      model: 'small-model',
+      provider: 'custom',
+      require_model_lock: true,
+    });
+    await request(baseUrl).post('/api/chat/sessions/api_1/stop').expect(204);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+
+  it('shows a stored message with its attached file and serves its image only from the cache', async () => {
+    const savedImage = join(process.env.HERMES_HOME!, 'cache', 'documents', 'photo.png');
+
+    hermes.storedUserText.value = [
+      'Look',
+      `[Image attached at: ${savedImage}]\n[screenshot]`,
+      '[Image attached at: /etc/hostname]',
+      '[File attached at: /workspace/uploads/paper.pdf]',
+    ].join('\n\n');
+
+    const detail = await request(baseUrl).get('/api/chat/sessions/api_1').expect(200);
+
+    expect(detail.body.messages[0]).toMatchObject({
+      content: 'Look',
+      images: 2,
+      files: ['uploads/paper.pdf'],
+    });
+
+    const image = await request(baseUrl)
+      .get('/api/chat/sessions/api_1/messages/1/images/0')
+      .expect(200);
+
+    expect(image.headers['content-type']).toBe('image/png');
+    await request(baseUrl).get('/api/chat/sessions/api_1/messages/1/images/1').expect(404);
+    await request(baseUrl).get('/api/chat/sessions/api_1/messages/1/images/5').expect(404);
+    hermes.storedUserText.value = 'Weather in Leeds?';
+  });
+
+  it('reports the models on offer, which is loaded and which is busy', async () => {
+    const overview = await request(baseUrl).get('/api/model').expect(200);
+
+    expect(overview.body).toEqual({
+      reachable: true,
+      default: 'large-model',
+      models: [
+        { id: 'small-model', loaded: false, busy: false },
+        { id: 'large-model', loaded: true, busy: true },
+      ],
+    });
+  });
+
   it('lists the installed skills', async () => {
     const skills = await request(baseUrl).get('/api/skills').expect(200);
 
@@ -239,8 +339,12 @@ describe('Achilles API over a stub Hermes', () => {
     const runs = await request(baseUrl).get('/api/schedule/jobs/aaaaaaaaaaaa/runs').expect(200);
 
     expect(runs.body).toEqual([
-      { ranAt: '2026-12-05T08:00:00', output: 'Today' },
-      { ranAt: '2026-12-04T08:00:00', output: 'Yesterday' },
+      {
+        ranAt: '2026-12-05T08:00:00',
+        output: 'Saved to /workspace/reports/week.md',
+        files: ['reports/week.md'],
+      },
+      { ranAt: '2026-12-04T08:00:00', output: 'Yesterday', files: [] },
     ]);
   });
 

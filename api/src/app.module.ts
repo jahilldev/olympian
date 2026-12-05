@@ -12,6 +12,7 @@ import { FilesModule } from './files/files.module.js';
 import { HealthModule } from './health/health.module.js';
 import { HermesModule } from './hermes/hermes.module.js';
 import { MemoryModule } from './memory/memory.module.js';
+import { ModelModule } from './model/model.module.js';
 import { NotifyModule } from './notify/notify.module.js';
 import { ScheduleModule } from './schedule/schedule.module.js';
 import { SkillsModule } from './skills/skills.module.js';
@@ -32,6 +33,7 @@ import { SkillsModule } from './skills/skills.module.js';
     HealthModule,
     FilesModule,
     MemoryModule,
+    ModelModule,
     SkillsModule,
   ],
   providers: [{ provide: APP_PIPE, useClass: ZodValidationPipe }],

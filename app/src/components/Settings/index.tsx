@@ -5,13 +5,16 @@ import { PUSH_COPY } from './copy';
 
 interface SettingsProps {
   reachable: boolean | null;
+  /** The model in use and what it is doing, in a line. */
+  modelSummary: string;
   /** Null while this device's subscription is being read. */
   pushState: PushState | null;
   onEnablePush: () => void;
   onDisablePush: () => void;
 }
 
-export function Settings({ reachable, pushState, onEnablePush, onDisablePush }: SettingsProps) {
+export function Settings(props: SettingsProps) {
+  const { reachable, modelSummary, pushState, onEnablePush, onDisablePush } = props;
   const pushOn = pushState === 'on';
   const canToggle = pushState === 'on' || pushState === 'off';
 
@@ -44,6 +47,7 @@ export function Settings({ reachable, pushState, onEnablePush, onDisablePush }: 
             />
           </button>
         </section>
+        <SettingsLink href="/settings/model" icon="chip" title="Model" description={modelSummary} />
         <SettingsLink
           href="/settings/memory"
           icon="book"
@@ -55,6 +59,12 @@ export function Settings({ reachable, pushState, onEnablePush, onDisablePush }: 
           icon="bolt"
           title="Skills"
           description="Know-how it can load for a task"
+        />
+        <SettingsLink
+          href="/settings/usage"
+          icon="chart"
+          title="Usage"
+          description="How much the model has read and written"
         />
         <section class="flex items-center gap-4 rounded-xl border border-line bg-surface p-4">
           <Icon name="chat" class="size-5 shrink-0 text-muted" />

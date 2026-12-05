@@ -5,6 +5,10 @@ export interface StubHermes {
   url: string;
   /** Requests received, as `METHOD path`. */
   requests: string[];
+  /** The body of the last chat turn received. */
+  lastChatBody: () => Record<string, unknown>;
+  /** Text put in the stored user message, to stand for what Hermes keeps. */
+  storedUserText: { value: string };
   /** Resolves once the chat stream's client has gone away, as Hermes sees a stop. */
   streamClosed: Promise<void>;
   /** Lets the held chat stream finish. */
@@ -39,6 +43,8 @@ function frame(event: string, data: object): string {
 /** A stand-in for the Hermes gateway's API server, answering in the shapes its source defines. */
 export async function startStubHermes(apiKey: string): Promise<StubHermes> {
   const requests: string[] = [];
+  const storedUserText = { value: 'Weather in Leeds?' };
+  let lastChatBody: Record<string, unknown> = {};
   let finishStream = (): void => undefined;
   let markStreamClosed = (): void => undefined;
   const streamClosed = new Promise<void>((resolve) => (markStreamClosed = resolve));
@@ -70,10 +76,14 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
           object: 'list',
           data: [
             { id: 2, role: 'assistant', content: 'Rain until noon.', timestamp: 1_800_000_010 },
-            { id: 1, role: 'user', content: 'Weather in Leeds?', timestamp: 1_800_000_000 },
+            { id: 1, role: 'user', content: storedUserText.value, timestamp: 1_800_000_000 },
           ],
         });
       case 'POST /api/sessions/api_1/chat/stream': {
+        let received = '';
+
+        request.on('data', (chunk: Buffer) => (received += chunk.toString()));
+        request.on('end', () => (lastChatBody = JSON.parse(received || '{}')));
         response.writeHead(200, { 'Content-Type': 'text/event-stream' });
         response.write(frame('run.started', { run_id: 'run_1' }));
         response.write(
@@ -101,6 +111,12 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
           object: 'list',
           data: [{ name: 'arxiv', description: 'Search papers', category: 'research' }],
         });
+      case 'GET /models':
+        return json(response, 200, { data: [{ id: 'small-model' }, { id: 'large-model' }] });
+      case 'GET /health':
+        return json(response, 200, {
+          all_models_loaded: [{ model_name: 'large-model', is_busy: true }],
+        });
       case 'GET /api/jobs':
         return json(response, 200, { jobs: [JOB] });
       case 'POST /api/jobs':
@@ -119,6 +135,8 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     requests,
+    lastChatBody: () => lastChatBody,
+    storedUserText,
     streamClosed,
     finishStream: () => finishStream(),
     close: () =>

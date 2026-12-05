@@ -8,6 +8,8 @@ export interface PushNotification {
   body: string;
   /** The in-app path the notification opens. */
   path: string;
+  /** Set while a reply is still being written: the notification then offers to stop it. */
+  stopSessionId?: string;
 }
 
 export const DEFAULT_DATA_DIR = '../data';

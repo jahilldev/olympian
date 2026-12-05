@@ -55,6 +55,8 @@ export interface ActiveRun {
   viewers: number;
   /** Hermes' id for the run, known once it starts; steering is addressed to it. */
   runId: string | null;
+  /** Fires once if the run is still going after a while, to tell a phone that is not watching. */
+  longRunNotice: NodeJS.Timeout | null;
 }
 
 export const SESSION_LIST_LIMIT = 100;
@@ -83,8 +85,43 @@ export const TOOL_DETAIL_ARGUMENTS = [
 export const TOOL_DETAIL_LENGTH = 140;
 
 /** The line Hermes leaves where an image was attached, and the bracketed caption that follows it. */
-export const ATTACHED_IMAGE_PATTERN = /\n*\[Image attached at: [^\]\n]+\](?:\n\[[^\]\n]*\])?/g;
+export const ATTACHED_IMAGE_PATTERN = /\n*\[Image attached at: ([^\]\n]+)\](?:\n\[[^\]\n]*\])?/g;
 
 /** A note steered into a run, as Hermes stores it: wrapped in markers that explain it to the model. */
 export const STEER_NOTE_PATTERN =
   /^\[OUT-OF-BAND USER MESSAGE[^\]]*\]\n([\s\S]*?)\n\[\/OUT-OF-BAND USER MESSAGE\]\s*$/;
+
+/** The line this server leaves in a message for each attached workspace file, in the form Hermes uses for images. */
+export const ATTACHED_FILE_PATTERN = /\n*\[File attached at: ([^\]\n]+)\]/g;
+
+/** Tools whose argument is a file they write. */
+export const FILE_WRITING_TOOLS = ['write_file', 'patch'];
+
+/** Every model the model server offers is reached through the profile's one custom provider. */
+export const MODEL_PROVIDER = 'custom';
+
+/** A phone that is not watching is told once a reply has been going this long. */
+export const LONG_RUN_NOTICE_MS = 2 * 60_000;
+
+export const LONG_RUN_NOTICE_BODY = 'Still working on this.';
+
+/** What one turn sends to Hermes. */
+export interface ChatTurn {
+  /** Text, or OpenAI content parts when images are attached. */
+  content: unknown;
+  model?: string;
+}
+
+/** An image a stored message carries: a file Hermes saved, or the data it kept inline. */
+export type MessageImageSource = { path: string } | { dataUrl: string };
+
+export const IMAGE_CONTENT_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+};
+
+/** Where Hermes keeps what a message attached, beneath its home. */
+export const HERMES_CACHE_DIRECTORY = 'cache';

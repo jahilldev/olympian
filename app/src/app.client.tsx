@@ -1,25 +1,32 @@
 import { render } from 'preact';
-import { useCallback } from 'preact/hooks';
-import { Route, Switch, useLocation, useRoute } from 'wouter-preact';
+import { useCallback, useMemo } from 'preact/hooks';
+import { Route, Switch, useLocation, useRoute, useSearch } from 'wouter-preact';
 import { Conversation } from './components/Conversation';
 import { Files } from './components/Files';
 import { JobEditor } from './components/JobEditor';
 import { Memory } from './components/Memory';
+import { Models } from './components/Models';
 import { Schedule } from './components/Schedule';
 import { Settings } from './components/Settings';
 import { Shell } from './components/Shell';
 import { Skills } from './components/Skills';
+import { Usage } from './components/Usage';
 import { useHealth } from './hooks/use-health';
 import { useJobs } from './hooks/use-jobs';
+import { useModel } from './hooks/use-model';
 import { usePush } from './hooks/use-push';
 import { useSessions } from './hooks/use-sessions';
 import { useTheme } from './hooks/use-theme';
+import { sharedOpening } from './utility/files';
+import { modelSummary } from './utility/model';
 import './styles.css';
 
 const PAGE_TITLES: Record<string, string> = {
   '/settings': 'Settings',
   '/settings/memory': 'Memory',
   '/settings/skills': 'Skills',
+  '/settings/model': 'Model',
+  '/settings/usage': 'Usage',
   '/files': 'Files',
 };
 
@@ -37,6 +44,14 @@ function App() {
   } = useSessions();
   const jobs = useJobs();
   const push = usePush();
+  const model = useModel();
+  const search = useSearch();
+  // Only the new-chat page takes a share; the Files page has `file` in its address for its own use.
+  const opening = useMemo(
+    () => (location === '/' ? sharedOpening(search) : null),
+    [location, search],
+  );
+  const onOpeningTaken = useCallback(() => navigate('/', { replace: true }), [navigate]);
   const { theme, toggle: toggleTheme } = useTheme();
   const activeSessionId = chatParams?.sessionId ?? null;
   const activeSession = sessions.find((session) => session.id === activeSessionId);
@@ -128,9 +143,20 @@ function App() {
         <Route path="/settings/skills">
           <Skills />
         </Route>
+        <Route path="/settings/model">
+          <Models
+            overview={model.overview}
+            activeModel={model.activeModel}
+            onChoose={model.choose}
+          />
+        </Route>
+        <Route path="/settings/usage">
+          <Usage sessions={sessions} />
+        </Route>
         <Route path="/settings">
           <Settings
             reachable={reachable}
+            modelSummary={modelSummary(model.overview, model.activeModel)}
             pushState={push.state}
             onEnablePush={push.enable}
             onDisablePush={push.disable}
@@ -139,6 +165,9 @@ function App() {
         <Route>
           <Conversation
             sessionId={activeSessionId}
+            model={model.activeModel}
+            opening={opening}
+            onOpeningTaken={onOpeningTaken}
             onCreated={onCreated}
             onReplied={refreshSessions}
           />

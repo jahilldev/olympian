@@ -1,5 +1,6 @@
 import type { JobRun } from '../../model';
 import { dateTime } from '../../utility/time';
+import { FileChips } from '../FileChips';
 import { Markdown } from '../Markdown';
 
 interface JobRunsProps {
@@ -24,8 +25,9 @@ export function JobRuns({ runs }: JobRunsProps) {
             <summary class="focus-ring cursor-pointer list-none rounded-xl px-4 py-3 text-sm font-medium">
               {dateTime(run.ranAt)}
             </summary>
-            <div class="border-t border-line px-4 py-3">
+            <div class="flex flex-col gap-3 border-t border-line px-4 py-3">
               <Markdown text={run.output} />
+              <FileChips files={run.files} />
             </div>
           </details>
         </li>

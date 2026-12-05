@@ -45,6 +45,19 @@ export const ICON_PATHS = {
   search: ['M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M20 20l-4-4'],
   book: ['M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z', 'M5 17a3 3 0 0 1 3-3h11'],
   bolt: ['M13 3L5 14h6l-1 7 8-11h-6z'],
+  upload: ['M12 16V5', 'M7 9l5-5 5 5', 'M5 20h14'],
+  chip: [
+    'M9 3v3',
+    'M15 3v3',
+    'M9 18v3',
+    'M15 18v3',
+    'M3 9h3',
+    'M3 15h3',
+    'M18 9h3',
+    'M18 15h3',
+    'M6 6h12v12H6z',
+  ],
+  chart: ['M5 20V10', 'M12 20V4', 'M19 20v-7'],
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

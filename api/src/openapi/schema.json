@@ -329,6 +329,123 @@
         ]
       }
     },
+    "/api/files": {
+      "get": {
+        "operationId": "FilesAppController_list",
+        "parameters": [
+          {
+            "name": "path",
+            "required": false,
+            "in": "query",
+            "description": "Path inside the workspace; empty is its root",
+            "schema": {
+              "maxLength": 1000,
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileListingDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FilesApp"
+        ]
+      },
+      "post": {
+        "operationId": "FilesAppController_upload",
+        "parameters": [
+          {
+            "name": "path",
+            "required": false,
+            "in": "query",
+            "description": "Path inside the workspace; empty is its root",
+            "schema": {
+              "maxLength": 1000,
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FileEntryDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FilesApp"
+        ]
+      },
+      "delete": {
+        "operationId": "FilesAppController_remove",
+        "parameters": [
+          {
+            "name": "path",
+            "required": false,
+            "in": "query",
+            "description": "Path inside the workspace; empty is its root",
+            "schema": {
+              "maxLength": 1000,
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "FilesApp"
+        ]
+      }
+    },
+    "/api/files/content": {
+      "get": {
+        "operationId": "FilesAppController_content",
+        "parameters": [
+          {
+            "name": "path",
+            "required": false,
+            "in": "query",
+            "description": "Path inside the workspace; empty is its root",
+            "schema": {
+              "maxLength": 1000,
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file, as a download"
+          }
+        },
+        "tags": [
+          "FilesApp"
+        ]
+      }
+    },
     "/api/schedule/jobs": {
       "get": {
         "operationId": "ScheduleAppController_list",
@@ -587,65 +704,6 @@
         ]
       }
     },
-    "/api/files": {
-      "get": {
-        "operationId": "FilesAppController_list",
-        "parameters": [
-          {
-            "name": "path",
-            "required": false,
-            "in": "query",
-            "description": "Path inside the workspace; empty is its root",
-            "schema": {
-              "maxLength": 1000,
-              "default": "",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FileListingDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "FilesApp"
-        ]
-      }
-    },
-    "/api/files/content": {
-      "get": {
-        "operationId": "FilesAppController_content",
-        "parameters": [
-          {
-            "name": "path",
-            "required": false,
-            "in": "query",
-            "description": "Path inside the workspace; empty is its root",
-            "schema": {
-              "maxLength": 1000,
-              "default": "",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The file, as a download"
-          }
-        },
-        "tags": [
-          "FilesApp"
-        ]
-      }
-    },
     "/api/memory": {
       "get": {
         "operationId": "MemoryAppController_read",
@@ -693,6 +751,27 @@
         },
         "tags": [
           "MemoryApp"
+        ]
+      }
+    },
+    "/api/model": {
+      "get": {
+        "operationId": "ModelAppController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ModelApp"
         ]
       }
     },
@@ -918,6 +997,13 @@
                 "images": {
                   "type": "number",
                   "description": "How many images the message carried"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Workspace paths: files attached to a user message, or files a reply wrote or names"
                 }
               },
               "required": [
@@ -927,7 +1013,8 @@
                 "sentAt",
                 "tools",
                 "thinking",
-                "images"
+                "images",
+                "files"
               ]
             }
           }
@@ -973,6 +1060,22 @@
               "maxLength": 3000000,
               "pattern": "^data:image\\/(png|jpeg|webp|gif);base64,"
             }
+          },
+          "files": {
+            "description": "Workspace paths of files to attach",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          },
+          "model": {
+            "description": "A model the model server offers, in place of the default",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           }
         },
         "required": [
@@ -990,6 +1093,79 @@
         },
         "required": [
           "message"
+        ]
+      },
+      "FileListingDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Path inside the workspace"
+                },
+                "directory": {
+                  "type": "boolean"
+                },
+                "size": {
+                  "type": "number",
+                  "description": "Bytes; 0 for a directory"
+                },
+                "modifiedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "path",
+                "directory",
+                "size",
+                "modifiedAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "path",
+          "entries"
+        ]
+      },
+      "FileEntryDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "Path inside the workspace"
+          },
+          "directory": {
+            "type": "boolean"
+          },
+          "size": {
+            "type": "number",
+            "description": "Bytes; 0 for a directory"
+          },
+          "modifiedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "directory",
+          "size",
+          "modifiedAt"
         ]
       },
       "JobDto": {
@@ -1144,11 +1320,19 @@
           "output": {
             "type": "string",
             "description": "What the run produced, as markdown"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Workspace paths of files the output names"
           }
         },
         "required": [
           "ranAt",
-          "output"
+          "output",
+          "files"
         ]
       },
       "HealthDto": {
@@ -1161,50 +1345,6 @@
         },
         "required": [
           "hermes"
-        ]
-      },
-      "FileListingDto": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string"
-          },
-          "entries": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "path": {
-                  "type": "string",
-                  "description": "Path inside the workspace"
-                },
-                "directory": {
-                  "type": "boolean"
-                },
-                "size": {
-                  "type": "number",
-                  "description": "Bytes; 0 for a directory"
-                },
-                "modifiedAt": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "name",
-                "path",
-                "directory",
-                "size",
-                "modifiedAt"
-              ]
-            }
-          }
-        },
-        "required": [
-          "path",
-          "entries"
         ]
       },
       "MemoryDto": {
@@ -1289,6 +1429,48 @@
         "required": [
           "store",
           "entries"
+        ]
+      },
+      "ModelOverviewDto": {
+        "type": "object",
+        "properties": {
+          "reachable": {
+            "type": "boolean",
+            "description": "Whether the model server answers"
+          },
+          "default": {
+            "type": "string",
+            "description": "The model the assistant uses unless a message names another"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "loaded": {
+                  "type": "boolean",
+                  "description": "In memory now; another model is loaded when first asked"
+                },
+                "busy": {
+                  "type": "boolean",
+                  "description": "Answering a request now"
+                }
+              },
+              "required": [
+                "id",
+                "loaded",
+                "busy"
+              ]
+            }
+          }
+        },
+        "required": [
+          "reachable",
+          "default",
+          "models"
         ]
       },
       "SkillDto": {

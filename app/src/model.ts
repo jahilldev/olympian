@@ -20,6 +20,30 @@ export type MemoryStoreName = keyof Memory;
 
 export type MemoryStore = Memory[MemoryStoreName];
 
+export type ModelOverview = components['schemas']['ModelOverviewDto'];
+
+/** What the composer hands over to be sent. */
+export interface Outgoing {
+  text: string;
+  /** Images as data URLs, shown to the model itself. */
+  images: string[];
+  /** Workspace paths of files already uploaded. */
+  files: string[];
+}
+
+/** What another app shared into this one: the message to start and the files that came with it. */
+export interface SharedOpening {
+  text: string;
+  files: string[];
+}
+
+/** One day's token use, for the usage chart. */
+export interface DayUsage {
+  /** The day as YYYY-MM-DD in the reader's timezone. */
+  day: string;
+  tokens: number;
+}
+
 export type Skill = components['schemas']['SkillDto'];
 
 export type Job = components['schemas']['JobDto'];
@@ -176,3 +200,16 @@ export const MEMORY_COPY: Record<MemoryStoreName, { title: string; description: 
     description: 'What Achilles has learnt about its work and this machine.',
   },
 };
+
+/** Where a file sent from the composer is kept in the workspace; the server uses the same folder for shares. */
+export const UPLOADS_DIRECTORY = 'uploads';
+
+export const MAX_FILES = 10;
+
+export const MODEL_STORAGE_KEY = 'achilles:model';
+
+export const MODEL_POLL_INTERVAL_MS = 10_000;
+
+export const USAGE_DAYS = 14;
+
+export const USAGE_TOP_CHATS = 8;

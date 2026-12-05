@@ -22,6 +22,17 @@ const imageDataUrlSchema = z
 export const messageSendSchema = z.object({
   message: z.string().trim().min(1).max(20_000),
   images: z.array(imageDataUrlSchema).max(4).optional().describe('Images as data URLs'),
+  files: z
+    .array(z.string().min(1).max(1000))
+    .max(10)
+    .optional()
+    .describe('Workspace paths of files to attach'),
+  model: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe('A model the model server offers, in place of the default'),
 });
 
 export const steerSchema = z.object({
@@ -51,6 +62,9 @@ export const messageSchema = z.object({
   tools: z.array(toolUseSchema).describe('Tools the assistant used before writing this message'),
   thinking: z.string().nullable().describe('The reasoning behind an assistant message'),
   images: z.number().describe('How many images the message carried'),
+  files: z
+    .array(z.string())
+    .describe('Workspace paths: files attached to a user message, or files a reply wrote or names'),
 });
 
 export const sessionDetailSchema = sessionSchema.extend({
@@ -76,6 +90,7 @@ export const hermesSessionEnvelopeSchema = z.object({ session: hermesSessionSche
 const hermesContentPartSchema = z.looseObject({
   type: z.string().optional(),
   text: z.string().optional(),
+  image_url: z.looseObject({ url: z.string().optional() }).optional(),
 });
 
 export const hermesMessageSchema = z.object({

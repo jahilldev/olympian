@@ -1,4 +1,4 @@
-const CACHE = 'achilles-v1';
+const CACHE = 'achilles-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.add('/')));
@@ -61,15 +61,27 @@ self.addEventListener('push', (event) => {
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
       tag: notification.path,
-      data: { path: notification.path ?? '/' },
+      // A reply still being written can be stopped from the notification itself.
+      actions: notification.stopSessionId ? [{ action: 'stop', title: 'Stop' }] : [],
+      data: { path: notification.path ?? '/', stopSessionId: notification.stopSessionId },
     }),
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   const path = event.notification.data?.path ?? '/';
+  const stopSessionId = event.notification.data?.stopSessionId;
 
   event.notification.close();
+
+  if (event.action === 'stop' && stopSessionId) {
+    event.waitUntil(
+      fetch(`/api/chat/sessions/${encodeURIComponent(stopSessionId)}/stop`, { method: 'POST' }),
+    );
+
+    return;
+  }
+
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       const open = windows[0];

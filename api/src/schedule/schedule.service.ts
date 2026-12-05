@@ -3,6 +3,7 @@ import { Interval } from '@nestjs/schedule';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { HermesConfig } from '../hermes/hermes.config.js';
+import { FilesService } from '../files/files.service.js';
 import { NotifyService } from '../notify/notify.service.js';
 import { notificationBody } from '../notify/notify.utility.js';
 import { JobDeleteMutation } from './query/job-delete.hermes.js';
@@ -18,7 +19,7 @@ import {
   type JobRun,
   type JobUpdateInput,
 } from './schedule.model.js';
-import { jobFailed, jobsRunSince, runTimeFromFileName } from './schedule.utility.js';
+import { jobFailed, jobsRunSince, runTimeFromFileName, runResponse } from './schedule.utility.js';
 
 /**
  * Scheduled tasks. Hermes owns the jobs and runs them; this service edits them, reads what each
@@ -36,6 +37,7 @@ export class ScheduleService {
     private readonly jobDelete: JobDeleteMutation,
     private readonly hermesConfig: HermesConfig,
     private readonly notify: NotifyService,
+    private readonly files: FilesService,
   ) {}
 
   listJobs(): Promise<Job[]> {
@@ -82,10 +84,15 @@ export class ScheduleService {
       .slice(0, JOB_RUN_LIMIT);
 
     return Promise.all(
-      newestFirst.map(async (fileName) => ({
-        ranAt: runTimeFromFileName(fileName) ?? '',
-        output: await readFile(join(outputDirectory, fileName), 'utf8'),
-      })),
+      newestFirst.map(async (fileName) => {
+        const output = runResponse(await readFile(join(outputDirectory, fileName), 'utf8'));
+
+        return {
+          ranAt: runTimeFromFileName(fileName) ?? '',
+          output,
+          files: await this.files.mentioned(output),
+        };
+      }),
     );
   }
 

@@ -38,6 +38,7 @@ export const jobSchema = z.object({
 export const jobRunSchema = z.object({
   ranAt: z.string().describe('ISO time the run finished'),
   output: z.string().describe('What the run produced, as markdown'),
+  files: z.array(z.string()).describe('Workspace paths of files the output names'),
 });
 
 export const hermesJobSchema = z.object({
