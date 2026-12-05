@@ -5,29 +5,32 @@ import {
   TOOL_LABELS,
   type Draft,
   type RunEvent,
-  type Step,
-  type ToolUse,
+  type WorkBlock,
+  type WorkEntry,
 } from '../model';
 
 /**
- * The draft after one more run event. `started` clears it, because the server replays a run from
- * its first event to anyone who connects late; the final `completed` text replaces what was
- * streamed, since it is the reply as Hermes stored it.
+ * The draft after one more run event. Entries are kept in the order things happened, so words
+ * written before a tool stay before it. `started` clears the draft, because the server replays a
+ * run from its first event to anyone who connects late; the final `completed` text replaces the
+ * words being written, since it is the answer as Hermes stored it.
  */
 export function applyRunEvent(draft: Draft, event: RunEvent): Draft {
   switch (event.type) {
     case 'started':
       return EMPTY_DRAFT;
     case 'delta':
-      return { ...draft, text: draft.text + event.text };
+      return { ...draft, entries: appendText(draft.entries, 'text', event.text) };
     case 'thinking':
-      return { ...draft, thinking: draft.thinking + event.text };
+      return { ...draft, entries: appendText(draft.entries, 'thinking', event.text) };
     case 'note':
-      return { ...draft, text: `${draft.text}${draft.text ? '\n\n' : ''}${event.text}\n\n` };
+      return { ...draft, entries: appendText(draft.entries, 'text', `\n\n${event.text}\n\n`) };
     case 'tool':
-      return { ...draft, steps: applyStep(draft.steps, event) };
+      return { ...draft, entries: applyTool(draft.entries, event) };
     case 'completed':
-      return { ...draft, text: event.content || draft.text };
+      return event.content
+        ? { ...draft, entries: [...draftParts(draft).work, { kind: 'text', text: event.content }] }
+        : draft;
     case 'approval':
       return {
         ...draft,
@@ -46,21 +49,52 @@ export function applyRunEvent(draft: Draft, event: RunEvent): Draft {
   }
 }
 
-/** A tool that starts adds a step; one that ends settles its most recent open step. */
-function applyStep(steps: Step[], event: Extract<RunEvent, { type: 'tool' }>): Step[] {
-  const openStepIndex = steps.findLastIndex(
-    (step) => step.name === event.name && step.status === 'started',
+/** Adds to the entry being written when it is of the same kind, else starts a new one. */
+function appendText(entries: WorkEntry[], kind: 'text' | 'thinking', text: string): WorkEntry[] {
+  const lastEntry = entries.at(-1);
+
+  return lastEntry?.kind === kind
+    ? [...entries.slice(0, -1), { kind, text: lastEntry.text + text }]
+    : [...entries, { kind, text }];
+}
+
+/** A tool that starts adds an entry; one that ends settles its most recent open entry. */
+function applyTool(entries: WorkEntry[], event: Extract<RunEvent, { type: 'tool' }>): WorkEntry[] {
+  const openIndex = entries.findLastIndex(
+    (entry) => entry.kind === 'tool' && entry.name === event.name && entry.status === 'started',
   );
 
-  if (event.status === 'started' || openStepIndex === -1) {
-    return [...steps, { name: event.name, status: event.status, preview: event.preview }];
+  if (event.status === 'started' || openIndex === -1) {
+    return [
+      ...entries,
+      { kind: 'tool', name: event.name, status: event.status, detail: event.preview },
+    ];
   }
 
-  return steps.map((step, index) =>
-    index === openStepIndex
-      ? { ...step, status: event.status, preview: step.preview ?? event.preview }
-      : step,
+  return entries.map((entry, index) =>
+    index === openIndex && entry.kind === 'tool'
+      ? { ...entry, status: event.status, detail: entry.detail ?? event.preview }
+      : entry,
   );
+}
+
+/**
+ * A draft as it is drawn: the words being written now are the answer, and everything before
+ * them is work. Words stop being the answer once a tool or a thought follows them.
+ */
+export function draftParts(draft: Draft): { work: WorkEntry[]; answer: string } {
+  const lastEntry = draft.entries.at(-1);
+
+  return lastEntry?.kind === 'text'
+    ? { work: draft.entries.slice(0, -1), answer: lastEntry.text.trim() }
+    : { work: draft.entries, answer: '' };
+}
+
+/** The tool a run is using at this moment, or null between tools. */
+export function runningTool(work: WorkEntry[]): string | null {
+  const openTool = work.findLast((entry) => entry.kind === 'tool' && entry.status === 'started');
+
+  return openTool?.kind === 'tool' ? openTool.name : null;
 }
 
 /** What a tool is doing, in words: its listed label, the browser's for any browser tool, else its name. */
@@ -78,7 +112,33 @@ export function toolLabel(toolName: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** The tools a reply used as one line of what was done, each label once, in the order first used. */
-export function toolsSummary(tools: ToolUse[]): string {
-  return [...new Set(tools.map((tool) => toolLabel(tool.name)))].join(' · ');
+/** A reply's work as one line: each kind of tool once, in the order first used, or that it only thought. */
+export function workSummary(work: WorkEntry[]): string {
+  const labels = work.flatMap((entry) => (entry.kind === 'tool' ? [toolLabel(entry.name)] : []));
+
+  return [...new Set(labels)].join(' · ') || 'Thought it through';
+}
+
+/**
+ * Work as it is laid out: words stand alone, and the thoughts and tools between them are one
+ * list. Text that is only white space is dropped.
+ */
+export function workBlocks(work: WorkEntry[]): WorkBlock[] {
+  const blocks: WorkBlock[] = [];
+
+  for (const entry of work) {
+    const lastBlock = blocks.at(-1);
+
+    if (entry.kind === 'text') {
+      if (entry.text.trim()) {
+        blocks.push({ kind: 'text', text: entry.text.trim() });
+      }
+    } else if (lastBlock?.kind === 'steps') {
+      lastBlock.steps.push(entry);
+    } else {
+      blocks.push({ kind: 'steps', steps: [entry] });
+    }
+  }
+
+  return blocks;
 }

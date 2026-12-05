@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Message } from '../model';
-import { isStored, retryTarget } from './conversation';
+import { conversationTurns, isStored, retryTarget } from './conversation';
 
 function message(overrides: Partial<Message>): Message {
   return {
@@ -44,5 +44,40 @@ describe('isStored', () => {
   it('tells a stored message from one just sent', () => {
     expect(isStored(message({ id: '42' }))).toBe(true);
     expect(isStored(message({ id: 'pending-42' }))).toBe(false);
+  });
+});
+
+describe('conversationTurns', () => {
+  it('folds the messages written to one question into one reply, its work in order', () => {
+    const turns = conversationTurns([
+      message({ id: '1', role: 'user', content: 'Weather?' }),
+      message({ id: '2', role: 'assistant', content: 'Let me check.', thinking: 'Today.' }),
+      message({
+        id: '4',
+        role: 'assistant',
+        content: 'Rain until noon.',
+        tools: [{ name: 'web_search', detail: 'leeds' }],
+        files: ['reports/rain.md'],
+      }),
+      message({ id: '5', role: 'user', content: 'Thanks' }),
+    ]);
+
+    expect(turns.map((turn) => turn.kind)).toEqual(['user', 'reply', 'user']);
+    expect(turns[1]).toMatchObject({
+      answer: { id: '4' },
+      work: [
+        { kind: 'thinking', text: 'Today.' },
+        { kind: 'text', text: 'Let me check.' },
+        { kind: 'tool', name: 'web_search', status: 'completed', detail: 'leeds' },
+      ],
+      files: ['reports/rain.md'],
+      messageIds: ['2', '4'],
+    });
+  });
+
+  it('leaves a reply of one message with no work', () => {
+    const [reply] = conversationTurns([message({ id: '2', role: 'assistant', content: 'Hi.' })]);
+
+    expect(reply).toMatchObject({ kind: 'reply', work: [], messageIds: ['2'] });
   });
 });

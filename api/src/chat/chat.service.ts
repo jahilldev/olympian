@@ -11,7 +11,7 @@ import { extname, join } from 'node:path';
 import { FilesService } from '../files/files.service.js';
 import { isInside } from '../files/files.utility.js';
 import { HermesConfig } from '../hermes/hermes.config.js';
-import { EMPTY, Observable, ReplaySubject, finalize } from 'rxjs';
+import { EMPTY, Observable, ReplaySubject, Subject, finalize, interval, map, merge } from 'rxjs';
 import { NotifyService } from '../notify/notify.service.js';
 import { notificationBody } from '../notify/notify.utility.js';
 import { locationInstructions, messageContent, messageWithFiles } from './chat.utility.js';
@@ -33,6 +33,8 @@ import {
   type SessionCreateInput,
   type SessionUpdateInput,
   type SteerInput,
+  CHANGE_PING_INTERVAL_MS,
+  type ChatChange,
 } from './chat.model.js';
 import { MessageImagesQuery } from './query/message-images.hermes.js';
 import { MessageRewindMutation } from './query/message-rewind.hermes.js';
@@ -54,6 +56,8 @@ export class ChatService {
   private readonly logger = new Logger(ChatService.name);
 
   private readonly activeRuns = new Map<string, ActiveRun>();
+
+  private readonly changes = new Subject<ChatChange>();
 
   constructor(
     private readonly sessionRead: SessionReadQuery,
@@ -130,29 +134,39 @@ export class ChatService {
     if (refusal) {
       throw new ConflictException(refusal);
     }
+
+    this.changes.next({ type: 'session', sessionId, running: false });
   }
 
   /** @throws NotFoundException when Hermes created nothing it could name. */
   async createSession(input: SessionCreateInput): Promise<Session> {
     const sessionId = await this.sessionWrite.create(input.title);
 
+    this.changes.next({ type: 'sessions' });
+
     return this.storedSession(sessionId);
   }
 
   async updateSession(sessionId: string, input: SessionUpdateInput): Promise<Session> {
     await this.sessionWrite.update(sessionId, input);
+    this.changes.next({ type: 'sessions' });
 
     return this.storedSession(sessionId);
   }
 
   /** Copies a session into a new one that can go a different way. */
   async duplicateSession(sessionId: string): Promise<Session> {
-    return this.storedSession(await this.sessionWrite.fork(sessionId));
+    const copyId = await this.sessionWrite.fork(sessionId);
+
+    this.changes.next({ type: 'sessions' });
+
+    return this.storedSession(copyId);
   }
 
   async deleteSession(sessionId: string): Promise<void> {
     this.stopRun(sessionId);
     await this.sessionDelete.deleteById(sessionId);
+    this.changes.next({ type: 'sessions' });
   }
 
   /**
@@ -195,10 +209,22 @@ export class ChatService {
         LONG_RUN_NOTICE_MS,
       );
       void this.relayRun({ sessionId, run, replyEvents });
+      this.changes.next({ type: 'session', sessionId, running: true });
     } catch (error) {
       this.activeRuns.delete(sessionId);
       throw error;
     }
+  }
+
+  /**
+   * Every change from now on, for a copy of the app to stay current without reloading. Nothing
+   * is replayed: a copy that connects late reads the list once and follows from there.
+   */
+  followChanges(): Observable<ChatChange> {
+    return merge(
+      this.changes,
+      interval(CHANGE_PING_INTERVAL_MS).pipe(map((): ChatChange => ({ type: 'ping' }))),
+    );
   }
 
   /** Whether any reply is being written, which a restart of Hermes would end. */
@@ -312,6 +338,7 @@ export class ChatService {
 
     run.events.next({ type: 'done' });
     run.events.complete();
+    this.changes.next({ type: 'session', sessionId, running: false });
 
     if (reply && !watched) {
       await this.notifyReply(sessionId, reply);

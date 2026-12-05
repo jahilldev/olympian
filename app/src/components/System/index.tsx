@@ -1,10 +1,16 @@
+import { useLoadHistory } from '../../hooks/use-load-history';
 import { useSystem } from '../../hooks/use-system';
+import { MEMORY_TIGHT_SHARE } from '../../model';
+import { gigabytes, gpuMemoryShare, memoryShare, percent } from '../../utility/system';
 import { BackLink } from '../BackLink';
-import { MemoryMeter } from './MemoryMeter';
+import { LoadChart } from './LoadChart';
 import { ProblemRow } from './ProblemRow';
 
 export function System() {
   const system = useSystem();
+  const history = useLoadHistory();
+  const latest = history.at(-1);
+  const memoryTight = latest?.memory ? memoryShare(latest.memory) >= MEMORY_TIGHT_SHARE : false;
 
   return (
     <div class="min-h-0 flex-1 overflow-y-auto px-4">
@@ -13,7 +19,34 @@ export function System() {
         <p class="text-sm text-muted">
           The machine Achilles runs on, the services behind it and what they last complained about.
         </p>
-        {system?.memory && <MemoryMeter memory={system.memory} />}
+        {latest?.memory && (
+          <LoadChart
+            title="Memory"
+            readout={`${gigabytes(latest.memory.totalBytes - latest.memory.availableBytes)} of ${gigabytes(latest.memory.totalBytes)}`}
+            note={
+              memoryTight
+                ? 'Nearly full: the machine may slow down or stop a program to make room.'
+                : undefined
+            }
+            shares={history.flatMap((load) => (load.memory ? [memoryShare(load.memory)] : []))}
+            tight={memoryTight}
+          />
+        )}
+        {latest?.gpu && (
+          <>
+            <LoadChart
+              title="Graphics card"
+              readout={`${percent(latest.gpu.busyShare)} busy`}
+              shares={history.flatMap((load) => (load.gpu ? [load.gpu.busyShare] : []))}
+            />
+            <LoadChart
+              title="Graphics memory"
+              readout={`${gigabytes(latest.gpu.memoryUsedBytes)} of ${gigabytes(latest.gpu.memoryTotalBytes)}`}
+              note="Where a loaded model sits."
+              shares={history.flatMap((load) => (load.gpu ? [gpuMemoryShare(load.gpu)] : []))}
+            />
+          </>
+        )}
         {system && (
           <ul class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
             {system.services.map((service) => (

@@ -8,6 +8,22 @@ export type Message = SessionDetail['messages'][number];
 
 export type ToolUse = Message['tools'][number];
 
+/**
+ * A conversation as it is read: what the user sent, then one reply. A reply is every message the
+ * assistant wrote before the user spoke again; the last is the answer and the rest is its work.
+ */
+export type Turn =
+  | { kind: 'user'; message: Message }
+  | {
+      kind: 'reply';
+      /** The answer: the message that is copied, read aloud and written again. */
+      answer: Message;
+      work: WorkEntry[];
+      files: string[];
+      /** Every message folded into the reply, so a link to any of them lands here. */
+      messageIds: string[];
+    };
+
 export type SessionChanges = components['schemas']['SessionUpdateDto'];
 
 export type FileListing = components['schemas']['FileListingDto'];
@@ -27,6 +43,8 @@ export type SearchHit = components['schemas']['SearchHitDto'];
 export type System = components['schemas']['SystemDto'];
 
 export type Problem = System['problems'][number];
+
+export type Load = components['schemas']['LoadDto'];
 
 export type Character = components['schemas']['CharacterDto'];
 
@@ -102,17 +120,30 @@ export type RunEvent =
 
 export type StepStatus = 'started' | 'completed' | 'failed';
 
-export interface Step {
-  name: string;
-  status: StepStatus;
-  preview: string | null;
-}
+/**
+ * Something that changed on the server, perhaps from another device: the list of chats, or one
+ * chat, whose reply began, ended or was taken back. It says what to read again.
+ */
+export type ChatChange =
+  | { type: 'sessions' }
+  | { type: 'session'; sessionId: string; running: boolean }
+  | { type: 'ping' };
 
-/** The reply being written: everything the run has said and done so far. */
+export const CHAT_CHANGES_URL = '/api/chat/sessions/changes';
+
+/** One thing that went into a reply, in the order it happened: a thought, a tool, or words written on the way. */
+export type WorkEntry =
+  | { kind: 'thinking'; text: string }
+  | { kind: 'text'; text: string }
+  | { kind: 'tool'; name: string; status: StepStatus; detail: string | null };
+
+/** Work as it is laid out: words on their own, and the thoughts and tools between them as one list. */
+export type WorkBlock =
+  { kind: 'text'; text: string } | { kind: 'steps'; steps: Exclude<WorkEntry, { kind: 'text' }>[] };
+
+/** The reply being written: everything the run has thought, said and done so far, in order. */
 export interface Draft {
-  text: string;
-  thinking: string;
-  steps: Step[];
+  entries: WorkEntry[];
   failure: string | null;
   /** What the run is waiting to be allowed to do, until it is answered. */
   approval: ApprovalRequest | null;
@@ -147,9 +178,7 @@ export const THEME_STORAGE_KEY = 'achilles:theme';
 export const THEME_CHROME_COLOURS: Record<Theme, string> = { light: '#faf8f5', dark: '#0f0d0b' };
 
 export const EMPTY_DRAFT: Draft = {
-  text: '',
-  thinking: '',
-  steps: [],
+  entries: [],
   failure: null,
   approval: null,
 };
@@ -271,7 +300,22 @@ export const SEARCH_MIN_LENGTH = 2;
 
 export const SEARCH_DEBOUNCE_MS = 300;
 
+/**
+ * A label opening a paragraph: one to four words starting with a capital, a colon, then text.
+ * Markdown punctuation is not allowed in it, so a line that is already formatted never matches.
+ */
+export const LEAD_IN_PATTERN = /^([A-Z][A-Za-z'’-]*(?: [A-Za-z'’-]+){0,3}): (?=\S)/;
+
 export const SYSTEM_POLL_INTERVAL_MS = 15_000;
+
+/** How often the System page reads the machine's load while it is open. */
+export const LOAD_POLL_INTERVAL_MS = 2000;
+
+/** Three minutes of load at that rate: enough to watch a model load or a reply being written. */
+export const LOAD_HISTORY_SAMPLES = 90;
+
+/** The plot's own units; it is stretched to the width it is given. */
+export const LOAD_CHART_SIZE = { width: 300, height: 56 };
 
 /** Memory this close to full means the next model load may be slow or fail. */
 export const MEMORY_TIGHT_SHARE = 0.9;

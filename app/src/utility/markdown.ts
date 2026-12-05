@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
+import { withLeadIns } from './lead-ins';
 
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName === 'A') {
@@ -10,5 +11,7 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 
 /** Markdown as HTML safe to insert: the assistant's text quotes pages from the open web. */
 export function safeHtml(markdown: string): string {
-  return DOMPurify.sanitize(marked.parse(markdown, { async: false, breaks: true, gfm: true }));
+  return DOMPurify.sanitize(
+    marked.parse(withLeadIns(markdown), { async: false, breaks: true, gfm: true }),
+  );
 }

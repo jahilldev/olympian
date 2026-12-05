@@ -239,6 +239,10 @@ export function keepJobRun(jobId: string, ranAt: string) {
   });
 }
 
+export function getLoad() {
+  return client.GET('/api/health/load');
+}
+
 export function getSystem() {
   return client.GET('/api/health/system');
 }

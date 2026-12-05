@@ -1,13 +1,14 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { useConversation } from '../../hooks/use-conversation';
 import { useCopied } from '../../hooks/use-copied';
 import { useReadAloud } from '../../hooks/use-read-aloud';
 import type { Location, Message, SharedOpening, Voice } from '../../model';
-import { isStored } from '../../utility/conversation';
+import { conversationTurns, isStored, turnsBeforeRun } from '../../utility/conversation';
 import { messageImageUrl } from '../../service';
 import { Composer } from '../Composer';
 import { DraftBubble } from '../DraftBubble';
 import { MessageBubble } from '../MessageBubble';
+import { ReplyBubble } from '../ReplyBubble';
 import { Welcome } from '../Welcome';
 
 interface ConversationProps {
@@ -38,6 +39,11 @@ export function Conversation(props: ConversationProps) {
   const readAloud = useReadAloud(voice.speech);
   const end = useRef<HTMLDivElement>(null);
   const empty = messages.length === 0 && !draft && !loading;
+  const turns = useMemo(() => {
+    const storedTurns = conversationTurns(messages);
+
+    return running ? turnsBeforeRun(storedTurns) : storedTurns;
+  }, [messages, running]);
 
   const imageUrls = (message: Message): string[] =>
     sentImages[message.id] ??
@@ -66,30 +72,39 @@ export function Conversation(props: ConversationProps) {
         {empty ? (
           <Welcome onPick={(prompt) => void send({ text: prompt, images: [], files: [] })} />
         ) : (
-          <div class="mx-auto flex max-w-2xl flex-col gap-6 py-6">
-            {messages.map((message) => (
-              <MessageBubble
-                key={message.id}
-                message={message}
-                imageUrls={imageUrls(message)}
-                copied={copiedId === message.id}
-                speaking={readAloud.speakingId === message.id}
-                onCopy={() => void copy(message.id, message.content)}
-                onReadAloud={
-                  readAloud.supported
-                    ? () => readAloud.toggle(message.id, message.content)
-                    : undefined
-                }
-                onRetry={
-                  !running && isStored(message) ? () => void conversation.retry(message) : undefined
-                }
-                onEdit={
-                  !running && isStored(message)
-                    ? () => void conversation.startEdit(message)
-                    : undefined
-                }
-              />
-            ))}
+          <div class="mx-auto flex max-w-3xl flex-col gap-7 py-6">
+            {turns.map((turn) =>
+              turn.kind === 'user' ? (
+                <MessageBubble
+                  key={turn.message.id}
+                  message={turn.message}
+                  imageUrls={imageUrls(turn.message)}
+                  onEdit={
+                    !running && isStored(turn.message)
+                      ? () => void conversation.startEdit(turn.message)
+                      : undefined
+                  }
+                />
+              ) : (
+                <ReplyBubble
+                  key={turn.answer.id}
+                  reply={turn}
+                  copied={copiedId === turn.answer.id}
+                  speaking={readAloud.speakingId === turn.answer.id}
+                  onCopy={() => void copy(turn.answer.id, turn.answer.content)}
+                  onReadAloud={
+                    readAloud.supported
+                      ? () => readAloud.toggle(turn.answer.id, turn.answer.content)
+                      : undefined
+                  }
+                  onRetry={
+                    !running && isStored(turn.answer)
+                      ? () => void conversation.retry(turn.answer)
+                      : undefined
+                  }
+                />
+              ),
+            )}
             {draft && (
               <DraftBubble
                 draft={draft}
@@ -110,7 +125,7 @@ export function Conversation(props: ConversationProps) {
         )}
       </div>
       <div class="pb-safe px-3">
-        <div class="mx-auto max-w-2xl pb-3">
+        <div class="mx-auto max-w-3xl pb-3">
           {error && <p class="px-2 pb-2 text-sm text-danger">{error}</p>}
           <Composer
             running={running}

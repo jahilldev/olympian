@@ -89,6 +89,81 @@ body {
   }
 }
 
+/* The assistant's writing: a reading measure and rhythm for a chat column, over the typography plugin's defaults. */
+.reply-text {
+  > :first-child {
+    margin-top: 0;
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  p,
+  ul,
+  ol {
+    margin-top: 0.75em;
+    margin-bottom: 0.75em;
+  }
+
+  li {
+    margin-top: 0.3em;
+    margin-bottom: 0.3em;
+  }
+
+  h1,
+  h2 {
+    margin-top: 1.7em;
+    margin-bottom: 0.5em;
+    font-size: 1.2rem;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+  }
+
+  h3,
+  h4 {
+    margin-top: 1.5em;
+    margin-bottom: 0.4em;
+    font-size: 1.05rem;
+    line-height: 1.4;
+  }
+
+  hr {
+    margin-top: 1.75em;
+    margin-bottom: 1.75em;
+  }
+
+  /* A wide table scrolls inside the reply instead of widening the page. */
+  table {
+    display: block;
+    overflow-x: auto;
+    font-size: 0.9em;
+  }
+
+  /*
+   * Models number their section titles ("1. The Hubble tension", then paragraphs), which
+   * markdown reads as a list of one item and draws as body text. A lone numbered line that a
+   * paragraph follows is a title, so it is drawn as one. `:has` cannot sit inside `:has`, hence
+   * the two `:not`s.
+   */
+  > ol:not(:has(> li + li)):not(:has(> li > :is(p, ul, ol))):has(+ p) {
+    margin-top: 1.5em;
+    margin-bottom: 0.4em;
+
+    > li {
+      color: var(--ink);
+      font-size: 1.05rem;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    > li::marker {
+      color: var(--muted);
+      font-weight: 600;
+    }
+  }
+}
+
 @utility dot-pulse {
   animation: pulse-dot 1.2s ease-in-out infinite;
 }

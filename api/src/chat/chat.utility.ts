@@ -139,8 +139,10 @@ function text(value: unknown): string {
 
 /**
  * Turns a Hermes transcript into the conversation a person reads: the user's and assistant's
- * written messages only. An assistant turn that only called tools has no text of its own, so its
- * tool names are carried onto the next message the assistant writes.
+ * written messages only. A message carries the tools used since the one before it, so reading
+ * a message's tools and then its text is the order things happened in. An assistant row writes
+ * before it calls its tools, so that row's own tools belong to the next message; when a stopped
+ * run leaves no next message, they stay with the last one.
  */
 export function conversationMessages(transcript: HermesMessage[]): Message[] {
   const messages: Message[] = [];
@@ -159,16 +161,16 @@ export function conversationMessages(transcript: HermesMessage[]): Message[] {
         : { content: messageText(row.content), images: 0, files: [] as string[] };
     const { content } = written;
 
-    if (row.role === 'assistant') {
-      toolsSinceLastReply.push(...toolUses(row));
-      filesSinceLastReply.push(...writtenFiles(row));
-
-      if (row.reasoning?.trim()) {
-        thinkingSinceLastReply.push(row.reasoning.trim());
-      }
+    if (row.role === 'assistant' && row.reasoning?.trim()) {
+      thinkingSinceLastReply.push(row.reasoning.trim());
     }
 
     if (!content.trim()) {
+      if (row.role === 'assistant') {
+        toolsSinceLastReply.push(...toolUses(row));
+        filesSinceLastReply.push(...writtenFiles(row));
+      }
+
       continue;
     }
 
@@ -184,10 +186,20 @@ export function conversationMessages(transcript: HermesMessage[]): Message[] {
     });
 
     if (row.role === 'assistant') {
-      toolsSinceLastReply = [];
+      toolsSinceLastReply = toolUses(row);
       thinkingSinceLastReply = [];
+      filesSinceLastReply = writtenFiles(row);
+    } else {
+      toolsSinceLastReply = [];
       filesSinceLastReply = [];
     }
+  }
+
+  const lastMessage = messages.at(-1);
+
+  if (lastMessage?.role === 'assistant') {
+    lastMessage.tools.push(...toolsSinceLastReply);
+    lastMessage.files.push(...filesSinceLastReply);
   }
 
   return messages;

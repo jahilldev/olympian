@@ -157,6 +157,27 @@ describe('conversationMessages', () => {
     ]);
   });
 
+  it('gives a message that wrote and then used a tool, the tool to the message after it', () => {
+    const messages = conversationMessages([
+      hermesMessage({
+        id: 1,
+        content: 'Let me check.',
+        tool_calls: [{ function: { name: 'web_search', arguments: '{"query":"leeds"}' } }],
+      }),
+      hermesMessage({ id: 2, role: 'tool', content: '{}' }),
+      hermesMessage({
+        id: 3,
+        content: 'Rain until noon.',
+        tool_calls: [{ function: { name: 'memory' } }],
+      }),
+    ]);
+
+    expect(messages.map((message) => message.tools.map((tool) => tool.name))).toEqual([
+      [],
+      ['web_search', 'memory'],
+    ]);
+  });
+
   it('counts the images a message carried', () => {
     const [message] = conversationMessages([
       hermesMessage({

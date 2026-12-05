@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { logProblems, memoryFromMeminfo } from './health.utility.js';
+import { gpuFromReadings, logProblems, memoryFromMeminfo } from './health.utility.js';
 
 describe('memoryFromMeminfo', () => {
   it('reads total and available memory in bytes', () => {
@@ -38,5 +38,17 @@ describe('logProblems', () => {
 
     expect(problem.message.endsWith('…')).toBe(true);
     expect(problem.message.length).toBeLessThan(2000);
+  });
+});
+
+describe('gpuFromReadings', () => {
+  it('reads how busy the card is as a share, and its memory in bytes', () => {
+    expect(
+      gpuFromReadings({ busyPercent: '42\n', memoryUsed: '1024\n', memoryTotal: '4096\n' }),
+    ).toEqual({ busyShare: 0.42, memoryUsedBytes: 1024, memoryTotalBytes: 4096 });
+  });
+
+  it('has nothing to say for a card whose driver does not report', () => {
+    expect(gpuFromReadings({ busyPercent: '', memoryUsed: '', memoryTotal: '' })).toBeNull();
   });
 });

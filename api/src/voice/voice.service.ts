@@ -1,17 +1,37 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  type OnModuleDestroy,
+} from '@nestjs/common';
+import { SpeechUnloadMutation } from './query/speech-unload.server.js';
 import { SpeechQuery } from './query/speech.server.js';
 import { TranscriptionQuery } from './query/transcription.server.js';
 import { VoiceConfig } from './voice.config.js';
-import type { Recording, SpeechInput, Voice } from './voice.model.js';
+import {
+  SPEECH_IDLE_UNLOAD_MS,
+  type Recording,
+  type SpeechInput,
+  type Voice,
+} from './voice.model.js';
 
 /** Speech in and out on the model server, so what is said and read never leaves the machine. */
 @Injectable()
-export class VoiceService {
+export class VoiceService implements OnModuleDestroy {
+  private speechIdleTimer: NodeJS.Timeout | null = null;
+
   constructor(
     private readonly config: VoiceConfig,
     private readonly transcription: TranscriptionQuery,
     private readonly speech: SpeechQuery,
+    private readonly speechUnload: SpeechUnloadMutation,
   ) {}
+
+  onModuleDestroy(): void {
+    if (this.speechIdleTimer) {
+      clearTimeout(this.speechIdleTimer);
+    }
+  }
 
   /** Which of the two the model server does; the app uses the phone's own speech for the rest. */
   available(): Voice {
@@ -43,6 +63,17 @@ export class VoiceService {
       throw new NotFoundException('No speech model is set');
     }
 
+    this.unloadSpeechWhenIdle();
+
     return this.speech.ofText(input.text);
+  }
+
+  /** Starts the wait again each time something is read, so the model goes only once reading has stopped. */
+  private unloadSpeechWhenIdle(): void {
+    if (this.speechIdleTimer) {
+      clearTimeout(this.speechIdleTimer);
+    }
+
+    this.speechIdleTimer = setTimeout(() => void this.speechUnload.unload(), SPEECH_IDLE_UNLOAD_MS);
   }
 }

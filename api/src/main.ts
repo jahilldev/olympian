@@ -6,7 +6,11 @@ import { DEFAULT_HOST, DEFAULT_PORT, REQUEST_BODY_LIMIT } from './app.model.js';
 import { AppModule } from './app.module.js';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // Every open copy of the app holds a stream of changes for as long as it is open; without
+    // this a restart waits on them until systemd gives up and kills the server.
+    forceCloseConnections: true,
+  });
   const config = app.get(ConfigService);
   const port = Number(config.get('PORT') ?? DEFAULT_PORT);
   const host = config.get<string>('HOST') ?? DEFAULT_HOST;

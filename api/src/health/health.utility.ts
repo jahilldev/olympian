@@ -1,4 +1,6 @@
 import {
+  type GpuReadings,
+  type Load,
   PROBLEM_LIMIT,
   PROBLEM_LINE_PATTERN,
   PROBLEM_MESSAGE_LENGTH,
@@ -19,6 +21,17 @@ export function memoryFromMeminfo(meminfoText: string): System['memory'] {
   return total === null || available === null
     ? null
     : { totalBytes: total * 1024, availableBytes: available * 1024 };
+}
+
+/** A graphics card's load from its driver's figures: a percentage and two counts of bytes. Null when any is not a number. */
+export function gpuFromReadings(readings: GpuReadings): Load['gpu'] {
+  const busyPercent = Number(readings.busyPercent.trim() || NaN);
+  const memoryUsedBytes = Number(readings.memoryUsed.trim() || NaN);
+  const memoryTotalBytes = Number(readings.memoryTotal.trim() || NaN);
+
+  return [busyPercent, memoryUsedBytes, memoryTotalBytes].some(Number.isNaN)
+    ? null
+    : { busyShare: Math.min(1, Math.max(0, busyPercent / 100)), memoryUsedBytes, memoryTotalBytes };
 }
 
 /**

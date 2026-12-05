@@ -24,6 +24,7 @@ import {
 import { retryTarget } from '../utility/conversation';
 import { imageDataUrl } from '../utility/image';
 import { applyRunEvent } from '../utility/run';
+import { useChatChanges } from './use-chat-changes';
 
 interface ConversationOptions {
   sessionId: string | null;
@@ -54,6 +55,9 @@ export function useConversation(options: ConversationOptions) {
   // A message just sent shows the images it carried from here until the server can serve them.
   const [sentImages, setSentImages] = useState<Record<string, string[]>>({});
   const following = useRef<AbortController | null>(null);
+  // True from a message being sent until its run is followed, so the server's own announcement
+  // of that run is not mistaken for one begun on another device.
+  const sending = useRef(false);
   const sessionIdRef = useRef(sessionId);
 
   const load = useCallback(async (id: string): Promise<boolean> => {
@@ -102,6 +106,8 @@ export function useConversation(options: ConversationOptions) {
         return;
       }
 
+      following.current = null;
+
       const stillRunning = await load(id);
 
       if (stillRunning && !finished) {
@@ -122,6 +128,7 @@ export function useConversation(options: ConversationOptions) {
   useEffect(() => {
     sessionIdRef.current = sessionId;
     following.current?.abort();
+    following.current = null;
     setError(null);
     setDraft(null);
     setSteers([]);
@@ -164,6 +171,26 @@ export function useConversation(options: ConversationOptions) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [load, follow]);
 
+  // A reply begun, ended or taken back on another device: this chat is read again, and a reply
+  // being written there is followed here. What this device began it already follows.
+  useChatChanges((change) => {
+    const id = sessionIdRef.current;
+
+    if (change.type !== 'session' || change.sessionId !== id) {
+      return;
+    }
+
+    if (sending.current || following.current) {
+      return;
+    }
+
+    void load(id).then((running) => {
+      if (running && !following.current) {
+        void follow(id);
+      }
+    });
+  });
+
   /**
    * Sends a message. With `replacedMessageId` the chat first goes back to before that message,
    * so the one sent takes its place and everything after it is written again.
@@ -172,6 +199,7 @@ export function useConversation(options: ConversationOptions) {
     async (outgoing: Outgoing, replacedMessageId: string | null) => {
       const pendingId = `pending-${Date.now()}`;
 
+      sending.current = true;
       setError(null);
 
       let id = sessionIdRef.current;
@@ -181,6 +209,8 @@ export function useConversation(options: ConversationOptions) {
 
         if (rewindError) {
           setError(errorMessage(rewindError));
+
+          sending.current = false;
 
           return;
         }
@@ -198,6 +228,8 @@ export function useConversation(options: ConversationOptions) {
 
         if (createError || !data) {
           setError(errorMessage(createError));
+
+          sending.current = false;
 
           return;
         }
@@ -231,6 +263,8 @@ export function useConversation(options: ConversationOptions) {
         setDraft(null);
         setError(errorMessage(sendError));
 
+        sending.current = false;
+
         return;
       }
 
@@ -239,6 +273,7 @@ export function useConversation(options: ConversationOptions) {
       }
 
       void follow(id);
+      sending.current = false;
     },
     [sessionId, model, locate, onCreated, follow],
   );

@@ -843,6 +843,27 @@
         ]
       }
     },
+    "/api/health/load": {
+      "get": {
+        "operationId": "HealthAppController_load",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "HealthApp"
+        ]
+      }
+    },
     "/api/health/system": {
       "get": {
         "operationId": "HealthAppController_system",
@@ -1811,6 +1832,55 @@
           "hermes"
         ]
       },
+      "LoadDto": {
+        "type": "object",
+        "properties": {
+          "memory": {
+            "type": "object",
+            "properties": {
+              "totalBytes": {
+                "type": "number"
+              },
+              "availableBytes": {
+                "type": "number",
+                "description": "What a new program could take without swapping"
+              }
+            },
+            "required": [
+              "totalBytes",
+              "availableBytes"
+            ],
+            "description": "Null where the machine does not report it",
+            "nullable": true
+          },
+          "gpu": {
+            "type": "object",
+            "properties": {
+              "busyShare": {
+                "type": "number",
+                "description": "How much of the last moment it spent working, 0 to 1"
+              },
+              "memoryUsedBytes": {
+                "type": "number"
+              },
+              "memoryTotalBytes": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "busyShare",
+              "memoryUsedBytes",
+              "memoryTotalBytes"
+            ],
+            "description": "Null where no graphics card reports its load",
+            "nullable": true
+          }
+        },
+        "required": [
+          "memory",
+          "gpu"
+        ]
+      },
       "SystemDto": {
         "type": "object",
         "properties": {
@@ -1830,6 +1900,28 @@
               "availableBytes"
             ],
             "description": "Null where the machine does not report it",
+            "nullable": true
+          },
+          "gpu": {
+            "type": "object",
+            "properties": {
+              "busyShare": {
+                "type": "number",
+                "description": "How much of the last moment it spent working, 0 to 1"
+              },
+              "memoryUsedBytes": {
+                "type": "number"
+              },
+              "memoryTotalBytes": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "busyShare",
+              "memoryUsedBytes",
+              "memoryTotalBytes"
+            ],
+            "description": "Null where no graphics card reports its load",
             "nullable": true
           },
           "services": {
@@ -1898,6 +1990,7 @@
         },
         "required": [
           "memory",
+          "gpu",
           "services",
           "problems"
         ]

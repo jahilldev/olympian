@@ -478,6 +478,11 @@ describe('Achilles API over a stub Hermes', () => {
     const system = await request(baseUrl).get('/api/health/system').expect(200);
 
     expect(system.body.memory.totalBytes).toBeGreaterThan(system.body.memory.availableBytes);
+
+    const load = await request(baseUrl).get('/api/health/load').expect(200);
+
+    expect(Object.keys(load.body)).toEqual(['memory', 'gpu']);
+    expect(load.body.memory.totalBytes).toBe(system.body.memory.totalBytes);
     expect(system.body.services).toEqual([
       { name: 'Assistant', running: true, detail: null },
       { name: 'Model server', running: true, detail: 'large-model' },
@@ -567,6 +572,35 @@ describe('Achilles API over a stub Hermes', () => {
       .expect('Content-Type', /audio\/mpeg/);
 
     expect(speech.body.toString()).toBe('spoken');
+  });
+
+  it('tells every open copy of the app when a reply begins and ends, and when the list changes', async () => {
+    const listening = new AbortController();
+    const response = await fetch(`${baseUrl}/api/chat/sessions/changes`, {
+      signal: listening.signal,
+    });
+    const changes: object[] = [];
+    const reading = (async () => {
+      for await (const serverSentEvent of serverSentEvents(response.body!)) {
+        changes.push(JSON.parse(serverSentEvent.data));
+      }
+    })().catch(() => undefined);
+
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/messages')
+      .send({ message: 'Weather in Leeds?' })
+      .expect(202);
+    hermes.finishStream();
+    await request(baseUrl).patch('/api/chat/sessions/api_1').send({ pinned: true }).expect(200);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    listening.abort();
+    await reading;
+
+    expect(changes).toEqual([
+      { type: 'session', sessionId: 'api_1', running: true },
+      { type: 'session', sessionId: 'api_1', running: false },
+      { type: 'sessions' },
+    ]);
   });
 
   it('says push is off when the server has no keys', async () => {

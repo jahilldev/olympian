@@ -21,5 +21,11 @@ export const SPEECH_CONTENT_TYPE = 'audio/mpeg';
 /** A minute or two of speech as 16 kHz mono WAV, which is how the app sends it. */
 export const MAX_RECORDING_BYTES = 8 * 1024 * 1024;
 
-/** The first request after a restart also loads the model. */
+/**
+ * How long the speech model stays loaded after it last spoke. The model server runs it on the
+ * CPU, where it holds a few gigabytes of ordinary memory for as long as it is loaded.
+ */
+export const SPEECH_IDLE_UNLOAD_MS = 3 * 60_000;
+
+/** The first request after a restart, or after the speech model was unloaded, also loads the model. */
 export const VOICE_TIMEOUT_MS = 120_000;

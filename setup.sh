@@ -116,6 +116,23 @@ if [ "${SEARCH_BACKEND}" = "ddgs" ]; then
     && note "DuckDuckGo search is installed." \
     || note "Could not install DuckDuckGo search; Hermes will use its own free search instead."
 fi
+if [ -n "${MODEL_PROMPT_CACHE_MB:-}" ] && command -v lemonade >/dev/null; then
+  # Lemonade passes a backend's own arguments (llamacpp.vulkan_args) and then ignores the general
+  # ones (llamacpp.args), so the limit is added to every set that has arguments, and to the
+  # general set only when none has. A set that already names a limit is left as it is.
+  llama_args="$(lemonade config 2>/dev/null | grep -E '^\s*llamacpp\.([a-z]+_)?args\s' || true)"
+  if ! grep -qv '(empty)' <<<"${llama_args}"; then
+    llama_args="  llamacpp.args  "
+  fi
+  while read -r args_key args_value; do
+    case "${args_value}" in
+      "(empty)" | *--cache-ram* | *-cram*) continue ;;
+    esac
+    [ -n "${args_key}" ] || continue
+    lemonade config set "${args_key}=${args_value:+${args_value} }--cache-ram ${MODEL_PROMPT_CACHE_MB}" >/dev/null 2>&1 \
+      && note "The model server keeps at most ${MODEL_PROMPT_CACHE_MB} MiB of past prompts in memory; it applies when the model next loads."
+  done <<<"${llama_args}"
+fi
 for voice_model in "${VOICE_TRANSCRIPTION_MODEL}" "${VOICE_SPEECH_MODEL}"; do
   [ -n "${voice_model}" ] || continue
   # Lemonade's own command fetches a model it does not have; another model server is left alone.

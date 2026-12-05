@@ -8,24 +8,26 @@ Achilles is a harness over the Hermes Agent gateway. Hermes owns the conversatio
 the memory, the scheduler and the model; Achilles reads and changes them through Hermes' API
 server and never keeps a copy.
 
-| What                                      | Owner                                                                                                                       | Read through                                  |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Sessions and their messages               | Hermes (`state.db`)                                                                                                         | `chat/query/*.hermes.ts`                      |
-| Searching messages, and going back to one | Hermes' storage, through the Achilles plugin (`hermes/plugins/achilles`)                                                    | `MessageSearchQuery`, `MessageRewindMutation` |
-| An approval a run is waiting on           | Hermes; `ChatService` holds it while the run is held                                                                        | The `approval` run event                      |
-| Scheduled jobs, and when they run         | Hermes (`cron/jobs.json`)                                                                                                   | `schedule/query/*.hermes.ts`                  |
-| What a job's run produced                 | Hermes (`cron/output/<job>/<time>.md`)                                                                                      | `ScheduleService.listRuns`                    |
-| A reply while it is being written         | `ChatService`, which holds the connection to Hermes                                                                         | `GET /api/chat/sessions/:id/run`              |
-| What is remembered between chats          | Hermes (`memories/MEMORY.md`, `USER.md`)                                                                                    | `MemoryService`                               |
-| Installed skills                          | Hermes                                                                                                                      | `skills/query/*.hermes.ts`                    |
-| Files in the workspace                    | The sandbox's workspace (`WORKSPACE_DIR`)                                                                                   | `FilesService`                                |
-| Which models exist and are loaded         | The model server (Lemonade)                                                                                                 | `model/query/*.server.ts`                     |
-| Which model answers a chat                | Hermes: the lock each message sends with its model                                                                          | `SessionChatMutation.stream`                  |
-| How the assistant is told to be           | `CharacterService` (`data/SOUL.md`, copied to the profile's `SOUL.md`)                                                      | `GET /api/character`                          |
-| Which services it can use as tools        | `ConnectionsService` (`data/connections.json`), written into the profile's `mcp_servers` by `scripts/apply-connections.mjs` | `GET /api/connections`                        |
-| Speech to text and text to speech         | The model server                                                                                                            | `voice/query/*.server.ts`                     |
-| Which devices are notified                | `NotifyService` (`data/push-subscriptions.json`)                                                                            | `NotifyService.send`                          |
-| Model, tools, sandbox, search             | `hermes/config.yaml` and `.env`, rendered by `setup.sh`                                                                     | Hermes                                        |
+| What                                         | Owner                                                                                                                       | Read through                                                                         |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Sessions and their messages                  | Hermes (`state.db`)                                                                                                         | `chat/query/*.hermes.ts`                                                             |
+| Searching messages, and going back to one    | Hermes' storage, through the Achilles plugin (`hermes/plugins/achilles`)                                                    | `MessageSearchQuery`, `MessageRewindMutation`                                        |
+| An approval a run is waiting on              | Hermes; `ChatService` holds it while the run is held                                                                        | The `approval` run event                                                             |
+| Scheduled jobs, and when they run            | Hermes (`cron/jobs.json`)                                                                                                   | `schedule/query/*.hermes.ts`                                                         |
+| What a job's run produced                    | Hermes (`cron/output/<job>/<time>.md`)                                                                                      | `ScheduleService.listRuns`                                                           |
+| What changed, for every open copy of the app | `ChatService`, which announces it as it happens                                                                             | `GET /api/chat/sessions/changes` (server-sent events), read through `useChatChanges` |
+| The machine's memory and graphics load       | Linux (`/proc/meminfo`, the AMD driver's files under `/sys/class/drm`)                                                      | `GET /api/health/load`                                                               |
+| A reply while it is being written            | `ChatService`, which holds the connection to Hermes                                                                         | `GET /api/chat/sessions/:id/run`                                                     |
+| What is remembered between chats             | Hermes (`memories/MEMORY.md`, `USER.md`)                                                                                    | `MemoryService`                                                                      |
+| Installed skills                             | Hermes                                                                                                                      | `skills/query/*.hermes.ts`                                                           |
+| Files in the workspace                       | The sandbox's workspace (`WORKSPACE_DIR`)                                                                                   | `FilesService`                                                                       |
+| Which models exist and are loaded            | The model server (Lemonade)                                                                                                 | `model/query/*.server.ts`                                                            |
+| Which model answers a chat                   | Hermes: the lock each message sends with its model                                                                          | `SessionChatMutation.stream`                                                         |
+| How the assistant is told to be              | `CharacterService` (`data/SOUL.md`, copied to the profile's `SOUL.md`)                                                      | `GET /api/character`                                                                 |
+| Which services it can use as tools           | `ConnectionsService` (`data/connections.json`), written into the profile's `mcp_servers` by `scripts/apply-connections.mjs` | `GET /api/connections`                                                               |
+| Speech to text and text to speech            | The model server                                                                                                            | `voice/query/*.server.ts`                                                            |
+| Which devices are notified                   | `NotifyService` (`data/push-subscriptions.json`)                                                                            | `NotifyService.send`                                                                 |
+| Model, tools, sandbox, search                | `hermes/config.yaml` and `.env`, rendered by `setup.sh`                                                                     | Hermes                                                                               |
 
 Before adding a feature, check whether Hermes already has it. A database, a queue, a prompt or
 a tool in this repository is a sign that something Hermes owns is being rebuilt. The one piece
@@ -97,6 +99,13 @@ components/<Name>/index.tsx ← one component per directory; a child sits beside
   `schema.d.ts`, never redeclared. Five calls are plain `fetch`, since OpenAPI describes none
   of them: the run stream, a file's bytes, a multipart upload, a recording sent to be
   transcribed, and the audio of a reply read aloud.
+- **A reply is drawn from one model, live or stored.** `WorkEntry` is a thought, a tool or
+  words written on the way, in the order they happened. A run's events build them
+  (`applyRunEvent`), stored messages are folded into them (`conversationTurns`), and
+  `WorkBlocks` draws both, so a reply reads the same while it is written, after a reload half
+  way through, and opened from its folded log afterwards.
+- **Another device's change arrives as an announcement, never as data.** A hook that holds
+  server state listens with `useChatChanges` and reads again through `service.ts`.
 - **Colours are the tokens in `styles.css`** (`bg-surface`, `text-muted`, `text-accent`), which
   carry light and dark. No raw colour values in components.
 

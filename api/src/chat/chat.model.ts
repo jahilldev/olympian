@@ -60,6 +60,18 @@ export type RunEvent =
 
 export type ToolStatus = 'started' | 'completed' | 'failed';
 
+/**
+ * Something that changed, told to every open copy of the app so none needs a reload: the list of
+ * sessions, or one session, whose reply began, ended or was taken back. It says what to read
+ * again, never the data itself. `ping` only keeps the connection from idling out.
+ */
+export type ChatChange =
+  | { type: 'sessions' }
+  | { type: 'session'; sessionId: string; running: boolean }
+  | { type: 'ping' };
+
+export const CHANGE_PING_INTERVAL_MS = 25_000;
+
 export interface ServerSentEvent {
   event: string;
   data: string;

@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { System } from '../model';
-import { gigabytes, memoryShare, systemSummary } from './system';
+import {
+  gigabytes,
+  gpuMemoryShare,
+  memoryShare,
+  percent,
+  plotPaths,
+  plotPoints,
+  systemSummary,
+} from './system';
 
 function system(overrides: Partial<System>): System {
   return {
     memory: { totalBytes: 32 * 1024 ** 3, availableBytes: 16 * 1024 ** 3 },
+    gpu: null,
     services: [
       { name: 'Assistant', running: true, detail: null },
       { name: 'Model server', running: true, detail: null },
@@ -50,5 +59,43 @@ describe('systemSummary', () => {
   it('says so when all is well, with or without a memory reading', () => {
     expect(systemSummary(system({}))).toBe('Everything is running');
     expect(systemSummary(system({ memory: null }))).toBe('Everything is running');
+  });
+});
+
+describe('plotPoints', () => {
+  it('puts the newest sample at the right edge and older ones a fixed step to its left', () => {
+    const plot = { width: 100, height: 50, capacity: 5 };
+
+    expect(plotPoints([0, 1], plot)).toEqual([
+      { x: 75, y: 50 },
+      { x: 100, y: 0 },
+    ]);
+    expect(plotPoints([0.5, 0.5, 0.5, 0.5, 2], plot).map((point) => point.x)).toEqual([
+      0, 25, 50, 75, 100,
+    ]);
+    expect(plotPoints([2], plot)[0].y).toBe(0);
+  });
+});
+
+describe('plotPaths', () => {
+  it('draws the line through the points and closes the fill down to the baseline', () => {
+    const paths = plotPaths(
+      [
+        { x: 75, y: 50 },
+        { x: 100, y: 0 },
+      ],
+      50,
+    );
+
+    expect(paths.line).toBe('M75.0 50.0 L100.0 0.0');
+    expect(paths.area).toBe('M75.0 50.0 L100.0 0.0 L100.0 50 L75.0 50 Z');
+    expect(plotPaths([], 50)).toEqual({ line: '', area: '' });
+  });
+});
+
+describe('gpuMemoryShare and percent', () => {
+  it('read a card as a share of its memory, and a share as a whole percentage', () => {
+    expect(gpuMemoryShare({ busyShare: 0, memoryUsedBytes: 24, memoryTotalBytes: 96 })).toBe(0.25);
+    expect(percent(0.4239)).toBe('42%');
   });
 });

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { Session, SessionChanges } from '../model';
 import { deleteSession, duplicateSession, listSessions, updateSession } from '../service';
+import { useChatChanges } from './use-chat-changes';
 
 export function useSessions() {
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -49,6 +50,12 @@ export function useSessions() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useChatChanges((change) => {
+    if (change.type !== 'ping') {
+      void refresh();
+    }
+  });
 
   return { sessions, refresh, remove, update, duplicate };
 }

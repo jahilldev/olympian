@@ -55,6 +55,12 @@ export class ChatAppController {
     return this.chat.createSession(body);
   }
 
+  @Sse('changes')
+  @ApiExcludeEndpoint()
+  changes(): Observable<MessageEvent> {
+    return this.chat.followChanges().pipe(map((change) => ({ data: change })));
+  }
+
   @Get('search')
   @ApiOkResponse({ type: SearchHitDto, isArray: true })
   search(@Query() query: SearchQueryDto): Promise<SearchHitDto[]> {
