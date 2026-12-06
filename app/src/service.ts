@@ -108,9 +108,10 @@ export function messageImageUrl(sessionId: string, messageId: string, index: num
   return `/api/chat/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}/images/${index}`;
 }
 
-export function compactSession(sessionId: string) {
+export function compactSession(sessionId: string, thorough: boolean) {
   return client.POST('/api/chat/sessions/{sessionId}/compact', {
     params: { path: { sessionId } },
+    body: { thorough },
   });
 }
 

@@ -375,6 +375,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompactDto"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": ""
@@ -1851,6 +1861,16 @@
         "required": [
           "messageId"
         ]
+      },
+      "CompactDto": {
+        "type": "object",
+        "properties": {
+          "thorough": {
+            "default": false,
+            "description": "Let the model think before it writes the summary: about three times slower, and it keeps more detail",
+            "type": "boolean"
+          }
+        }
       },
       "ApprovalDto": {
         "type": "object",

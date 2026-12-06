@@ -78,6 +78,15 @@ export const steerSchema = z.object({
   message: z.string().trim().min(1).max(4_000),
 });
 
+export const compactSchema = z.object({
+  thorough: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Let the model think before it writes the summary: about three times slower, and it keeps more detail',
+    ),
+});
+
 export const hermesCompactSchema = z.object({
   compacted: z.boolean().optional(),
   error: z.string().optional(),

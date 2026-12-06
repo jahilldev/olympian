@@ -4,7 +4,7 @@ import { contextLevel, contextSummary } from '../../utility/context';
 
 interface ContextRingProps {
   context: ContextUse;
-  onCompact: () => void;
+  onCompact: (thorough: boolean) => void;
 }
 
 const CIRCUMFERENCE = 2 * Math.PI * CONTEXT_RING_RADIUS;
@@ -35,6 +35,11 @@ export function ContextRing({ context, onCompact }: ContextRingProps) {
 
     return () => document.removeEventListener('pointerdown', closeWhenOutside);
   }, [open]);
+
+  const compact = (thorough: boolean) => {
+    onCompact(thorough);
+    setOpen(false);
+  };
 
   return (
     <div ref={ring} class="relative">
@@ -81,19 +86,29 @@ export function ContextRing({ context, onCompact }: ContextRingProps) {
         >
           <p class="text-sm font-medium">{contextSummary(context)}</p>
           <p class="text-xs leading-5 text-muted">
-            Replaces earlier turns with a summary. Takes a minute or more.
+            Replaces earlier turns with a summary. Thorough keeps more detail and takes about three
+            times as long.
           </p>
-          <button
-            type="button"
-            class="focus-ring self-start rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink disabled:opacity-30"
-            disabled={!context.compactable}
-            onClick={() => {
-              onCompact();
-              setOpen(false);
-            }}
-          >
-            {context.compacting ? 'Making it shorter' : 'Make it shorter'}
-          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              class="focus-ring rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink disabled:opacity-30"
+              disabled={!context.compactable}
+              onClick={() => compact(false)}
+            >
+              {context.compacting ? 'Making it shorter' : 'Make it shorter'}
+            </button>
+            {!context.compacting && (
+              <button
+                type="button"
+                class="focus-ring rounded-full border border-line px-4 py-2 text-sm font-medium transition-colors hover:border-accent/50 disabled:opacity-30"
+                disabled={!context.compactable}
+                onClick={() => compact(true)}
+              >
+                Thorough
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>

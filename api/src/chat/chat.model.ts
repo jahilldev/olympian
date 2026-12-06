@@ -5,6 +5,7 @@ import type {
   approvalSchema,
   hermesMessageSchema,
   locationSchema,
+  compactSchema,
   replyModeSchema,
   rewindSchema,
   searchHitSchema,
@@ -35,6 +36,8 @@ export type Location = z.infer<typeof locationSchema>;
 export type SearchHit = z.infer<typeof searchHitSchema>;
 
 export type ToolUse = z.infer<typeof toolUseSchema>;
+
+export type CompactInput = z.infer<typeof compactSchema>;
 
 export type ReplyMode = z.infer<typeof replyModeSchema>;
 

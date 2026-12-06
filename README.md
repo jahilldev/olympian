@@ -27,7 +27,8 @@ In the app you can:
 - choose how each message is answered: quickly without thinking first, thoroughly, or as
   research that reads the sources and saves a report
 - see how full the model's context is in a chat, as a ring beside the message box, and make
-  the chat shorter from it: its earlier turns are replaced with a summary the model writes
+  the chat shorter from it: its earlier turns are replaced with a summary the model writes, quickly or, at about
+  three times the wait, thoroughly
 - schedule tasks, limit how many times one runs, give it skills to load, and start a chat
   about what a run produced
 - have it watch something, such as a price, a page or a release: it checks on a schedule,

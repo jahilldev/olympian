@@ -50,6 +50,7 @@ import {
   SESSION_DELETE_ATTEMPTS,
   SESSION_DELETE_RETRY_MS,
   type ChatChange,
+  type CompactInput,
   REPLY_REASONING,
   RESEARCH_DIRECTORY,
 } from './chat.model.js';
@@ -186,19 +187,19 @@ export class ChatService {
    *
    * @throws ConflictException while a reply is being written or a compaction is under way.
    */
-  compact(sessionId: string): void {
+  compact(sessionId: string, input: CompactInput): void {
     if (this.activeRuns.has(sessionId) || this.compactingSessions.has(sessionId)) {
       throw new ConflictException('Wait for the reply to finish, or stop it');
     }
 
     this.compactingSessions.add(sessionId);
     this.changes.next({ type: 'session', sessionId, running: false });
-    void this.finishCompaction(sessionId);
+    void this.finishCompaction(sessionId, input.thorough);
   }
 
-  private async finishCompaction(sessionId: string): Promise<void> {
+  private async finishCompaction(sessionId: string, thorough: boolean): Promise<void> {
     const refusal = await this.sessionCompact
-      .compact(sessionId)
+      .compact(sessionId, thorough)
       .catch((error: Error) => error.message);
 
     if (refusal) {

@@ -32,6 +32,7 @@ import {
   SearchQueryDto,
   SessionCreateDto,
   SessionDetailDto,
+  CompactDto,
   RunningDto,
   SessionDto,
   SessionUpdateDto,
@@ -131,8 +132,8 @@ export class ChatAppController {
   @Post(':sessionId/compact')
   @HttpCode(202)
   @ApiAcceptedResponse()
-  compact(@Param('sessionId') sessionId: string): void {
-    this.chat.compact(sessionId);
+  compact(@Param('sessionId') sessionId: string, @Body() body: CompactDto): void {
+    this.chat.compact(sessionId, body);
   }
 
   @Post(':sessionId/approval')

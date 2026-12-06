@@ -9,6 +9,7 @@ import {
   sessionDetailSchema,
   sessionUpdateSchema,
   steerSchema,
+  compactSchema,
   runningSchema,
   sessionSchema,
 } from './chat.schema.js';
@@ -34,3 +35,5 @@ export class SessionDto extends createZodDto(sessionSchema) {}
 export class SessionDetailDto extends createZodDto(sessionDetailSchema) {}
 
 export class RunningDto extends createZodDto(runningSchema) {}
+
+export class CompactDto extends createZodDto(compactSchema) {}

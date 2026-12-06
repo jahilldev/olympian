@@ -19,7 +19,8 @@ interface ComposerProps {
   running: boolean;
   /** How full the model's context is in this chat; null when that cannot be told. */
   context: ContextUse | null;
-  onCompact: () => void;
+  /** Makes the chat shorter; thoroughly is slower and keeps more of the detail. */
+  onCompact: (thorough: boolean) => void;
   /** What another app shared, to start the message with; taken once. */
   opening: SharedOpening | null;
   onOpeningTaken: () => void;

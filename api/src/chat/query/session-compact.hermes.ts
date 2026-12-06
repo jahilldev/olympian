@@ -10,10 +10,14 @@ export class SessionCompactMutation {
 
   /**
    * Replaces the session's earlier turns with a summary the model writes of them, keeping the
-   * opening message and the last few. Resolves with why it was not done, or null when it was.
+   * opening message and the last few. A thorough summary is one the model thinks about first:
+   * about three times slower, and it keeps more of the detail. Resolves with why it was not done, or null when it was.
    */
-  async compact(sessionId: string) {
-    const body = await this.hermes.command(['compact', sessionId], COMPACT_TIMEOUT_MS);
+  async compact(sessionId: string, thorough: boolean) {
+    const body = await this.hermes.command(
+      ['compact', sessionId, ...(thorough ? ['--thorough'] : [])],
+      COMPACT_TIMEOUT_MS,
+    );
 
     return this.normaliseResponse(body);
   }

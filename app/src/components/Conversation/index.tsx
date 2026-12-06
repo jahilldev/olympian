@@ -158,7 +158,7 @@ export function Conversation(props: ConversationProps) {
               compacting: props.compacting,
               running,
             })}
-            onCompact={() => sessionId && void compactSession(sessionId)}
+            onCompact={(thorough) => sessionId && void compactSession(sessionId, thorough)}
             opening={opening}
             onOpeningTaken={onOpeningTaken}
             editing={conversation.editing}

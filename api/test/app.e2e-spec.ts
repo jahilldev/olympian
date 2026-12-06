@@ -437,10 +437,13 @@ describe('Achilles API over a stub Hermes', () => {
       .post('/api/chat/sessions/api_1/messages')
       .send({ message: 'Still there?' })
       .expect(202);
-    await request(baseUrl).post('/api/chat/sessions/api_1/compact').expect(409);
+    await request(baseUrl).post('/api/chat/sessions/api_1/compact').send({}).expect(409);
     await request(baseUrl).post('/api/chat/sessions/api_1/stop').expect(204);
     await new Promise((resolve) => setTimeout(resolve, 50));
-    await request(baseUrl).post('/api/chat/sessions/api_1/compact').expect(202);
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/compact')
+      .send({ thorough: true })
+      .expect(202);
   });
 
   it('refuses a job id that is not one of Hermes ids', async () => {

@@ -64,6 +64,9 @@ def _setup(parser: argparse.ArgumentParser) -> None:
     rewind.add_argument("message_id", type=int, help="The user message that becomes the first one removed")
     compact = commands.add_parser("compact", help="Replace a chat's earlier turns with a summary of them")
     compact.add_argument("session_id")
+    compact.add_argument(
+        "--thorough", action="store_true",
+        help="Let the model think before it writes the summary: about three times slower, and it keeps more detail")
 
 
 def _search(args: argparse.Namespace) -> dict:
@@ -105,6 +108,7 @@ def _rewind(args: argparse.Namespace) -> dict:
 
 
 def _compact(args: argparse.Namespace) -> dict:
+    from agent.auxiliary_task_config import session_auxiliary_scope
     from agent.context_compressor import ContextCompressor
     from hermes_cli.config import load_config
     from hermes_cli.runtime_provider import resolve_runtime_provider
@@ -128,7 +132,17 @@ def _compact(args: argparse.Namespace) -> dict:
         api_mode=runtime.get("api_mode") or "", quiet_mode=True, abort_on_summary_failure=True,
         protect_first_n=COMPACT_KEEPS_FIRST, protect_last_n=COMPACT_KEEPS_LAST,
         custom_providers=config.get("custom_providers"))
-    compacted = compressor.compress(json.loads(json.dumps(turns)), force=True)
+    # The profile has summaries written without thinking, which is the fast kind. A thorough one
+    # is the same call with that one setting taken out, so the model thinks as it does in a chat.
+    auxiliary = dict(config.get("auxiliary") or {})
+
+    if args.thorough:
+        auxiliary["compression"] = {
+            key: value for key, value in (auxiliary.get("compression") or {}).items()
+            if key != "reasoning_effort"}
+
+    with session_auxiliary_scope(auxiliary):
+        compacted = compressor.compress(json.loads(json.dumps(turns)), force=True)
 
     if not any(message.get("_compressed_summary") for message in compacted):
         return {"compacted": False, "before": len(turns), "after": len(turns)}
