@@ -37,6 +37,15 @@ SERVICE_TOOL_PREFIX = "mcp__"
 JOB_TASK_PREFIX = "cron:"
 JOB_TOOL = "cronjob_manage"
 JOB_CREATE_ACTION = "create"
+JOB_RUN_ACTION = "run"
+JOB_DELIVERY = "local"
+JOB_DELIVERY_REFUSED = ("Nothing was changed. A scheduled task here is always delivered locally: Olympian reads "
+                        "each run's result and notifies the person itself, and no other channel is connected, so "
+                        "any other delivery fails. Leave `deliver` out.")
+JOB_RUN_STARTED = ("The run has started in the background and can take several minutes. Do not wait for it or "
+                   "check on it: tell the person it is running, and that they can watch it from the task's page "
+                   "under Schedule and will be notified when it ends.")
+JOB_RUN_NOT_STARTED = "Olympian could not start the run, so nothing was run. Tell the person, with this reason: "
 JOB_TOOL_DETAIL_LENGTH = 400
 JOB_TOOL_ERROR_LENGTH = 1000
 CLIENT_SECRET_VARIABLE = "OLYMPIAN_OAUTH_CLIENT_SECRET"
@@ -50,6 +59,32 @@ HOLD_POLL_SECONDS = 5
 # How long a sign-in waits for the person to allow it in their browser before it is given up.
 SIGN_IN_LIMIT_SECONDS = 600
 SIGN_IN_POLL_SECONDS = 0.5
+# Hermes' own words on the page a sign-in ends on, by which its outcome is told apart.
+SIGN_IN_PAGE_ALLOWED = "Authorization Successful"
+SIGN_IN_PAGE_REPEATED = "already received"
+SIGN_IN_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Olympian</title>
+<style>
+:root { color-scheme: light dark; --canvas: #faf8f5; --surface: #ffffff; --line: #e4ddd2; --ink: #1c1814;
+  --muted: #756b5d; --mark: %(light)s; }
+@media (prefers-color-scheme: dark) { :root { --canvas: #0f0d0b; --surface: #171411; --line: #2f2821;
+  --ink: #f3ede4; --muted: #a39887; --mark: %(dark)s; } }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--canvas);
+  color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+main { width: min(24rem, calc(100vw - 3rem)); padding: 2rem; border: 1px solid var(--line); border-radius: 1rem;
+  background: var(--surface); text-align: center; }
+svg { width: 2.75rem; height: 2.75rem; color: var(--mark); }
+h1 { margin: 1rem 0 0.5rem; font: 500 1.5rem 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; }
+p { margin: 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.5; }
+</style></head>
+<body><main>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+  stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="%(mark)s"/></svg>
+<h1>%(title)s</h1><p>%(line)s</p>
+</main></body></html>"""
+SIGN_IN_PAGE_OK = {"light": "#2f7d4f", "dark": "#7fd1a0", "mark": "M7.5 12.5l3 3 6-6.5"}
+SIGN_IN_PAGE_FAILED = {"light": "#b3261e", "dark": "#ff8a7a", "mark": "M8.5 8.5l7 7M15.5 8.5l-7 7"}
 # Kept under HERMES_CRON_TIMEOUT, which setup raises to match: Hermes fails a job that has done
 # nothing for that long, and a job that is holding does nothing.
 HOLD_LIMIT_SECONDS = 1800
@@ -169,6 +204,31 @@ def _place_job_made_in_chat(tool_name: str = "", args=None, result=None, session
             _as_plugin("/api/projects/hooks/job-created", {"jobId": job_id, "sessionId": session_id or ""})
     except Exception:  # the job is made either way; unplaced, it is listed outside any project
         pass
+
+
+def _keep_job_tool_in_bounds(tool_name: str = "", args=None, **_call) -> dict | None:
+    """Stops the two things the assistant's own job tool does that Olympian cannot live with.
+    A delivery other than local fails, since no channel is connected and Olympian does the
+    notifying. And Hermes runs a job asked for by hand inside the tool call, which is cut off
+    long before a real run ends and reads as a failure, so the run is handed to Olympian, which
+    queues it, and the call is answered at once."""
+    if tool_name != JOB_TOOL:
+        return None
+
+    job_args = args or {}
+
+    if any(job_args.get(key) not in (None, "", JOB_DELIVERY) for key in ("deliver", "failure_deliver")):
+        return {"action": "block", "message": JOB_DELIVERY_REFUSED}
+
+    if job_args.get("action") != JOB_RUN_ACTION:
+        return None
+
+    try:
+        _olympian("POST", f"/api/schedule/jobs/{job_args.get('job_id', '')}/run")
+    except Exception as error:
+        return {"action": "block", "message": JOB_RUN_NOT_STARTED + str(error)}
+
+    return {"action": "block", "message": JOB_RUN_STARTED}
 
 
 def _refuse_tool_out_of_place(tool_name: str = "", session_id: str = "", task_id: str = "",
@@ -528,6 +588,51 @@ def _asking_which_account(authorization_url: str) -> str:
     return authorization_url.replace("prompt=consent", "prompt=select_account+consent")
 
 
+def _sign_in_page(hermes_page: str) -> str:
+    """The page a sign-in ends on, in Olympian's look and naming Olympian, for the one Hermes wrote."""
+    if SIGN_IN_PAGE_ALLOWED in hermes_page or SIGN_IN_PAGE_REPEATED in hermes_page:
+        return SIGN_IN_PAGE % {**SIGN_IN_PAGE_OK, "title": "Signed in",
+                               "line": "You can close this tab and go back to Olympian."}
+
+    return SIGN_IN_PAGE % {**SIGN_IN_PAGE_FAILED, "title": "Sign-in did not finish",
+                           "line": "Nothing was connected. Close this tab and try again from Olympian."}
+
+
+def _answer_sign_in_with_own_page() -> None:
+    """Has the page the browser lands on after a sign-in drawn by Olympian. Hermes serves a bare
+    one that sends the person back to Hermes, and builds it inside the request handler, so the
+    handler is left to do its work into a buffer and only the page it wrote is exchanged."""
+    import io
+
+    from tools.mcp import oauth
+
+    make_handler = oauth._make_callback_handler
+
+    def make_own_handler():
+        hermes_handler, result = make_handler()
+
+        class OwnPageHandler(hermes_handler):
+            def do_GET(self) -> None:
+                browser, self.wfile = self.wfile, io.BytesIO()
+
+                try:
+                    super().do_GET()
+                finally:
+                    answered, self.wfile = self.wfile.getvalue(), browser
+
+                head, separator, hermes_page = answered.partition(b"\r\n\r\n")
+
+                if not separator or not head.startswith(b"HTTP/1.0 200"):
+                    self.wfile.write(answered)
+                    return
+
+                self.wfile.write(head + separator + _sign_in_page(hermes_page.decode(errors="replace")).encode())
+
+        return OwnPageHandler, result
+
+    oauth._make_callback_handler = make_own_handler
+
+
 def _sign_in_with_client(args: argparse.Namespace) -> dict:
     """Signs in with a client the person registered, to a service that answers a stranger and
     asks who is calling only when a tool is used. Hermes' sign-in starts when a request is
@@ -544,6 +649,7 @@ def _sign_in_with_client(args: argparse.Namespace) -> dict:
     from tools.mcp.oauth import force_interactive_oauth, remove_oauth_tokens
     from tools.mcp.oauth_manager import get_manager
 
+    _answer_sign_in_with_own_page()
     # What an attempt that was given up left behind names a client that may not be this one.
     remove_oauth_tokens(args.name)
     oauth = {"client_id": args.client_id, "client_secret": os.environ.get(CLIENT_SECRET_VARIABLE, ""),
@@ -788,6 +894,7 @@ def register(ctx) -> None:
     ctx.register_hook("pre_llm_call", _note_job_run_session)
     ctx.register_hook("pre_llm_call", _brief_job_on_its_project)
     ctx.register_hook("pre_tool_call", _refuse_tool_out_of_place)
+    ctx.register_hook("pre_tool_call", _keep_job_tool_in_bounds)
     ctx.register_hook("post_tool_call", _note_job_tool)
     ctx.register_hook("post_tool_call", _place_job_made_in_chat)
 

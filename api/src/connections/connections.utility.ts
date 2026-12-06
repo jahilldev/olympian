@@ -5,14 +5,23 @@ import type { ConnectionSuggestion, StoredConnection, UsedIn } from './connectio
  * a service answers a stranger's first questions, so it looks as if it needs nothing.
  */
 export function needsOwnClient(url: string, ownClientServices: ConnectionSuggestion[]): boolean {
+  return clientSetup(url, ownClientServices) !== null;
+}
+
+/** Where a sign-in client for the service at this address is made; null when it needs none. */
+export function clientSetup(
+  url: string,
+  ownClientServices: ConnectionSuggestion[],
+): ConnectionSuggestion['client'] {
   const address = url.replace(/\/+$/, '');
 
-  return ownClientServices.some((service) => service.url === address);
+  return ownClientServices.find((service) => service.url === address)?.client ?? null;
 }
 
 /**
- * The registered client another account of the same service signed in with. One client serves
- * every account of a service, so a second account is not asked for it again.
+ * The registered client another account of the same service signed in with, for a second
+ * account that brings none of its own. A client can be tied to the one account that made it, as
+ * Google's personal ones are, and then the second account has to bring its own.
  */
 export function sharedClient(
   url: string,

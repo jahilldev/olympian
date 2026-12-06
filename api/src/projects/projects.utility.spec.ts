@@ -91,6 +91,8 @@ describe('withSessionMoved', () => {
     instructions: '',
     sessionIds,
     workSessionIds: [],
+    jobIds: [],
+    approvesUnasked: false,
     createdAt: '2026-12-06T09:00:00.000Z',
   });
   const projects = [stored('house', ['api_1', 'api_2']), stored('garden', [])];

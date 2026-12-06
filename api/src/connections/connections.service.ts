@@ -41,6 +41,7 @@ import {
   mayUse,
   needsOwnClient,
   refusalMessage,
+  clientSetup,
   sharedClient,
   toolConnection,
   withProtocols,
@@ -86,6 +87,7 @@ export class ConnectionsService {
       askFirst: stored.askFirst,
       enabled: stored.enabled,
       signIn: stored.signIn,
+      clientSetup: clientSetup(stored.url, OWN_CLIENT_SERVICES),
     }));
   }
 

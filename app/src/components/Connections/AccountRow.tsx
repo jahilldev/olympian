@@ -1,4 +1,5 @@
 import type { Connection, ConnectionChange, Project } from '../../model';
+import { CheckOption } from '../CheckOption';
 import { Icon } from '../Icon';
 import { Switch } from '../Switch';
 import { UsedIn } from './UsedIn';
@@ -27,7 +28,14 @@ export function AccountRow(props: AccountRowProps) {
             maxLength={40}
             value={connection.account ?? ''}
             disabled={working}
-            onChange={(event) => {
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.currentTarget.blur();
+              }
+            }}
+            // Saved on leaving the field: saving disables the row, which would end the typing
+            // after each letter.
+            onBlur={(event) => {
               const account = event.currentTarget.value.trim() || null;
 
               if (account !== connection.account) {
@@ -62,34 +70,20 @@ export function AccountRow(props: AccountRowProps) {
         working={working}
         onChange={(usedIn) => onChange({ usedIn })}
       />
-      <label class="flex items-center gap-2.5 text-sm text-muted">
-        <input
-          type="checkbox"
-          class="size-4 accent-accent"
-          checked={connection.askFirst}
-          disabled={working}
-          onChange={(event) => onChange({ askFirst: event.currentTarget.checked })}
-        />
-        Ask me before it changes anything
-      </label>
-      <label class="flex items-start gap-2.5 text-sm text-muted">
-        <input
-          type="checkbox"
-          class="mt-0.5 size-4 accent-accent"
-          checked={connection.readsUnasked}
-          disabled={working}
-          onChange={(event) => onChange({ readsUnasked: event.currentTarget.checked })}
-        />
-        <span>
-          Read without asking
-          <span class="block text-xs">
-            Some services ask before each thing they read, as Gmail does for mail from outside. With
-            this on that is answered yes for you, so a digest or a scheduled task can read
-            unattended. It also removes that check against a message written to mislead the
-            assistant.
-          </span>
-        </span>
-      </label>
+      <CheckOption
+        title="Ask me before it changes anything"
+        description="You approve each action that sends, edits or deletes something."
+        checked={connection.askFirst}
+        disabled={working}
+        onToggle={() => onChange({ askFirst: !connection.askFirst })}
+      />
+      <CheckOption
+        title="Read without asking"
+        description="Answers the service’s own read confirmations for you, so a scheduled task can read unattended."
+        checked={connection.readsUnasked}
+        disabled={working}
+        onToggle={() => onChange({ readsUnasked: !connection.readsUnasked })}
+      />
     </li>
   );
 }

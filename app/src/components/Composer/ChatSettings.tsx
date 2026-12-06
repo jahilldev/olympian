@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'preact/hooks';
 import { useFloatingMenu } from '../../hooks/use-floating-menu';
+import { CheckOption } from '../CheckOption';
 import { FloatingMenu } from '../FloatingMenu';
 import { Icon } from '../Icon';
 
@@ -41,18 +42,14 @@ export function ChatSettings({ approvesUnasked, onToggleApprovesUnasked }: ChatS
           label="Chat settings"
           wide
         >
-          <label class="flex cursor-pointer items-start gap-2.5 rounded-lg p-2.5 transition-colors hover:bg-raised">
-            <input
-              type="checkbox"
-              class="mt-0.5 size-4 shrink-0 accent-accent"
+          <div class="rounded-lg p-2.5 transition-colors hover:bg-raised">
+            <CheckOption
+              title="Approve everything in this chat"
+              description="Tools and services run without asking."
               checked={approvesUnasked}
-              onChange={onToggleApprovesUnasked}
+              onToggle={onToggleApprovesUnasked}
             />
-            <span class="flex flex-col gap-1">
-              <span class="text-sm font-medium">Approve everything in this chat</span>
-              <span class="text-xs text-muted">Tools and services run without asking.</span>
-            </span>
-          </label>
+          </div>
         </FloatingMenu>
       )}
     </>

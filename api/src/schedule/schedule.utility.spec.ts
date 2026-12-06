@@ -30,6 +30,8 @@ function job(overrides: Partial<Job>): Job {
     model: null,
     running: false,
     watch: null,
+    projectId: null,
+    runSessionId: null,
     ...overrides,
   };
 }

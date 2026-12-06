@@ -4993,6 +4993,25 @@
           "signIn": {
             "type": "boolean",
             "description": "Whether it was connected by signing in through a browser"
+          },
+          "clientSetup": {
+            "type": "object",
+            "properties": {
+              "setupUrl": {
+                "type": "string",
+                "description": "The page where the client is made"
+              },
+              "redirectUri": {
+                "type": "string",
+                "description": "The address to give that page as where sign-ins return"
+              }
+            },
+            "required": [
+              "setupUrl",
+              "redirectUri"
+            ],
+            "description": "Where a sign-in client for the service is made, for an account that needs one of its own; null when the service needs none",
+            "nullable": true
           }
         },
         "required": [
@@ -5004,7 +5023,8 @@
           "secured",
           "askFirst",
           "enabled",
-          "signIn"
+          "signIn",
+          "clientSetup"
         ]
       },
       "ConnectionSuggestionDto": {

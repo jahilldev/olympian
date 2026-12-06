@@ -20,8 +20,15 @@ export class JobWriteMutation {
     return this.normaliseResponse(body);
   }
 
+  /**
+   * States the delivery again with every change: the assistant's own job tool can set another,
+   * which fails, since no channel is connected and Olympian does the notifying.
+   */
   async update(jobId: string, input: Partial<JobFields>) {
-    const body = await this.hermes.json(`/api/jobs/${jobId}`, { method: 'PATCH', body: input });
+    const body = await this.hermes.json(`/api/jobs/${jobId}`, {
+      method: 'PATCH',
+      body: { ...input, deliver: JOB_DELIVERY },
+    });
 
     return this.normaliseResponse(body);
   }

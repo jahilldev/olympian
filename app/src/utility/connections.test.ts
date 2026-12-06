@@ -21,6 +21,7 @@ function connection(overrides: Partial<Connection>): Connection {
     askFirst: true,
     enabled: true,
     signIn: true,
+    clientSetup: null,
     ...overrides,
   };
 }

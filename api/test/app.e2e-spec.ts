@@ -959,6 +959,7 @@ describe('Olympian API over a stub Hermes', () => {
         askFirst: true,
         enabled: true,
         signIn: false,
+        clientSetup: null,
       },
     ]);
 
@@ -1101,6 +1102,7 @@ describe('Olympian API over a stub Hermes', () => {
         askFirst: true,
         enabled: true,
         signIn: true,
+        clientSetup: null,
       },
     ]);
     expect(await readFile(join(process.env.HERMES_HOME!, 'config.yaml'), 'utf8')).toContain(

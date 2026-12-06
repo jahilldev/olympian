@@ -79,6 +79,14 @@ export interface ConnectionService {
   accounts: Connection[];
 }
 
+/** Another account of a connected service, as its form hands it over. */
+export interface NewAccount {
+  account: string;
+  token: string | null;
+  /** A sign-in client of this account's own; null to sign in with the service's first. */
+  client: { id: string; secret: string } | null;
+}
+
 /** A new connection is used nowhere until the person says where. */
 export const USED_NOWHERE: Connection['usedIn'] = {
   everywhere: false,

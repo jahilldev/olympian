@@ -44,7 +44,7 @@ export function Connections() {
             working={working || signIn.starting}
             onChange={(name, connectionChange) => void change(name, connectionChange)}
             onRemove={(name) => void remove(name)}
-            onAddAccount={({ account, token }) => {
+            onAddAccount={({ account, token, client }) => {
               const newAccount = {
                 name: accountConnectionName(
                   service.name,
@@ -57,7 +57,11 @@ export function Connections() {
                 usedIn: USED_NOWHERE,
               };
 
-              return token ? add({ ...newAccount, token }) : signIn.start(newAccount);
+              if (token) {
+                return add({ ...newAccount, token });
+              }
+
+              return signIn.start(client ? { ...newAccount, client } : newAccount);
             }}
           />
         ))}

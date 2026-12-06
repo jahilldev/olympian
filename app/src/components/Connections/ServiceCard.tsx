@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import type { ConnectionChange, ConnectionService, Project } from '../../model';
+import type { ConnectionChange, ConnectionService, NewAccount, Project } from '../../model';
 import { accountLabel } from '../../utility/connections';
 import { AccountForm } from './AccountForm';
 import { AccountRow } from './AccountRow';
@@ -11,7 +11,7 @@ interface ServiceCardProps {
   onChange: (name: string, change: ConnectionChange) => void;
   onRemove: (name: string) => void;
   /** Resolves true when the account was connected or its sign-in began. */
-  onAddAccount: (account: { account: string; token: string | null }) => Promise<boolean>;
+  onAddAccount: (account: NewAccount) => Promise<boolean>;
 }
 
 /** One connected service and the accounts signed in to it. */
@@ -54,6 +54,7 @@ export function ServiceCard(props: ServiceCardProps) {
         <AccountForm
           serviceName={service.name}
           byToken={service.accounts.some((connection) => connection.secured)}
+          clientSetup={service.accounts[0]?.clientSetup ?? null}
           working={working}
           onAdd={onAddAccount}
           onCancel={() => setAdding(false)}

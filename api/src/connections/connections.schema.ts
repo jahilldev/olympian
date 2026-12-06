@@ -30,6 +30,13 @@ const readsUnaskedSchema = z
     'Whether a question the service asks before a tool that only reads is answered yes for the person',
   );
 
+const clientSetupSchema = z
+  .object({
+    setupUrl: z.string().describe('The page where the client is made'),
+    redirectUri: z.string().describe('The address to give that page as where sign-ins return'),
+  })
+  .nullable();
+
 export const connectionSchema = z.object({
   name: z.string(),
   url: z.string(),
@@ -40,6 +47,9 @@ export const connectionSchema = z.object({
   askFirst: z.boolean().describe('Whether it asks before using a tool that can change something'),
   enabled: z.boolean().describe('Whether the assistant has its tools'),
   signIn: z.boolean().describe('Whether it was connected by signing in through a browser'),
+  clientSetup: clientSetupSchema.describe(
+    'Where a sign-in client for the service is made, for an account that needs one of its own; null when the service needs none',
+  ),
 });
 
 const connectionNameSchema = z
@@ -109,13 +119,9 @@ export const connectionSuggestionSchema = z.object({
   url: z.string(),
   tokenHint: z.string().nullable().describe('Where its token comes from; null when it needs none'),
   signIn: z.boolean().describe('Whether it is connected by signing in through a browser'),
-  client: z
-    .object({
-      setupUrl: z.string().describe('The page where the client is made'),
-      redirectUri: z.string().describe('The address to give that page as where sign-ins return'),
-    })
-    .nullable()
-    .describe('Set when the sign-in needs a client the person registers; null otherwise'),
+  client: clientSetupSchema.describe(
+    'Set when the sign-in needs a client the person registers; null otherwise',
+  ),
 });
 
 /** As kept in `data/connections.json`. One saved before the switches existed has neither. */

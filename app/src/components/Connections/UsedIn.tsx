@@ -1,5 +1,6 @@
 import type { Connection, Project } from '../../model';
 import { usedInToggled, usedSomewhere } from '../../utility/connections';
+import { CheckOption } from '../CheckOption';
 
 interface UsedInProps {
   usedIn: Connection['usedIn'];
@@ -26,21 +27,13 @@ export function UsedIn({ usedIn, projects, working, onChange }: UsedInProps) {
       <p class={`text-xs ${used ? 'text-muted' : 'text-danger'}`}>
         {used ? 'Used in' : 'Not used anywhere yet. Choose where the assistant may use it:'}
       </p>
-      <label class="flex items-start gap-2.5 text-sm">
-        <input
-          type="checkbox"
-          class="mt-0.5 size-4 accent-accent"
-          checked={usedIn.everywhere}
-          disabled={working}
-          onChange={(event) => onChange({ ...usedIn, everywhere: event.currentTarget.checked })}
-        />
-        <span>
-          Everywhere
-          <span class="block text-xs text-muted">
-            Every chat, flow and scheduled task, in projects you make later too.
-          </span>
-        </span>
-      </label>
+      <CheckOption
+        title="Everywhere"
+        description="Every chat, flow and scheduled task, in projects you make later too."
+        checked={usedIn.everywhere}
+        disabled={working}
+        onToggle={() => onChange({ ...usedIn, everywhere: !usedIn.everywhere })}
+      />
       <div class={`flex flex-wrap gap-1.5 ${usedIn.everywhere ? 'hidden' : ''}`}>
         <button
           type="button"
