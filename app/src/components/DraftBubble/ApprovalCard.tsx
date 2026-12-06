@@ -1,4 +1,6 @@
-import { APPROVAL_LABELS, type ApprovalChoice, type ApprovalRequest } from '../../model';
+import { useState } from 'preact/hooks';
+import type { ApprovalChoice, ApprovalRequest } from '../../model';
+import { approvalChoice } from '../../utility/approval';
 import { Icon } from '../Icon';
 
 interface ApprovalCardProps {
@@ -7,6 +9,8 @@ interface ApprovalCardProps {
 }
 
 export function ApprovalCard({ approval, onAnswer }: ApprovalCardProps) {
+  const [forChat, setForChat] = useState(false);
+
   return (
     <section
       class="flex flex-col gap-3 rounded-xl border border-accent/50 bg-surface p-4"
@@ -25,21 +29,32 @@ export function ApprovalCard({ approval, onAnswer }: ApprovalCardProps) {
         </pre>
       )}
       <div class="flex flex-wrap gap-2">
-        {approval.choices.map((choice) => (
-          <button
-            key={choice}
-            type="button"
-            class={`focus-ring rounded-full px-4 py-1.5 text-sm font-medium ${
-              choice === 'once'
-                ? 'bg-accent text-accent-ink'
-                : 'border border-line text-ink transition-colors hover:border-accent/50'
-            }`}
-            onClick={() => onAnswer(choice)}
-          >
-            {APPROVAL_LABELS[choice]}
-          </button>
-        ))}
+        <button
+          type="button"
+          class="focus-ring rounded-full bg-accent px-5 py-1.5 text-sm font-medium text-accent-ink"
+          onClick={() => onAnswer(approvalChoice(true, forChat, approval.choices))}
+        >
+          Approve
+        </button>
+        <button
+          type="button"
+          class="focus-ring rounded-full border border-line px-5 py-1.5 text-sm font-medium text-ink transition-colors hover:border-accent/50"
+          onClick={() => onAnswer(approvalChoice(false, forChat, approval.choices))}
+        >
+          Deny
+        </button>
       </div>
+      {approval.choices.includes('session') && (
+        <label class="flex items-center gap-2.5 text-sm text-muted">
+          <input
+            type="checkbox"
+            class="size-4 accent-accent"
+            checked={forChat}
+            onChange={(event) => setForChat(event.currentTarget.checked)}
+          />
+          Don’t ask again for requests like this in this chat
+        </label>
+      )}
     </section>
   );
 }

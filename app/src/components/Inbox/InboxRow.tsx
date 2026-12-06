@@ -46,7 +46,7 @@ export function InboxRow({ item, onApproval, onHandover }: InboxRowProps) {
               class={MAIN_BUTTON}
               onClick={() => onApproval(item.sessionId, 'once')}
             >
-              Allow once
+              Approve
             </button>
             <button
               type="button"
