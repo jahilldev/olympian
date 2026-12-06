@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+const jobModelSchema = z
+  .string()
+  .min(1)
+  .max(200)
+  .nullable()
+  .describe('The model that runs it, local or from the cloud shortlist; null for the default');
+
 export const jobCreateSchema = z.object({
   name: z.string().trim().min(1).max(200),
   schedule: z
@@ -16,6 +23,7 @@ export const jobCreateSchema = z.object({
     .max(10)
     .optional()
     .describe('Skills loaded for the run'),
+  model: jobModelSchema.optional(),
 });
 
 export const jobUpdateSchema = jobCreateSchema.partial();
@@ -28,6 +36,7 @@ export const watchCreateSchema = z.object({
     .max(1000)
     .describe('What to keep an eye on, in plain words: a page, a price, a piece of news'),
   schedule: jobCreateSchema.shape.schedule,
+  model: jobModelSchema.optional(),
 });
 
 export const jobSchema = z.object({
@@ -43,6 +52,7 @@ export const jobSchema = z.object({
   repeat: z.number().nullable().describe('How many runs the job stops after; null runs for good'),
   runsCompleted: z.number(),
   skills: z.array(z.string()),
+  model: z.string().nullable().describe('The model that runs it; null for the default'),
   running: z.boolean().describe('Whether a run of the job is under way now'),
   watch: z
     .string()
@@ -69,9 +79,15 @@ export const hermesJobSchema = z.object({
   last_error: z.string().nullish(),
   repeat: z.object({ times: z.number().nullish(), completed: z.number().nullish() }).nullish(),
   skills: z.array(z.string()).nullish(),
+  model: z.string().nullish(),
   live_execution: z.object({ status: z.string().nullish() }).nullish(),
 });
 
 export const hermesJobListSchema = z.object({ jobs: z.array(hermesJobSchema) });
 
 export const hermesJobEnvelopeSchema = z.object({ job: hermesJobSchema });
+
+export const hermesJobModelSchema = z.object({
+  model: z.string().nullish(),
+  error: z.string().nullish(),
+});

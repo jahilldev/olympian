@@ -116,6 +116,10 @@ export interface ServerSentEvent {
 export interface ActiveRun {
   events: ReplaySubject<RunEvent>;
   abort: AbortController;
+  /** Whether a cloud model writes the reply, which then takes none of the local model's places. */
+  cloud: boolean;
+  /** The model the message named to answer it; undefined leaves it to Hermes. */
+  model: string | undefined;
   viewers: number;
   /** Hermes' id for the run, known once it starts; steering is addressed to it. */
   runId: string | null;
@@ -166,9 +170,6 @@ export const ATTACHED_FILE_PATTERN = /\n*\[File attached at: ([^\]\n]+)\]/g;
 /** Tools whose argument is a file they write. */
 export const FILE_WRITING_TOOLS = ['write_file', 'patch'];
 
-/** Every model the model server offers is reached through the profile's one custom provider. */
-export const MODEL_PROVIDER = 'custom';
-
 /** A phone that is not watching is told once a reply has been going this long. */
 export const LONG_RUN_NOTICE_MS = 2 * 60_000;
 
@@ -195,6 +196,8 @@ export interface ChatTurn {
   /** Text, or OpenAI content parts when images are attached. */
   content: unknown;
   model?: string;
+  /** What Hermes calls the provider the named model is reached through. */
+  provider?: string;
   /** Said to the model for this turn only, and not kept in the conversation. */
   instructions?: string;
   /** How hard the model thinks this turn; absent leaves it as Hermes is configured. */

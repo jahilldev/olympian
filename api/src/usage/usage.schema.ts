@@ -14,6 +14,13 @@ export const replyStatsSchema = z.object({
     .describe(
       'How much of the context the conversation filled when the reply ended; null when it was not measured',
     ),
+  cost: z
+    .number()
+    .nullable()
+    .default(null)
+    .describe(
+      'About what a cloud model charged for the reply, in US dollars at its list prices; null for a local model',
+    ),
   seconds: z.number().describe('From the message being sent to the reply being finished'),
 });
 

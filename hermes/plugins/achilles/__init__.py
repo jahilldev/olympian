@@ -1,7 +1,7 @@
 """Achilles' own Hermes commands, run by its server as ``hermes -p achilles achilles <command>``.
 
 The gateway's API lists and forks sessions but neither searches their messages, rewinds one
-nor compacts one. Search and rewind go through Hermes' storage interface, the way its own CLI
+nor compacts one, and it edits a scheduled job without being able to say which model runs it. Search and rewind go through Hermes' storage interface, the way its own CLI
 does; compaction is asked of the running gateway, which owns the session.
 
 A scheduled job also waits its turn here. The model server keeps a place for each of a few
@@ -67,6 +67,10 @@ def _setup(parser: argparse.ArgumentParser) -> None:
     compact.add_argument(
         "--thorough", action="store_true",
         help="Let the model think before it writes the summary: about three times slower, and it keeps more detail")
+    job_model = commands.add_parser("job-model", help="Say which model runs a scheduled job; none named means the default")
+    job_model.add_argument("job_id")
+    job_model.add_argument("--provider")
+    job_model.add_argument("--model")
 
 
 def _search(args: argparse.Namespace) -> dict:
@@ -154,7 +158,22 @@ def _compact(args: argparse.Namespace) -> dict:
     return {"compacted": True, "before": len(turns), "after": len(compacted)}
 
 
-COMMANDS = {"search": _search, "rewind": _rewind, "compact": _compact}
+def _job_model(args: argparse.Namespace) -> dict:
+    from cron.jobs import update_job
+
+    # Both are set together or cleared together: a model without its provider would be asked of
+    # whichever provider the profile's default model uses.
+    named = bool(args.provider and args.model)
+    job = update_job(args.job_id, {
+        "provider": args.provider if named else None, "model": args.model if named else None})
+
+    if job is None:
+        return {"error": "Job not found"}
+
+    return {"model": job.get("model")}
+
+
+COMMANDS = {"search": _search, "rewind": _rewind, "compact": _compact, "job-model": _job_model}
 
 
 def _handle(args: argparse.Namespace) -> int:

@@ -1,14 +1,23 @@
 import { useState } from 'preact/hooks';
 import { useJobRuns } from '../../hooks/use-job-runs';
 import { useSkills } from '../../hooks/use-skills';
-import { SCHEDULE_EXAMPLES, type Job, type JobInput, type JobRun } from '../../model';
+import {
+  SCHEDULE_EXAMPLES,
+  type Job,
+  type JobInput,
+  type JobRun,
+  type ModelOverview,
+} from '../../model';
 import { Icon } from '../Icon';
 import { JobRuns } from '../JobRuns';
+import { ModelSelect } from '../ModelSelect';
 import { JobOptions } from './JobOptions';
 
 interface JobEditorProps {
   /** The job being edited, or null for a new one. */
   job: Job | null;
+  /** The models there are to run it; null while the model server is being asked. */
+  overview: ModelOverview | null;
   error: string | null;
   onSave: (job: JobInput) => void;
   onDelete: () => void;
@@ -18,12 +27,14 @@ interface JobEditorProps {
 const FIELD_CLASS =
   'focus-ring w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[15px] placeholder:text-muted';
 
-export function JobEditor({ job, error, onSave, onDelete, onAskRun }: JobEditorProps) {
+export function JobEditor(props: JobEditorProps) {
+  const { job, error, onSave, onDelete, onAskRun } = props;
   const [name, setName] = useState(job?.name ?? '');
   const [schedule, setSchedule] = useState(job?.schedule ?? '');
   const [prompt, setPrompt] = useState(job?.prompt ?? '');
   const [repeat, setRepeat] = useState(job?.repeat ? String(job.repeat) : '');
   const [skills, setSkills] = useState(job?.skills ?? []);
+  const [modelId, setModelId] = useState(job?.model ?? null);
   const installedSkills = useSkills();
   const runs = useJobRuns(job?.id ?? null, job?.lastRunAt ?? null);
   const watchedSubject = job?.watch ?? null;
@@ -41,6 +52,7 @@ export function JobEditor({ job, error, onSave, onDelete, onAskRun }: JobEditorP
               schedule: schedule.trim(),
               prompt: prompt.trim(),
               skills,
+              model: modelId,
               ...(Number(repeat) >= 1 ? { repeat: Math.floor(Number(repeat)) } : {}),
             });
           }}
@@ -110,6 +122,10 @@ export function JobEditor({ job, error, onSave, onDelete, onAskRun }: JobEditorP
               />
             </>
           )}
+          <div class="flex flex-col gap-1.5 text-sm font-medium">
+            Model
+            <ModelSelect overview={props.overview} modelId={modelId} onChange={setModelId} />
+          </div>
           {error && <p class="text-sm text-danger">{error}</p>}
           <div class="flex items-center gap-2">
             <button

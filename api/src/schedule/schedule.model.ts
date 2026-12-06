@@ -12,6 +12,9 @@ export type JobCreateInput = z.infer<typeof jobCreateSchema>;
 
 export type JobUpdateInput = z.infer<typeof jobUpdateSchema>;
 
+/** What Hermes' own API takes of a job: everything but the model that runs it. */
+export type JobFields = Omit<JobCreateInput, 'model'>;
+
 export type WatchCreateInput = z.infer<typeof watchCreateSchema>;
 
 export type Job = z.infer<typeof jobSchema>;
@@ -19,6 +22,12 @@ export type Job = z.infer<typeof jobSchema>;
 export type JobRun = z.infer<typeof jobRunSchema>;
 
 export type HermesJob = z.infer<typeof hermesJobSchema>;
+
+/** A job's run that ended with something to pass on, and what it replied. */
+export interface FinishedRun {
+  job: Job;
+  output: string;
+}
 
 /** Jobs keep their output on disk rather than in a chat, so a run reaches no messaging platform. */
 export const JOB_DELIVERY = 'local';

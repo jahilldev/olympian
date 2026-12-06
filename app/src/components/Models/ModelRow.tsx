@@ -1,15 +1,15 @@
-import type { ModelOverview } from '../../model';
-import { modelState } from '../../utility/model';
 import { Icon } from '../Icon';
 
 interface ModelRowProps {
-  model: ModelOverview['models'][number];
-  isDefault: boolean;
+  label: string;
+  detail: string;
+  /** A cloud model is marked, so it is never taken for one on this machine. */
+  cloud: boolean;
   chosen: boolean;
   onChoose: () => void;
 }
 
-export function ModelRow({ model, isDefault, chosen, onChoose }: ModelRowProps) {
+export function ModelRow({ label, detail, cloud, chosen, onChoose }: ModelRowProps) {
   return (
     <li>
       <button
@@ -27,12 +27,10 @@ export function ModelRow({ model, isDefault, chosen, onChoose }: ModelRowProps) 
           {chosen && <Icon name="check" class="size-3" />}
         </span>
         <span class="min-w-0 flex-1">
-          <span class="block truncate text-[15px] font-medium">{model.id}</span>
-          <span class="block text-sm text-muted">
-            {modelState(model)}
-            {isDefault && ' · Default'}
-          </span>
+          <span class="block truncate text-[15px] font-medium">{label}</span>
+          <span class="block truncate text-sm text-muted">{detail}</span>
         </span>
+        {cloud && <Icon name="globe" class="size-4 shrink-0 text-muted" />}
       </button>
     </li>
   );

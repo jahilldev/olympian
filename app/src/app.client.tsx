@@ -5,6 +5,8 @@ import { Character } from './components/Character';
 import { Connections } from './components/Connections';
 import { Conversation } from './components/Conversation';
 import { Files } from './components/Files';
+import { FlowEditor } from './components/FlowEditor';
+import { Flows } from './components/Flows';
 import { JobEditor } from './components/JobEditor';
 import { Memory } from './components/Memory';
 import { Models } from './components/Models';
@@ -16,6 +18,7 @@ import { Skills } from './components/Skills';
 import { System } from './components/System';
 import { Usage } from './components/Usage';
 import { WatchEditor } from './components/WatchEditor';
+import { useFlows } from './hooks/use-flows';
 import { useHealth } from './hooks/use-health';
 import { useJobs } from './hooks/use-jobs';
 import { useLocation } from './hooks/use-location';
@@ -27,6 +30,7 @@ import { useSystem } from './hooks/use-system';
 import { useTheme } from './hooks/use-theme';
 import { useVoice } from './hooks/use-voice';
 import { sharedOpening } from './utility/files';
+import { flowAddress, withoutFlowRuns } from './utility/flows';
 import { modelSummary, waitingLabel } from './utility/model';
 import {
   looseSessions,
@@ -37,7 +41,7 @@ import {
 } from './utility/projects';
 import { otherChatsRunning } from './utility/sessions';
 import { systemSummary } from './utility/system';
-import { SCHEDULE_PAGE_TITLES, type SessionChanges } from './model';
+import { SCHEDULE_PAGE_TITLES, type ModelChoice, type SessionChanges } from './model';
 import './styles.css';
 
 const PAGE_TITLES: Record<string, string> = {
@@ -50,16 +54,19 @@ const PAGE_TITLES: Record<string, string> = {
   '/settings/character': 'Character',
   '/settings/connections': 'Connections',
   '/files': 'Files',
+  '/flows': 'Flows',
+  '/flows/new': 'New flow',
 };
 
 function App() {
   const [location, navigate] = useAddress();
   const [, chatParams] = useRoute('/chat/:sessionId');
   const [, jobParams] = useRoute('/schedule/:jobId');
+  const [, flowParams] = useRoute('/flows/:flowId');
   const [, projectParams] = useRoute('/project/:projectId/:tab?');
   const reachable = useHealth();
   const {
-    sessions,
+    sessions: allSessions,
     error: sessionsError,
     refresh: refreshSessions,
     remove: removeSession,
@@ -67,9 +74,19 @@ function App() {
     duplicate: duplicateSession,
   } = useSessions();
   const jobs = useJobs();
+  const flows = useFlows();
+  const sessions = useMemo(
+    () => withoutFlowRuns(allSessions, flows.flows ?? []),
+    [allSessions, flows.flows],
+  );
   const { projects, create: createProject } = useProjects();
   const push = usePush();
   const model = useModel();
+  const modelChoice: ModelChoice = {
+    overview: model.overview,
+    activeModel: model.activeModel,
+    onChoose: model.choose,
+  };
   const voice = useVoice();
   const whereabouts = useLocation();
   const system = useSystem();
@@ -87,7 +104,8 @@ function App() {
   );
   const { theme, toggle: toggleTheme } = useTheme();
   const activeSessionId = chatParams?.sessionId ?? null;
-  const activeSession = sessions.find((session) => session.id === activeSessionId);
+  const activeSession = allSessions.find((session) => session.id === activeSessionId);
+  const editedFlow = flows.flows?.find((flow) => flow.id === flowParams?.flowId) ?? null;
   const editedJob = jobs.jobs?.find((job) => job.id === jobParams?.jobId) ?? null;
   const shownProject = projects.find((project) => project.id === projectParams?.projectId) ?? null;
   const sessionProject =
@@ -129,6 +147,10 @@ function App() {
 
     if (projectParams) {
       return shownProject?.name ?? 'Project';
+    }
+
+    if (editedFlow) {
+      return editedFlow.name;
     }
 
     if (location in PAGE_TITLES) {
@@ -175,6 +197,7 @@ function App() {
         </Route>
         <Route path="/schedule/watch">
           <WatchEditor
+            overview={model.overview}
             error={jobs.error}
             onSave={async (watch) => (await jobs.createWatch(watch)) && navigate('/schedule')}
           />
@@ -182,6 +205,7 @@ function App() {
         <Route path="/schedule/new">
           <JobEditor
             job={null}
+            overview={model.overview}
             error={jobs.error}
             onSave={async (job) => (await jobs.create(job)) && navigate('/schedule')}
             onDelete={() => undefined}
@@ -193,6 +217,7 @@ function App() {
             <JobEditor
               key={editedJob.id}
               job={editedJob}
+              overview={model.overview}
               error={jobs.error}
               onSave={async (job) =>
                 (await jobs.update(editedJob.id, job)) && navigate('/schedule')
@@ -208,6 +233,62 @@ function App() {
             />
           )}
         </Route>
+        <Route path="/flows">
+          <div class="min-h-0 flex-1 overflow-y-auto px-4">
+            <div class="mx-auto max-w-2xl py-6">
+              <Flows
+                flows={flows.flows}
+                jobs={jobs.jobs ?? []}
+                projects={projects}
+                projectId={null}
+                error={flows.error}
+                onRun={flows.run}
+                onStop={flows.stop}
+              />
+            </div>
+          </div>
+        </Route>
+        <Route path="/flows/new">
+          <FlowEditor
+            flow={null}
+            projectId={openingProjectId(search)}
+            projects={projects}
+            jobs={jobs.jobs ?? []}
+            overview={model.overview}
+            error={flows.error}
+            onSave={async (flow) => {
+              const flowId = await flows.create(flow);
+
+              if (flowId) {
+                navigate(flowAddress(flowId), { replace: true });
+              }
+
+              return flowId !== null;
+            }}
+            onDelete={() => undefined}
+            onRun={() => undefined}
+            onStop={() => undefined}
+            onPause={() => undefined}
+          />
+        </Route>
+        <Route path="/flows/:flowId">
+          {editedFlow && (
+            <FlowEditor
+              key={editedFlow.id}
+              flow={editedFlow}
+              projectId={editedFlow.projectId}
+              projects={projects}
+              jobs={jobs.jobs ?? []}
+              overview={model.overview}
+              error={flows.error}
+              onSave={(flow) => flows.update(editedFlow.id, flow)}
+              onDelete={async () => (await flows.remove(editedFlow.id)) && navigate('/flows')}
+              onRun={() => void flows.run(editedFlow.id)}
+              onStop={(runId) => void flows.stop(editedFlow.id, runId)}
+              onPause={(paused) => void flows.update(editedFlow.id, { paused })}
+            />
+          )}
+        </Route>
         <Route path="/files">
           <Files />
         </Route>
@@ -218,6 +299,11 @@ function App() {
               projectId={params.projectId}
               activeTab={projectTab(params.tab)}
               sessions={sessions}
+              flows={flows.flows}
+              jobs={jobs.jobs ?? []}
+              flowsError={flows.error}
+              onRunFlow={flows.run}
+              onStopFlow={flows.stop}
               onUpdateSession={onUpdateSession}
               onDuplicateSession={onDuplicateSession}
               onDeleteSession={onDeleteSession}
@@ -231,11 +317,7 @@ function App() {
           <Skills />
         </Route>
         <Route path="/settings/model">
-          <Models
-            overview={model.overview}
-            activeModel={model.activeModel}
-            onChoose={model.choose}
-          />
+          <Models choice={modelChoice} onChanged={model.refresh} />
         </Route>
         <Route path="/settings/system">
           <System />
@@ -264,7 +346,7 @@ function App() {
           <Conversation
             sessionId={activeSessionId}
             openingProject={openingProject}
-            model={model.activeModel}
+            modelChoice={modelChoice}
             waitingLabel={waitingLabel(model.overview, model.activeModel)}
             otherChatsRunning={otherChatsRunning(sessions, activeSessionId)}
             contextLimit={model.overview?.contextTokens ?? null}

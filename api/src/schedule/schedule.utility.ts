@@ -27,6 +27,7 @@ export function toJob(hermesJob: HermesJob): Job {
     repeat: hermesJob.repeat?.times ?? null,
     runsCompleted: hermesJob.repeat?.completed ?? 0,
     skills: hermesJob.skills ?? [],
+    model: hermesJob.model || null,
     running: hermesJob.live_execution?.status === RUNNING_EXECUTION_STATUS,
     watch: watchSubject(hermesJob.prompt ?? ''),
   };

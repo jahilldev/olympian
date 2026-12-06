@@ -68,6 +68,7 @@ export class ProjectsService {
         name: input.name,
         instructions: input.instructions ?? '',
         sessionIds: [],
+        workSessionIds: [],
         createdAt: new Date().toISOString(),
       },
     ]);
@@ -124,15 +125,38 @@ export class ProjectsService {
     );
   }
 
+  /**
+   * Has a session work in a project without being one of its chats: it is told what the
+   * project's chats are told, and is neither listed with them nor counted. A flow's run is one.
+   *
+   * @throws NotFoundException when there is no such project.
+   */
+  async addWorkSession(id: string, sessionId: string): Promise<void> {
+    const storedProject = await this.stored(id);
+    const storedProjects = await this.read();
+
+    await this.write(
+      storedProjects.map((candidate) =>
+        candidate.id === id
+          ? { ...storedProject, workSessionIds: [...storedProject.workSessionIds, sessionId] }
+          : candidate,
+      ),
+    );
+  }
+
   /** Takes a deleted session out of whichever project held it. */
   async forgetSession(sessionId: string): Promise<void> {
     const storedProjects = await this.read();
+    const held = storedProjects.some((storedProject) =>
+      [...storedProject.sessionIds, ...storedProject.workSessionIds].includes(sessionId),
+    );
 
-    if (storedProjects.some((storedProject) => storedProject.sessionIds.includes(sessionId))) {
+    if (held) {
       await this.write(
         storedProjects.map((storedProject) => ({
           ...storedProject,
           sessionIds: storedProject.sessionIds.filter((heldId) => heldId !== sessionId),
+          workSessionIds: storedProject.workSessionIds.filter((heldId) => heldId !== sessionId),
         })),
       );
     }
@@ -156,7 +180,7 @@ export class ProjectsService {
   async instructionsFor(sessionId: string): Promise<string | null> {
     const storedProjects = await this.read();
     const storedProject = storedProjects.find((candidate) =>
-      candidate.sessionIds.includes(sessionId),
+      [...candidate.sessionIds, ...candidate.workSessionIds].includes(sessionId),
     );
 
     if (!storedProject) {

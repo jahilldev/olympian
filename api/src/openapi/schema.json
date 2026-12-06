@@ -622,6 +622,175 @@
         ]
       }
     },
+    "/api/model/cloud/search": {
+      "get": {
+        "operationId": "ModelAppController_searchCloud",
+        "parameters": [
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "description": "Words in the name or id of a model",
+            "schema": {
+              "maxLength": 100,
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CloudModelDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ModelApp"
+        ]
+      }
+    },
+    "/api/model/cloud/credit": {
+      "get": {
+        "operationId": "ModelAppController_cloudCredit",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudCreditDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ModelApp"
+        ]
+      }
+    },
+    "/api/model/cloud/key": {
+      "put": {
+        "operationId": "ModelAppController_saveCloudKey",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloudKeyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ModelApp"
+        ]
+      },
+      "delete": {
+        "operationId": "ModelAppController_removeCloudKey",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ModelApp"
+        ]
+      }
+    },
+    "/api/model/cloud/shortlist": {
+      "post": {
+        "operationId": "ModelAppController_shortlist",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloudModelIdDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ModelApp"
+        ]
+      }
+    },
+    "/api/model/cloud/shortlist/remove": {
+      "post": {
+        "operationId": "ModelAppController_unlist",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloudModelIdDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ModelApp"
+        ]
+      }
+    },
     "/api/projects": {
       "get": {
         "operationId": "ProjectsAppController_list",
@@ -1067,6 +1236,221 @@
         },
         "tags": [
           "ScheduleApp"
+        ]
+      }
+    },
+    "/api/flows": {
+      "get": {
+        "operationId": "FlowsAppController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlowDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FlowsApp"
+        ]
+      },
+      "post": {
+        "operationId": "FlowsAppController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlowCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FlowsApp"
+        ]
+      }
+    },
+    "/api/flows/{flowId}": {
+      "patch": {
+        "operationId": "FlowsAppController_update",
+        "parameters": [
+          {
+            "name": "flowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlowUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FlowsApp"
+        ]
+      },
+      "delete": {
+        "operationId": "FlowsAppController_remove",
+        "parameters": [
+          {
+            "name": "flowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "FlowsApp"
+        ]
+      }
+    },
+    "/api/flows/{flowId}/runs": {
+      "get": {
+        "operationId": "FlowsAppController_runs",
+        "parameters": [
+          {
+            "name": "flowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlowRunDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FlowsApp"
+        ]
+      }
+    },
+    "/api/flows/{flowId}/run": {
+      "post": {
+        "operationId": "FlowsAppController_run",
+        "parameters": [
+          {
+            "name": "flowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowRunDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FlowsApp"
+        ]
+      }
+    },
+    "/api/flows/{flowId}/runs/{runId}/stop": {
+      "post": {
+        "operationId": "FlowsAppController_stop",
+        "parameters": [
+          {
+            "name": "flowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "runId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowRunDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FlowsApp"
         ]
       }
     },
@@ -1731,6 +2115,12 @@
                       "type": "number",
                       "nullable": true
                     },
+                    "cost": {
+                      "default": null,
+                      "description": "About what a cloud model charged for the reply, in US dollars at its list prices; null for a local model",
+                      "type": "number",
+                      "nullable": true
+                    },
                     "seconds": {
                       "type": "number",
                       "description": "From the message being sent to the reply being finished"
@@ -2030,13 +2420,133 @@
                 "busy"
               ]
             }
+          },
+          "cloud": {
+            "type": "object",
+            "properties": {
+              "connected": {
+                "type": "boolean",
+                "description": "Whether an OpenRouter key is saved"
+              },
+              "models": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "OpenRouter's id for the model, such as anthropic/claude-sonnet-4.5"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "contextTokens": {
+                      "type": "number",
+                      "description": "How many tokens of conversation the model can hold"
+                    },
+                    "inputPrice": {
+                      "type": "number",
+                      "description": "US dollars for a million tokens read"
+                    },
+                    "outputPrice": {
+                      "type": "number",
+                      "description": "US dollars for a million tokens written"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "contextTokens",
+                    "inputPrice",
+                    "outputPrice"
+                  ]
+                },
+                "description": "The shortlist: the cloud models offered wherever a model is chosen"
+              }
+            },
+            "required": [
+              "connected",
+              "models"
+            ],
+            "description": "Models that run at OpenRouter, where what they are sent leaves this machine"
           }
         },
         "required": [
           "reachable",
           "default",
           "contextTokens",
-          "models"
+          "models",
+          "cloud"
+        ]
+      },
+      "CloudModelDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "OpenRouter's id for the model, such as anthropic/claude-sonnet-4.5"
+          },
+          "name": {
+            "type": "string"
+          },
+          "contextTokens": {
+            "type": "number",
+            "description": "How many tokens of conversation the model can hold"
+          },
+          "inputPrice": {
+            "type": "number",
+            "description": "US dollars for a million tokens read"
+          },
+          "outputPrice": {
+            "type": "number",
+            "description": "US dollars for a million tokens written"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "contextTokens",
+          "inputPrice",
+          "outputPrice"
+        ]
+      },
+      "CloudCreditDto": {
+        "type": "object",
+        "properties": {
+          "remaining": {
+            "description": "US dollars of credit left; null when OpenRouter does not say",
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "remaining"
+        ]
+      },
+      "CloudKeyDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "key"
+        ]
+      },
+      "CloudModelIdDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "id"
         ]
       },
       "ProjectDto": {
@@ -2196,6 +2706,11 @@
               "type": "string"
             }
           },
+          "model": {
+            "description": "The model that runs it; null for the default",
+            "type": "string",
+            "nullable": true
+          },
           "running": {
             "type": "boolean",
             "description": "Whether a run of the job is under way now"
@@ -2219,6 +2734,7 @@
           "repeat",
           "runsCompleted",
           "skills",
+          "model",
           "running",
           "watch"
         ]
@@ -2256,6 +2772,13 @@
               "minLength": 1,
               "maxLength": 100
             }
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The model that runs it, local or from the cloud shortlist; null for the default",
+            "nullable": true
           }
         },
         "required": [
@@ -2277,6 +2800,13 @@
             "type": "string",
             "minLength": 1,
             "description": "Hermes schedule text: \"every 2h\", \"every monday 9am\", \"0 9 * * *\", \"30m\" or an ISO time"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The model that runs it, local or from the cloud shortlist; null for the default",
+            "nullable": true
           }
         },
         "required": [
@@ -2317,6 +2847,13 @@
               "minLength": 1,
               "maxLength": 100
             }
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The model that runs it, local or from the cloud shortlist; null for the default",
+            "nullable": true
           }
         }
       },
@@ -2342,6 +2879,688 @@
         "required": [
           "ranAt",
           "output",
+          "files"
+        ]
+      },
+      "FlowDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The project the flow works in, if any",
+            "nullable": true
+          },
+          "trigger": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "manual"
+                    ]
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "description": "Started by hand, from the app or a chat"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "job"
+                    ]
+                  },
+                  "jobId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{12}$"
+                  }
+                },
+                "required": [
+                  "type",
+                  "jobId"
+                ],
+                "description": "Started when a scheduled task finishes, or a watch reports a change"
+              }
+            ]
+          },
+          "steps": {
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "prompt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 5000,
+                  "description": "What the assistant is asked to do"
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "quick",
+                    "thorough",
+                    "research"
+                  ]
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "default": null,
+                  "description": "The model that does the step, local or from the cloud shortlist; null for the default",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "prompt",
+                "mode"
+              ]
+            }
+          },
+          "endings": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "notify"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "description": "Tells the phone, with the result"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "file"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "description": "Keeps the result as a workspace file"
+                }
+              ]
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "latestRun": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "flowId": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "done",
+                  "failed",
+                  "stopped"
+                ]
+              },
+              "startedBy": {
+                "type": "string",
+                "description": "What started the run, in words"
+              },
+              "queuedAt": {
+                "type": "string"
+              },
+              "startedAt": {
+                "type": "string",
+                "nullable": true
+              },
+              "finishedAt": {
+                "type": "string",
+                "nullable": true
+              },
+              "sessionId": {
+                "description": "The chat the run is written in, to watch it live",
+                "type": "string",
+                "nullable": true
+              },
+              "error": {
+                "type": "string",
+                "nullable": true
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "stepId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "waiting",
+                        "running",
+                        "asking",
+                        "done",
+                        "failed"
+                      ]
+                    },
+                    "startedAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "finishedAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "output": {
+                      "description": "What the step replied, once it has",
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "stepId",
+                    "name",
+                    "status",
+                    "startedAt",
+                    "finishedAt",
+                    "output"
+                  ]
+                }
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Workspace paths of files the run kept"
+              }
+            },
+            "required": [
+              "id",
+              "flowId",
+              "status",
+              "startedBy",
+              "queuedAt",
+              "startedAt",
+              "finishedAt",
+              "sessionId",
+              "error",
+              "steps",
+              "files"
+            ],
+            "nullable": true
+          },
+          "sessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The chats of its runs, which no list of chats shows"
+          }
+        },
+        "required": [
+          "name",
+          "projectId",
+          "trigger",
+          "steps",
+          "endings",
+          "id",
+          "paused",
+          "createdAt",
+          "latestRun",
+          "sessionIds"
+        ]
+      },
+      "FlowCreateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The project the flow works in, if any",
+            "nullable": true
+          },
+          "trigger": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "manual"
+                    ]
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "description": "Started by hand, from the app or a chat"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "job"
+                    ]
+                  },
+                  "jobId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{12}$"
+                  }
+                },
+                "required": [
+                  "type",
+                  "jobId"
+                ],
+                "description": "Started when a scheduled task finishes, or a watch reports a change"
+              }
+            ]
+          },
+          "steps": {
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "prompt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 5000,
+                  "description": "What the assistant is asked to do"
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "quick",
+                    "thorough",
+                    "research"
+                  ]
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "default": null,
+                  "description": "The model that does the step, local or from the cloud shortlist; null for the default",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "prompt",
+                "mode"
+              ]
+            }
+          },
+          "endings": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "notify"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "description": "Tells the phone, with the result"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "file"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "description": "Keeps the result as a workspace file"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "name",
+          "projectId",
+          "trigger",
+          "steps",
+          "endings"
+        ]
+      },
+      "FlowUpdateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The project the flow works in, if any",
+            "nullable": true
+          },
+          "trigger": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "manual"
+                    ]
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "description": "Started by hand, from the app or a chat"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "job"
+                    ]
+                  },
+                  "jobId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{12}$"
+                  }
+                },
+                "required": [
+                  "type",
+                  "jobId"
+                ],
+                "description": "Started when a scheduled task finishes, or a watch reports a change"
+              }
+            ]
+          },
+          "steps": {
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "prompt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 5000,
+                  "description": "What the assistant is asked to do"
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "quick",
+                    "thorough",
+                    "research"
+                  ]
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "default": null,
+                  "description": "The model that does the step, local or from the cloud shortlist; null for the default",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "prompt",
+                "mode"
+              ]
+            }
+          },
+          "endings": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "notify"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "description": "Tells the phone, with the result"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "file"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "description": "Keeps the result as a workspace file"
+                }
+              ]
+            }
+          },
+          "paused": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FlowRunDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "flowId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "stopped"
+            ]
+          },
+          "startedBy": {
+            "type": "string",
+            "description": "What started the run, in words"
+          },
+          "queuedAt": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "finishedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "sessionId": {
+            "description": "The chat the run is written in, to watch it live",
+            "type": "string",
+            "nullable": true
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "stepId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "waiting",
+                    "running",
+                    "asking",
+                    "done",
+                    "failed"
+                  ]
+                },
+                "startedAt": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "finishedAt": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "output": {
+                  "description": "What the step replied, once it has",
+                  "type": "string",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "stepId",
+                "name",
+                "status",
+                "startedAt",
+                "finishedAt",
+                "output"
+              ]
+            }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Workspace paths of files the run kept"
+          }
+        },
+        "required": [
+          "id",
+          "flowId",
+          "status",
+          "startedBy",
+          "queuedAt",
+          "startedAt",
+          "finishedAt",
+          "sessionId",
+          "error",
+          "steps",
           "files"
         ]
       },

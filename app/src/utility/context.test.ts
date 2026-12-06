@@ -12,7 +12,14 @@ function reply(contextTokens: number | null): Message {
     thinking: null,
     images: 0,
     files: [],
-    stats: { tokensPerSecond: 50, outputTokens: 10, inputTokens: 100, seconds: 3, contextTokens },
+    stats: {
+      tokensPerSecond: 50,
+      outputTokens: 10,
+      inputTokens: 100,
+      seconds: 3,
+      contextTokens,
+      cost: null,
+    },
   };
 }
 

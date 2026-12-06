@@ -1,5 +1,55 @@
 import { z } from 'zod';
 
+export const cloudModelSchema = z.object({
+  id: z.string().describe("OpenRouter's id for the model, such as anthropic/claude-sonnet-4.5"),
+  name: z.string(),
+  contextTokens: z.number().describe('How many tokens of conversation the model can hold'),
+  inputPrice: z.number().describe('US dollars for a million tokens read'),
+  outputPrice: z.number().describe('US dollars for a million tokens written'),
+});
+
+export const cloudKeySchema = z.object({ key: z.string().trim().min(10).max(300) });
+
+export const cloudSearchSchema = z.object({
+  query: z.string().trim().max(100).default('').describe('Words in the name or id of a model'),
+});
+
+export const cloudModelIdSchema = z.object({ id: z.string().min(1).max(200) });
+
+export const cloudCreditSchema = z.object({
+  remaining: z
+    .number()
+    .nullable()
+    .describe('US dollars of credit left; null when OpenRouter does not say'),
+});
+
+/** What this server keeps of OpenRouter: the key, and the models picked out from its catalogue. */
+export const storedCloudSchema = z.object({
+  key: z.string().nullable().default(null),
+  shortlist: z.array(cloudModelSchema).default([]),
+});
+
+export const openRouterModelsSchema = z.looseObject({
+  data: z.array(
+    z.looseObject({
+      id: z.string(),
+      name: z.string().nullish(),
+      context_length: z.number().nullish(),
+      pricing: z
+        .looseObject({ prompt: z.string().nullish(), completion: z.string().nullish() })
+        .nullish(),
+      supported_parameters: z.array(z.string()).nullish(),
+    }),
+  ),
+});
+
+export const openRouterCreditsSchema = z.looseObject({
+  data: z.looseObject({
+    total_credits: z.number().nullish(),
+    total_usage: z.number().nullish(),
+  }),
+});
+
 export const modelOverviewSchema = z.object({
   reachable: z.boolean().describe('Whether the model server answers'),
   default: z.string().describe('The model the assistant uses unless a message names another'),
@@ -11,6 +61,14 @@ export const modelOverviewSchema = z.object({
       busy: z.boolean().describe('Answering a request now'),
     }),
   ),
+  cloud: z
+    .object({
+      connected: z.boolean().describe('Whether an OpenRouter key is saved'),
+      models: z
+        .array(cloudModelSchema)
+        .describe('The shortlist: the cloud models offered wherever a model is chosen'),
+    })
+    .describe('Models that run at OpenRouter, where what they are sent leaves this machine'),
 });
 
 export const modelListSchema = z.object({

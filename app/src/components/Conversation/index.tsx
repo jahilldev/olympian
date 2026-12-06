@@ -4,7 +4,7 @@ import { useCopied } from '../../hooks/use-copied';
 import { useReadAloud } from '../../hooks/use-read-aloud';
 import { useStickToBottom } from '../../hooks/use-stick-to-bottom';
 import { MAKING_ROOM_LABEL } from '../../model';
-import type { Location, Message, SharedOpening, Voice } from '../../model';
+import type { Location, Message, ModelChoice, SharedOpening, Voice } from '../../model';
 import { conversationTurns, isStored, turnsBeforeRun } from '../../utility/conversation';
 import { compactSession, messageImageUrl } from '../../service';
 import { contextUse } from '../../utility/context';
@@ -18,7 +18,7 @@ interface ConversationProps {
   sessionId: string | null;
   /** The project a chat started here joins, with its name for the welcome. */
   openingProject: { id: string; name: string } | null;
-  model: string | null;
+  modelChoice: ModelChoice;
   /** What a reply that has not started is waiting on. */
   waitingLabel: string;
   /** How many other chats are being answered now. */
@@ -36,7 +36,8 @@ interface ConversationProps {
 }
 
 export function Conversation(props: ConversationProps) {
-  const { sessionId, model, waitingLabel, voice, locate, opening, onOpeningTaken } = props;
+  const { sessionId, modelChoice, waitingLabel, voice, locate, opening, onOpeningTaken } = props;
+  const model = modelChoice.activeModel;
   const conversation = useConversation({
     sessionId,
     projectId: props.openingProject?.id ?? null,
@@ -164,6 +165,7 @@ export function Conversation(props: ConversationProps) {
             onOpeningTaken={onOpeningTaken}
             editing={conversation.editing}
             onCancelEdit={conversation.cancelEdit}
+            modelChoice={modelChoice}
             transcribeOnServer={voice.transcription}
             onSend={send}
             onSteer={steer}

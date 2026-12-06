@@ -1,8 +1,10 @@
 import { Link, useLocation } from 'wouter-preact';
 import { useProject } from '../../hooks/use-project';
-import type { ProjectTab, Session, SessionChanges } from '../../model';
+import type { Flow, Job, ProjectTab, Session, SessionChanges } from '../../model';
+import { projectFlows } from '../../utility/flows';
 import { newChatAddress, projectAddress, projectSessions } from '../../utility/projects';
 import { FileBrowser } from '../FileBrowser';
+import { Flows } from '../Flows';
 import { Icon } from '../Icon';
 import { ProjectChats } from './ProjectChats';
 import { ProjectNotes } from './ProjectNotes';
@@ -13,6 +15,12 @@ interface ProjectProps {
   projectId: string;
   activeTab: ProjectTab;
   sessions: Session[];
+  /** Every flow, null while the first load is out; the page shows the project's own. */
+  flows: Flow[] | null;
+  jobs: Job[];
+  flowsError: string | null;
+  onRunFlow: (flowId: string) => void;
+  onStopFlow: (flowId: string, runId: string) => void;
   onUpdateSession: (sessionId: string, changes: SessionChanges) => void;
   onDuplicateSession: (sessionId: string) => void;
   onDeleteSession: (sessionId: string) => void;
@@ -50,6 +58,16 @@ export function Project(props: ProjectProps) {
                 onUpdate={props.onUpdateSession}
                 onDuplicate={props.onDuplicateSession}
                 onDelete={props.onDeleteSession}
+              />
+            )}
+            {activeTab === 'flows' && (
+              <Flows
+                flows={props.flows && projectFlows(props.flows, project.id)}
+                jobs={props.jobs}
+                projectId={project.id}
+                error={props.flowsError}
+                onRun={props.onRunFlow}
+                onStop={props.onStopFlow}
               />
             )}
             {activeTab === 'files' && (

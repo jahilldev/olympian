@@ -114,6 +114,14 @@ ACHILLES_URL=http://127.0.0.1:${PORT:-3040}
 HERMES_CRON_TIMEOUT=2400
 ENV
 chmod 600 "${PROFILE_DIR}/.env"
+# An OpenRouter key is saved from the app's settings, into data/cloud.json. It is carried over
+# here because the file above is written whole, which would otherwise drop it.
+if [ -f "${REPO}/data/cloud.json" ]; then
+  node -e '
+    const { key } = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    if (key) require("fs").appendFileSync(process.argv[2], `OPENROUTER_API_KEY=${key}\n`);
+  ' "${REPO}/data/cloud.json" "${PROFILE_DIR}/.env"
+fi
 if [ "${SEARCH_BACKEND}" = "ddgs" ]; then
   # Hermes ships without the DuckDuckGo package and keeps its packages in an environment of its
   # own, so only its own command can add one. Without it every search fails over to Hermes'

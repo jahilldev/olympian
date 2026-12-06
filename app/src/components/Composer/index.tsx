@@ -6,6 +6,7 @@ import {
   ONE_MESSAGE_MODES,
   type ContextUse,
   type MessageEdit,
+  type ModelChoice,
   type Outgoing,
   type ReplyMode,
   type SharedOpening,
@@ -13,6 +14,7 @@ import {
 import { Icon } from '../Icon';
 import { Attachments } from './Attachments';
 import { ContextRing } from './ContextRing';
+import { ModelPicker } from './ModelPicker';
 import { ModePicker } from './ModePicker';
 
 interface ComposerProps {
@@ -27,6 +29,7 @@ interface ComposerProps {
   /** A sent message taken back to be changed; sending replaces it and everything after it. */
   editing: MessageEdit | null;
   onCancelEdit: () => void;
+  modelChoice: ModelChoice;
   /** Whether speech is transcribed on the model server and not by the browser. */
   transcribeOnServer: boolean;
   onSend: (outgoing: Outgoing) => void;
@@ -195,6 +198,7 @@ export function Composer(props: ComposerProps) {
       <div class="flex items-center justify-end gap-0.5">
         {props.context && <ContextRing context={props.context} onCompact={props.onCompact} />}
         {!running && <ModePicker mode={mode} onPick={setMode} />}
+        {!running && <ModelPicker choice={props.modelChoice} />}
         {running && <span class="mr-auto" />}
         {dictation.supported && (
           <button

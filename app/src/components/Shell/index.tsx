@@ -69,6 +69,7 @@ export function Shell(props: ShellProps) {
             label="Schedule"
             active={location.startsWith('/schedule')}
           />
+          <NavLink href="/flows" icon="flow" label="Flows" active={location.startsWith('/flows')} />
           <NavLink href="/files" icon="folder" label="Files" active={location === '/files'} />
         </nav>
         <div class="min-h-0 flex-1 overflow-y-auto px-2">

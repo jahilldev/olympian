@@ -174,6 +174,44 @@ export type JobInput = components['schemas']['JobCreateDto'];
 
 export type WatchInput = components['schemas']['WatchCreateDto'];
 
+export type CloudModel = components['schemas']['CloudModelDto'];
+
+/** The models there are to choose from, and what choosing one does. */
+export interface ModelChoice {
+  /** Null while the model server is being asked. */
+  overview: ModelOverview | null;
+  activeModel: string | null;
+  onChoose: (modelId: string) => void;
+}
+
+export type Flow = components['schemas']['FlowDto'];
+
+export type FlowInput = components['schemas']['FlowCreateDto'];
+
+export type FlowChanges = components['schemas']['FlowUpdateDto'];
+
+export type FlowTrigger = FlowInput['trigger'];
+
+export type FlowStep = FlowInput['steps'][number];
+
+export type FlowEnding = FlowInput['endings'][number];
+
+export type FlowRun = components['schemas']['FlowRunDto'];
+
+export type FlowRunStep = FlowRun['steps'][number];
+
+/** How a flow or one of its steps stands, for the mark beside it. */
+export type FlowStanding = 'idle' | 'waiting' | 'running' | 'asking' | 'done' | 'failed';
+
+/** A flow's latest activity in a line, with the standing that colours it. */
+export interface FlowActivity {
+  standing: FlowStanding;
+  line: string;
+}
+
+/** Which way a step moves in the flow. */
+export type StepMove = 'earlier' | 'later';
+
 /** One step of a reply in progress, as the server relays it. */
 export type RunEvent =
   | { type: 'started'; runId: string | null }
@@ -237,10 +275,11 @@ export interface BrowsePlace {
   rootPath: string;
 }
 
-export type ProjectTab = 'chats' | 'files' | 'notes' | 'instructions';
+export type ProjectTab = 'chats' | 'flows' | 'files' | 'notes' | 'instructions';
 
 export const PROJECT_TABS: { tab: ProjectTab; label: string }[] = [
   { tab: 'chats', label: 'Chats' },
+  { tab: 'flows', label: 'Flows' },
   { tab: 'files', label: 'Files' },
   { tab: 'notes', label: 'Notes' },
   { tab: 'instructions', label: 'Instructions' },
@@ -380,6 +419,43 @@ export const SCHEDULE_EXAMPLES = [
   '30m',
   '0 18 * * 1-5',
 ];
+
+/** What the two kinds of model are called wherever one is chosen, so they are never mistaken. */
+export const LOCAL_MODELS_LABEL = 'On this machine';
+
+export const CLOUD_MODELS_LABEL = 'OpenRouter · cloud';
+
+/** How long typing rests before the catalogue is searched. */
+export const CLOUD_SEARCH_DELAY_MS = 300;
+
+export const FLOWS_POLL_INTERVAL_MS = 20_000;
+
+/** How often the flows are read while a run is waiting or under way, so each step shows as it turns. */
+export const FLOWS_ACTIVE_POLL_INTERVAL_MS = 2_500;
+
+/** The server takes no more steps than this in one flow. */
+export const FLOW_STEP_LIMIT = 8;
+
+export const FLOW_ENDING_CHOICES: { type: FlowEnding['type']; label: string; icon: IconName }[] = [
+  { type: 'notify', label: 'Notify me', icon: 'bell' },
+  { type: 'file', label: 'Keep as a file', icon: 'file' },
+];
+
+/** How much thought a step is given. A flow has nobody waiting, so it has no standard mode. */
+export const FLOW_STEP_MODES: { mode: FlowStep['mode']; label: string }[] = [
+  { mode: 'quick', label: 'Quick' },
+  { mode: 'thorough', label: 'Thorough' },
+  { mode: 'research', label: 'Research' },
+];
+
+export const FLOW_STANDING_LABELS: Record<FlowStanding, string> = {
+  idle: 'Not run',
+  waiting: 'Waiting',
+  running: 'Running',
+  asking: 'Needs an answer',
+  done: 'Done',
+  failed: 'Failed',
+};
 
 export const SCHEDULE_PAGE_TITLES: Record<string, string> = {
   '/schedule/new': 'New task',

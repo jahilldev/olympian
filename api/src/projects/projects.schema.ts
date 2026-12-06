@@ -22,6 +22,7 @@ export const storedProjectSchema = z.object({
   name: z.string(),
   instructions: z.string(),
   sessionIds: z.array(z.string()),
+  workSessionIds: z.array(z.string()).default([]),
   createdAt: z.string(),
 });
 

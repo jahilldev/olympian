@@ -96,6 +96,7 @@ describe('replyStatsLine', () => {
       outputTokens: 1610,
       inputTokens: 61325,
       contextTokens: null,
+      cost: null,
       seconds: 95,
     };
 
@@ -104,6 +105,9 @@ describe('replyStatsLine', () => {
       '1,610 tokens · 8s',
     );
     expect(replyStatsLine({ ...stats, seconds: 4020 })).toContain('1h 7m');
+    expect(replyStatsLine({ ...stats, tokensPerSecond: null, cost: 0.0124 })).toBe(
+      '1,610 tokens · 1m 35s · about $0.012',
+    );
   });
 });
 

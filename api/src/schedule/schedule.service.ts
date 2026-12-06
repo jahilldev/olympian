@@ -2,13 +2,16 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { type Observable, Subject } from 'rxjs';
 import { HermesConfig } from '../hermes/hermes.config.js';
 import type { FileEntry } from '../files/files.model.js';
 import { FilesService } from '../files/files.service.js';
+import { ModelService } from '../model/model.service.js';
 import { NotifyService } from '../notify/notify.service.js';
 import { notificationBody } from '../notify/notify.utility.js';
 import { JobDeleteMutation } from './query/job-delete.hermes.js';
 import { JobListQuery } from './query/job-list.hermes.js';
+import { JobModelMutation } from './query/job-model.hermes.js';
 import { JobWriteMutation } from './query/job-write.hermes.js';
 import {
   JOB_ID_PATTERN,
@@ -16,6 +19,7 @@ import {
   JOB_RUN_LIMIT,
   JOB_WATCH_INTERVAL_MS,
   WATCHES_DIRECTORY,
+  type FinishedRun,
   type Job,
   type JobCreateInput,
   type JobRun,
@@ -44,10 +48,14 @@ export class ScheduleService {
 
   private readonly lastRunByJob = new Map<string, string | null>();
 
+  private readonly finishedRuns = new Subject<FinishedRun>();
+
   constructor(
     private readonly jobList: JobListQuery,
     private readonly jobWrite: JobWriteMutation,
     private readonly jobDelete: JobDeleteMutation,
+    private readonly jobModel: JobModelMutation,
+    private readonly model: ModelService,
     private readonly hermesConfig: HermesConfig,
     private readonly notify: NotifyService,
     private readonly files: FilesService,
@@ -57,33 +65,64 @@ export class ScheduleService {
     return this.jobList.getAll();
   }
 
+  /**
+   * Each run that ends with something to pass on, as it is noticed: a task's reply, or a
+   * watch's when what it watches changed. A failed run and an unchanged watch pass nothing on.
+   */
+  followFinishedRuns(): Observable<FinishedRun> {
+    return this.finishedRuns;
+  }
+
   /** Whether a job is running now, and so may be calling the model. */
   async isRunningJob(): Promise<boolean> {
     return (await this.jobList.getAll()).some((job) => job.running);
   }
 
-  createJob(input: JobCreateInput): Promise<Job> {
-    return this.jobWrite.create(input);
+  async createJob(input: JobCreateInput): Promise<Job> {
+    const { model, ...jobFields } = input;
+    const job = await this.jobWrite.create(jobFields);
+
+    return model ? this.withModel(job, model) : job;
   }
 
   /**
    * Starts a watch: a job that checks one thing on a schedule, keeps what it found in a workspace
    * file, and is only announced when that changes.
    */
-  createWatch(input: WatchCreateInput): Promise<Job> {
+  async createWatch(input: WatchCreateInput): Promise<Job> {
     const stateFile = this.files.agentPath(
       join(WATCHES_DIRECTORY, watchStateFileName(input.subject, new Date())),
     );
 
-    return this.jobWrite.create({
+    const job = await this.jobWrite.create({
       name: watchName(input.subject),
       schedule: input.schedule,
       prompt: watchPrompt(input.subject, stateFile),
     });
+
+    return input.model ? this.withModel(job, input.model) : job;
   }
 
-  updateJob(jobId: string, input: JobUpdateInput): Promise<Job> {
-    return this.jobWrite.update(this.validJobId(jobId), input);
+  /** @throws NotFoundException when there is no such job. */
+  async updateJob(jobId: string, input: JobUpdateInput): Promise<Job> {
+    const { model, ...jobFields } = input;
+    const job =
+      Object.keys(jobFields).length > 0
+        ? await this.jobWrite.update(this.validJobId(jobId), jobFields)
+        : (await this.jobList.getAll()).find((candidate) => candidate.id === jobId);
+
+    if (!job) {
+      throw new NotFoundException('Job not found');
+    }
+
+    return model === undefined ? job : this.withModel(job, model);
+  }
+
+  /** A job once it is run by the model named, or by the default again when none is. */
+  private async withModel(job: Job, model: string | null): Promise<Job> {
+    const route = model ? { provider: await this.model.providerFor(model), model } : null;
+
+    return { ...job, model: await this.jobModel.setModel(this.validJobId(job.id), route) };
   }
 
   pauseJob(jobId: string): Promise<Job> {
@@ -174,7 +213,12 @@ export class ScheduleService {
     }
 
     for (const job of finishedJobs) {
-      const body = await this.runSummary(job);
+      const [latestRun] = jobFailed(job) ? [] : await this.listRuns(job.id);
+      const body = this.runSummary(job, latestRun);
+
+      if (latestRun && body !== null) {
+        this.finishedRuns.next({ job, output: latestRun.output });
+      }
 
       if (body !== null) {
         await this.notify.send({
@@ -187,12 +231,10 @@ export class ScheduleService {
   }
 
   /** What to say about a job's latest run; null for a watch that found nothing new. */
-  private async runSummary(job: Job): Promise<string | null> {
+  private runSummary(job: Job, latestRun: JobRun | undefined): string | null {
     if (jobFailed(job)) {
       return job.lastError ?? 'The run failed';
     }
-
-    const [latestRun] = await this.listRuns(job.id);
 
     if (!latestRun) {
       return 'Finished';

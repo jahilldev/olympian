@@ -1,0 +1,199 @@
+import type {
+  Flow,
+  FlowActivity,
+  FlowInput,
+  FlowRun,
+  FlowRunStep,
+  FlowStanding,
+  FlowStep,
+  FlowTrigger,
+  Job,
+  Session,
+  StepMove,
+} from '../model';
+import { dateTime } from './time';
+
+export function flowAddress(flowId: string): string {
+  return `/flows/${encodeURIComponent(flowId)}`;
+}
+
+/** The address that starts a new flow, in a project when one is given. */
+export function newFlowAddress(projectId: string | null): string {
+  return projectId ? `/flows/new?project=${encodeURIComponent(projectId)}` : '/flows/new';
+}
+
+export function newStep(): FlowStep {
+  return {
+    id: crypto.randomUUID().slice(0, 8),
+    name: '',
+    prompt: '',
+    mode: 'thorough',
+    model: null,
+  };
+}
+
+/** A flow not yet written: started by hand, one empty step, and a notification at the end. */
+export function emptyFlow(projectId: string | null): FlowInput {
+  return {
+    name: '',
+    projectId,
+    trigger: { type: 'manual' },
+    steps: [newStep()],
+    endings: [{ type: 'notify' }],
+  };
+}
+
+/** What can be edited of a flow that is saved. */
+export function flowInput(flow: Flow): FlowInput {
+  return {
+    name: flow.name,
+    projectId: flow.projectId,
+    trigger: flow.trigger,
+    steps: flow.steps,
+    endings: flow.endings,
+  };
+}
+
+/** Whether a flow has everything the server asks for before it is saved. */
+export function isCompleteFlow(flow: FlowInput): boolean {
+  return (
+    flow.name.trim() !== '' &&
+    flow.steps.length > 0 &&
+    flow.steps.every((step) => step.name.trim() !== '' && step.prompt.trim() !== '')
+  );
+}
+
+/** The steps with a new, empty one after the given place; -1 puts it first. */
+export function withStepAdded(steps: FlowStep[], afterIndex: number, step: FlowStep): FlowStep[] {
+  return [...steps.slice(0, afterIndex + 1), step, ...steps.slice(afterIndex + 1)];
+}
+
+/** The steps with one moved a place; as they were when it is already at that end. */
+export function withStepMoved(steps: FlowStep[], stepId: string, move: StepMove): FlowStep[] {
+  const fromIndex = steps.findIndex((step) => step.id === stepId);
+  const toIndex = move === 'earlier' ? fromIndex - 1 : fromIndex + 1;
+
+  if (fromIndex === -1 || toIndex < 0 || toIndex >= steps.length) {
+    return steps;
+  }
+
+  const movedSteps = [...steps];
+
+  [movedSteps[fromIndex], movedSteps[toIndex]] = [movedSteps[toIndex], movedSteps[fromIndex]];
+
+  return movedSteps;
+}
+
+/** What starts a flow, in a line: by hand, a watch changing, or a task finishing. */
+export function triggerSummary(trigger: FlowTrigger, jobs: Job[]): string {
+  if (trigger.type === 'manual') {
+    return 'Started by hand';
+  }
+
+  const job = jobs.find((candidate) => candidate.id === trigger.jobId);
+
+  if (!job) {
+    return 'Its task or watch is gone';
+  }
+
+  return job.watch === null ? `After “${job.name}” runs` : `When “${job.name}” changes`;
+}
+
+export function isUnfinished(run: FlowRun | null): run is FlowRun {
+  return run?.status === 'queued' || run?.status === 'running';
+}
+
+/** Where a run has got to: "Step 2 of 3 · Shortlist". */
+export function runProgress(run: FlowRun): string {
+  const currentIndex = run.steps.findIndex(
+    (step) => step.status === 'running' || step.status === 'asking',
+  );
+
+  if (currentIndex === -1) {
+    return 'Starting';
+  }
+
+  return `Step ${currentIndex + 1} of ${run.steps.length} · ${run.steps[currentIndex].name}`;
+}
+
+export function runStanding(run: FlowRun): FlowStanding {
+  if (run.status === 'queued') {
+    return 'waiting';
+  }
+
+  if (run.status === 'running') {
+    return run.steps.some((step) => step.status === 'asking') ? 'asking' : 'running';
+  }
+
+  return run.status === 'done' ? 'done' : 'failed';
+}
+
+/** A run in a line: where it is while it runs, how and when it ended once it has. */
+export function runLine(run: FlowRun): string {
+  if (run.status === 'queued') {
+    return 'Waiting its turn';
+  }
+
+  if (run.status === 'running') {
+    return runProgress(run);
+  }
+
+  if (run.status === 'done') {
+    return `Ran ${dateTime(run.finishedAt)}`;
+  }
+
+  return run.status === 'stopped'
+    ? `Stopped ${dateTime(run.finishedAt)}`
+    : `Failed ${dateTime(run.finishedAt)}`;
+}
+
+/** A flow's latest activity, for its card: paused, never run, or its latest run in a line. */
+export function flowActivity(flow: Flow): FlowActivity {
+  if (isUnfinished(flow.latestRun)) {
+    return { standing: runStanding(flow.latestRun), line: runLine(flow.latestRun) };
+  }
+
+  if (flow.paused) {
+    return { standing: 'idle', line: 'Paused' };
+  }
+
+  if (!flow.latestRun) {
+    return { standing: 'idle', line: 'Not run yet' };
+  }
+
+  return { standing: runStanding(flow.latestRun), line: runLine(flow.latestRun) };
+}
+
+/** How one step of a flow went in a run; null when the run had no such step. */
+export function runStep(run: FlowRun | null, stepId: string): FlowRunStep | null {
+  return run?.steps.find((step) => step.stepId === stepId) ?? null;
+}
+
+/** "42s", "3m 05s": how long a step or a run took, or has taken so far. */
+export function elapsed(startedAt: string | null, finishedAt: string | null, now = Date.now()) {
+  if (!startedAt) {
+    return '';
+  }
+
+  const seconds = Math.max(
+    0,
+    Math.round(
+      ((finishedAt ? new Date(finishedAt).getTime() : now) - new Date(startedAt).getTime()) / 1000,
+    ),
+  );
+
+  return seconds < 60
+    ? `${seconds}s`
+    : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
+}
+
+/** The chats that are not a flow's run: a run's chat is reached from its flow, not from a list. */
+export function withoutFlowRuns(sessions: Session[], flows: Flow[]): Session[] {
+  const runSessionIds = new Set(flows.flatMap((flow) => flow.sessionIds));
+
+  return sessions.filter((session) => !runSessionIds.has(session.id));
+}
+
+export function projectFlows(flows: Flow[], projectId: string): Flow[] {
+  return flows.filter((flow) => flow.projectId === projectId);
+}

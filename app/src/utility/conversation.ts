@@ -1,3 +1,4 @@
+import { costLine } from './model';
 import {
   MEDIA_LINE_PATTERN,
   type Message,
@@ -143,6 +144,7 @@ export function replyStatsLine(stats: ReplyStats): string {
     stats.tokensPerSecond ? `${Math.round(stats.tokensPerSecond)} tokens/s` : null,
     `${stats.outputTokens.toLocaleString('en')} tokens`,
     duration(stats.seconds),
+    stats.cost === null ? null : `about ${costLine(stats.cost)}`,
   ]
     .filter(Boolean)
     .join(' · ');

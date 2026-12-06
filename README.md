@@ -30,6 +30,15 @@ In the app you can:
   the chat shorter from it: its earlier turns are replaced with a summary the model writes, quickly or, at about
   three times the wait, thoroughly. A chat that is six tenths full when a reply ends is made
   shorter by itself, and a message sent meanwhile is answered as soon as that is done
+- build flows: a few steps the assistant works through one after another, started by hand or
+  by a task or watch, with the result sent to your phone or kept as a file. A flow is a stack
+  of cards to edit, and the same stack shows a run live, step by step, with a way into its
+  chat and a Stop. Flows can belong to a project, whose instructions and notes their runs are told
+- send harder work to the cloud: save an OpenRouter key in Settings, search its models and
+  shortlist a few, and they are offered beside the local ones, always in a group of their own,
+  for a chat, a task, a watch or a flow step. A reply from one shows about what it cost. What
+  such a model is sent, the chat so far included, leaves this machine; everything else stays
+  local. The key is kept in `data/cloud.json`, readable by this user only
 - schedule tasks, limit how many times one runs, give it skills to load, and start a chat
   about what a run produced
 - have it watch something, such as a price, a page or a release: it checks on a schedule,

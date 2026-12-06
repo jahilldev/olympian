@@ -3,6 +3,8 @@ import type {
   ApprovalChoice,
   ConnectionInput,
   FileEntry,
+  FlowChanges,
+  FlowInput,
   JobInput,
   Location,
   MemoryStoreName,
@@ -336,4 +338,58 @@ export async function speak(text: string, signal: AbortSignal): Promise<Blob | n
   }).catch(() => null);
 
   return response?.ok ? response.blob() : null;
+}
+
+export function listFlows() {
+  return client.GET('/api/flows');
+}
+
+export function createFlow(flow: FlowInput) {
+  return client.POST('/api/flows', { body: flow });
+}
+
+export function updateFlow(flowId: string, changes: FlowChanges) {
+  return client.PATCH('/api/flows/{flowId}', { params: { path: { flowId } }, body: changes });
+}
+
+export function deleteFlow(flowId: string) {
+  return client.DELETE('/api/flows/{flowId}', { params: { path: { flowId } } });
+}
+
+export function listFlowRuns(flowId: string) {
+  return client.GET('/api/flows/{flowId}/runs', { params: { path: { flowId } } });
+}
+
+export function runFlow(flowId: string) {
+  return client.POST('/api/flows/{flowId}/run', { params: { path: { flowId } } });
+}
+
+export function stopFlowRun(flowId: string, runId: string) {
+  return client.POST('/api/flows/{flowId}/runs/{runId}/stop', {
+    params: { path: { flowId, runId } },
+  });
+}
+
+export function searchCloudModels(query: string) {
+  return client.GET('/api/model/cloud/search', { params: { query: { query } } });
+}
+
+export function getCloudCredit() {
+  return client.GET('/api/model/cloud/credit');
+}
+
+export function saveCloudKey(key: string) {
+  return client.PUT('/api/model/cloud/key', { body: { key } });
+}
+
+export function removeCloudKey() {
+  return client.DELETE('/api/model/cloud/key');
+}
+
+export function shortlistCloudModel(id: string) {
+  return client.POST('/api/model/cloud/shortlist', { body: { id } });
+}
+
+export function unlistCloudModel(id: string) {
+  return client.POST('/api/model/cloud/shortlist/remove', { body: { id } });
 }

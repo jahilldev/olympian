@@ -11,6 +11,7 @@ import { CharacterModule } from './character/character.module.js';
 import { ChatModule } from './chat/chat.module.js';
 import { ConnectionsModule } from './connections/connections.module.js';
 import { FilesModule } from './files/files.module.js';
+import { FlowsModule } from './flows/flows.module.js';
 import { HealthModule } from './health/health.module.js';
 import { HermesModule } from './hermes/hermes.module.js';
 import { MemoryModule } from './memory/memory.module.js';
@@ -34,6 +35,7 @@ import { VoiceModule } from './voice/voice.module.js';
     NotifyModule,
     ChatModule,
     ScheduleModule,
+    FlowsModule,
     HealthModule,
     FilesModule,
     ProjectsModule,

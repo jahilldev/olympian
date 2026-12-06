@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import { MODEL_POLL_INTERVAL_MS, MODEL_STORAGE_KEY, type ModelOverview } from '../model';
 import { getModelOverview } from '../service';
+import { cloudModel } from '../utility/model';
 
 /**
  * The models the assistant can answer with and the one this device has chosen. The choice is
@@ -48,11 +49,15 @@ export function useModel() {
   );
 
   // A model the server no longer offers cannot answer, so the choice falls back to the default.
-  const offered = overview?.models.some((model) => model.id === chosenModel) ?? true;
+  const offered =
+    !overview ||
+    overview.models.some((model) => model.id === chosenModel) ||
+    cloudModel(overview, chosenModel) !== null;
 
   return {
     overview,
     activeModel: (offered ? chosenModel : null) ?? overview?.default ?? null,
     choose,
+    refresh,
   };
 }

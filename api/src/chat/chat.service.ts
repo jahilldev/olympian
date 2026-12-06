@@ -257,14 +257,19 @@ export class ChatService {
     return this.storedSession(copyId);
   }
 
+  /** The chats the local model is answering now; one a cloud model answers is not among them. */
+  private localRunSessionIds(): string[] {
+    return [...this.activeRuns].flatMap(([sessionId, run]) => (run.cloud ? [] : sessionId));
+  }
+
   /**
-   * How many chats have the model now, answered or made shorter, and how many more conversations
+   * How many chats have the local model now, answered or made shorter, and how many more conversations
    * it can take on. A scheduled job asks this before each of its own calls and waits while
    * there is no room: one more conversation than the model has places for makes each read
    * everything again whenever it gets a turn.
    */
   modelLoad(): ModelLoad {
-    const running = new Set([...this.activeRuns.keys(), ...this.compactions.keys()]).size;
+    const running = new Set([...this.localRunSessionIds(), ...this.compactions.keys()]).size;
 
     return { running, free: Math.max(0, this.model.slots() - running) };
   }
@@ -300,6 +305,8 @@ export class ChatService {
     const run: ActiveRun = {
       events: new ReplaySubject<RunEvent>(),
       abort: new AbortController(),
+      cloud: false,
+      model: input.model,
       viewers: 0,
       runId: null,
       approval: null,
@@ -312,6 +319,7 @@ export class ChatService {
 
     try {
       await this.compactions.get(sessionId);
+      run.cloud = input.model ? await this.model.isCloudModel(input.model) : false;
 
       const attachedFiles = (input.files ?? []).map((path) => this.files.agentPath(path));
       const replyEvents = await this.sessionChat.stream(
@@ -319,6 +327,7 @@ export class ChatService {
         {
           content: messageContent(messageWithFiles(input.message, attachedFiles), input.images),
           model: input.model,
+          provider: input.model ? await this.model.providerFor(input.model) : undefined,
           instructions: turnInstructions([
             input.location ? locationInstructions(input.location) : null,
             await this.projects.instructionsFor(sessionId),
@@ -610,16 +619,18 @@ export class ChatService {
       return null;
     }
 
-    const contextTokens = sharedModel ? null : (speed?.lastContextTokens ?? null);
+    // The model server's figures are the local model's; a cloud model's reply has none of them.
+    const contextTokens = sharedModel || run.cloud ? null : (speed?.lastContextTokens ?? null);
 
     await this.usage.record({
       sessionId,
       messageId: answer.id,
       stats: {
-        tokensPerSecond: speed?.lastTokensPerSecond ?? null,
+        tokensPerSecond: run.cloud ? null : (speed?.lastTokensPerSecond ?? null),
         outputTokens: run.usage.outputTokens,
         inputTokens: run.usage.inputTokens,
         contextTokens,
+        cost: await this.model.costOfReply(run.model, run.usage),
         seconds: Math.round((Date.now() - run.startedAt) / 1000),
       },
     });
@@ -633,7 +644,7 @@ export class ChatService {
    * are only this chat's while it has the model alone.
    */
   private async sharesModel(sessionId: string): Promise<boolean> {
-    const otherChat = [...this.activeRuns.keys(), ...this.compactions.keys()].some(
+    const otherChat = [...this.localRunSessionIds(), ...this.compactions.keys()].some(
       (busySessionId) => busySessionId !== sessionId,
     );
 

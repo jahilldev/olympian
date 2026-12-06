@@ -1,7 +1,7 @@
 import { BadGatewayException, Injectable } from '@nestjs/common';
 import { parseSchema } from '../../common/schema.utility.js';
 import { HermesService } from '../../hermes/hermes.service.js';
-import { JOB_DELIVERY, type JobCreateInput, type JobUpdateInput } from '../schedule.model.js';
+import { JOB_DELIVERY, type JobFields } from '../schedule.model.js';
 import { hermesJobEnvelopeSchema } from '../schedule.schema.js';
 import { toJob } from '../schedule.utility.js';
 
@@ -11,7 +11,7 @@ export class JobWriteMutation {
   constructor(private readonly hermes: HermesService) {}
 
   /** @throws HttpException 400 when Hermes cannot read the schedule. */
-  async create(input: JobCreateInput) {
+  async create(input: JobFields) {
     const body = await this.hermes.json('/api/jobs', {
       method: 'POST',
       body: { ...input, deliver: JOB_DELIVERY },
@@ -20,7 +20,7 @@ export class JobWriteMutation {
     return this.normaliseResponse(body);
   }
 
-  async update(jobId: string, input: JobUpdateInput) {
+  async update(jobId: string, input: Partial<JobFields>) {
     const body = await this.hermes.json(`/api/jobs/${jobId}`, { method: 'PATCH', body: input });
 
     return this.normaliseResponse(body);

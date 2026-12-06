@@ -1,7 +1,15 @@
 import { useState } from 'preact/hooks';
-import { WATCH_EXAMPLES, WATCH_SCHEDULE_EXAMPLES, type WatchInput } from '../../model';
+import {
+  WATCH_EXAMPLES,
+  WATCH_SCHEDULE_EXAMPLES,
+  type ModelOverview,
+  type WatchInput,
+} from '../../model';
+import { ModelSelect } from '../ModelSelect';
 
 interface WatchEditorProps {
+  /** The models there are to do the checks; null while the model server is being asked. */
+  overview: ModelOverview | null;
   error: string | null;
   onSave: (watch: WatchInput) => void;
 }
@@ -13,9 +21,10 @@ const CHIP_CLASS =
   'focus-ring rounded-full border border-line px-2.5 py-1 text-left text-xs text-muted hover:text-ink';
 
 /** A new watch: what to keep an eye on, and how often to look. */
-export function WatchEditor({ error, onSave }: WatchEditorProps) {
+export function WatchEditor({ overview, error, onSave }: WatchEditorProps) {
   const [subject, setSubject] = useState('');
   const [schedule, setSchedule] = useState(WATCH_SCHEDULE_EXAMPLES[2]);
+  const [modelId, setModelId] = useState<string | null>(null);
   const complete = subject.trim() && schedule.trim();
 
   return (
@@ -24,7 +33,7 @@ export function WatchEditor({ error, onSave }: WatchEditorProps) {
         class="mx-auto flex max-w-2xl flex-col gap-4 py-6"
         onSubmit={(event) => {
           event.preventDefault();
-          onSave({ subject: subject.trim(), schedule: schedule.trim() });
+          onSave({ subject: subject.trim(), schedule: schedule.trim(), model: modelId });
         }}
       >
         <p class="text-sm text-muted">
@@ -75,6 +84,10 @@ export function WatchEditor({ error, onSave }: WatchEditorProps) {
               </button>
             ))}
           </div>
+        </div>
+        <div class="flex flex-col gap-1.5 text-sm font-medium">
+          Model
+          <ModelSelect overview={overview} modelId={modelId} onChange={setModelId} />
         </div>
         {error && <p class="text-sm text-danger">{error}</p>}
         <div>

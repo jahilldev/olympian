@@ -336,6 +336,25 @@ describe('Achilles API over a stub Hermes', () => {
         { id: 'small-model', loaded: false, busy: false },
         { id: 'large-model', loaded: true, busy: true },
       ],
+      cloud: { connected: false, models: [] },
+    });
+  });
+
+  it('keeps the cloud shortlist and key apart from the local models, and refuses a short key', async () => {
+    await request(baseUrl).put('/api/model/cloud/key').send({ key: 'short' }).expect(400);
+
+    const unlisted = await request(baseUrl)
+      .post('/api/model/cloud/shortlist/remove')
+      .send({ id: 'vendor/model' })
+      .expect(200);
+
+    expect(unlisted.body.cloud).toEqual({ connected: false, models: [] });
+    expect((await request(baseUrl).delete('/api/model/cloud/key').expect(200)).body.cloud).toEqual({
+      connected: false,
+      models: [],
+    });
+    expect((await request(baseUrl).get('/api/model/cloud/credit').expect(200)).body).toEqual({
+      remaining: null,
     });
   });
 
@@ -449,6 +468,62 @@ describe('Achilles API over a stub Hermes', () => {
       .post('/api/chat/sessions/api_1/compact')
       .send({ thorough: true })
       .expect(202);
+  });
+
+  it('runs a flow step by step in a chat of its own, and records how each went', async () => {
+    await request(baseUrl).post('/api/flows').send({ name: 'No steps', steps: [] }).expect(400);
+
+    const created = await request(baseUrl)
+      .post('/api/flows')
+      .send({
+        name: 'Weather digest',
+        projectId: null,
+        trigger: { type: 'manual' },
+        steps: [
+          { id: 'look', name: 'Look', prompt: 'Find the forecast.', mode: 'quick' },
+          { id: 'write', name: 'Write', prompt: 'Write it up.', mode: 'thorough' },
+        ],
+        endings: [{ type: 'file' }],
+      })
+      .expect(201);
+    const flowId = created.body.id as string;
+
+    expect(created.body.latestRun).toBeNull();
+
+    const queued = await request(baseUrl).post(`/api/flows/${flowId}/run`).expect(201);
+
+    expect(queued.body).toMatchObject({ status: 'queued', startedBy: 'By hand' });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const [underWay] = (await request(baseUrl).get('/api/flows').expect(200)).body;
+
+    expect(underWay.latestRun).toMatchObject({ status: 'running', sessionId: 'api_1' });
+    expect(underWay.latestRun.steps.map((step: { status: string }) => step.status)).toEqual([
+      'running',
+      'waiting',
+    ]);
+    expect(underWay.sessionIds).toEqual(['api_1']);
+    expect(hermes.lastChatBody().message).toContain(
+      'Step 1 of 2 of the flow "Weather digest": Look.',
+    );
+
+    hermes.finishStream();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(hermes.lastChatBody().message).toContain('Working from the steps so far:\nWrite it up.');
+    hermes.finishStream();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const [finished] = (await request(baseUrl).get(`/api/flows/${flowId}/runs`).expect(200)).body;
+
+    expect(finished.status).toBe('done');
+    expect(finished.steps.map((step: { output: string }) => step.output)).toEqual([
+      'Rain until noon.',
+      'Rain until noon.',
+    ]);
+    expect(finished.files).toEqual([expect.stringMatching(/^flows\/weather-digest-.*\.md$/)]);
+    await request(baseUrl).post(`/api/flows/${flowId}/runs/${finished.id}/stop`).expect(200);
+    await request(baseUrl).delete(`/api/flows/${flowId}`).expect(204);
+    expect((await request(baseUrl).get('/api/flows').expect(200)).body).toEqual([]);
   });
 
   it('refuses a job id that is not one of Hermes ids', async () => {
