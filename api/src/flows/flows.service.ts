@@ -1,4 +1,11 @@
-import { Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -12,15 +19,20 @@ import type { FinishedRun } from '../schedule/schedule.model.js';
 import { ScheduleService } from '../schedule/schedule.service.js';
 import { FlowsConfig } from './flows.config.js';
 import {
+  CHAT_START,
   FLOW_ID_BYTES,
   FLOW_RESULTS_DIRECTORY,
+  HANDOVER_DECLINED_NOTE,
   MANUAL_START,
   STOPPED_ERROR,
   type Flow,
   type FlowCreateInput,
+  type FlowHandover,
+  type FlowHandoverEnding,
   type FlowRun,
   type FlowRunStep,
   type FlowStart,
+  type FlowStartInput,
   type FlowUpdateInput,
   type StepOutcome,
   type StoredFlow,
@@ -28,18 +40,22 @@ import {
 import { flowRunsSchema, storedFlowsSchema } from './flows.schema.js';
 import {
   flowRuns,
+  handoverRefusal,
   isUnfinished,
+  leadsBackToItself,
   queuedRun,
   resultFileName,
   runChatTitle,
+  runResult,
   runsPastLimit,
   stepMessage,
   withInterruptedRunsFailed,
+  withoutHandoversTo,
 } from './flows.utility.js';
 
 /**
- * Flows: a few steps the assistant does one after another, started by hand or by a scheduled
- * task or watch, with the result sent on at the end. A run is written in a chat of its own, each
+ * Flows: a few steps the assistant does one after another, started by hand, from a chat, by a
+ * scheduled task or watch, or by another flow, with the result sent on at the end. A run is written in a chat of its own, each
  * step a message in it, so it can be watched as it happens and read afterwards like any chat.
  * Runs go one at a time: the model has few places, and a chat should not wait behind several.
  */
@@ -87,10 +103,19 @@ export class FlowsService implements OnModuleInit {
     return this.flow(storedFlow, await this.readRuns());
   }
 
-  /** @throws NotFoundException when there is no such flow. */
+  /**
+   * @throws NotFoundException when there is no such flow.
+   * @throws BadRequestException when the flows it starts would lead back to it.
+   */
   async update(flowId: string, input: FlowUpdateInput): Promise<Flow> {
     const changedFlow = { ...(await this.stored(flowId)), ...input };
     const storedFlows = await this.readFlows();
+
+    if (leadsBackToItself(storedFlows, flowId, changedFlow.endings)) {
+      throw new BadRequestException(
+        'The flow it starts would lead back to this one, and never stop',
+      );
+    }
 
     await this.writeFlows(
       storedFlows.map((candidate) => (candidate.id === flowId ? changedFlow : candidate)),
@@ -101,7 +126,7 @@ export class FlowsService implements OnModuleInit {
 
   /**
    * Deletes a flow, its runs and the chats they were written in, stopping one that is under way.
-   * Files its runs kept stay in the workspace.
+   * Files its runs kept stay in the workspace, and no other flow goes on handing to it.
    *
    * @throws NotFoundException when there is no such flow.
    */
@@ -111,7 +136,12 @@ export class FlowsService implements OnModuleInit {
     const runs = await this.readRuns();
     const ownRuns = flowRuns(runs, flowId);
 
-    await this.writeFlows((await this.readFlows()).filter((candidate) => candidate.id !== flowId));
+    await this.writeFlows(
+      withoutHandoversTo(
+        (await this.readFlows()).filter((candidate) => candidate.id !== flowId),
+        flowId,
+      ),
+    );
     await this.writeRuns(runs.filter((run) => run.flowId !== flowId));
     await Promise.all(ownRuns.map((run) => this.deleteRunChat(run)));
   }
@@ -124,12 +154,58 @@ export class FlowsService implements OnModuleInit {
   }
 
   /**
-   * Starts a flow by hand. It begins once the runs ahead of it have finished.
+   * Starts a flow by hand or from a chat, which may give its first step something to work from.
+   * It begins once the runs ahead of it have finished.
    *
    * @throws NotFoundException when there is no such flow.
+   * @throws ConflictException when a chat starts a flow that is already under way: a step that
+   *   starts its own flow would otherwise queue it without end.
    */
-  async start(flowId: string): Promise<FlowRun> {
-    return this.enqueue(await this.stored(flowId), { startedBy: MANUAL_START, report: null });
+  async start(flowId: string, input: FlowStartInput): Promise<FlowRun> {
+    const storedFlow = await this.stored(flowId);
+    const fromChat = input.source === 'chat';
+
+    if (fromChat && flowRuns(await this.readRuns(), flowId).some(isUnfinished)) {
+      throw new ConflictException('That flow is already under way');
+    }
+
+    return this.enqueue(storedFlow, {
+      startedBy: fromChat ? CHAT_START : MANUAL_START,
+      report: input.input || null,
+      depth: 0,
+    });
+  }
+
+  /**
+   * Answers a handover that waited for a go-ahead: starts the flow with the run's result, or
+   * leaves it. A handover already answered stays as it is.
+   *
+   * @throws NotFoundException when the flow has no such run, or the run no such handover.
+   */
+  async answerHandover(
+    handover: { flowId: string; runId: string; targetFlowId: string },
+    start: boolean,
+  ): Promise<FlowRun> {
+    const run = await this.run(handover.flowId, handover.runId);
+    const waiting = run.handovers.find((candidate) => candidate.flowId === handover.targetFlowId);
+
+    if (!waiting) {
+      throw new NotFoundException('Handover not found');
+    }
+
+    if (waiting.status !== 'asking') {
+      return run;
+    }
+
+    const settled: FlowHandover = start
+      ? await this.startHandover(run, waiting)
+      : { ...waiting, status: 'skipped', note: HANDOVER_DECLINED_NOTE };
+
+    return this.changeRun(run.id, (current) => ({
+      handovers: current.handovers.map((candidate) =>
+        candidate.flowId === settled.flowId ? settled : candidate,
+      ),
+    }));
   }
 
   /**
@@ -138,13 +214,7 @@ export class FlowsService implements OnModuleInit {
    * @throws NotFoundException when the flow has no such run.
    */
   async stop(flowId: string, runId: string): Promise<FlowRun> {
-    const run = (await this.readRuns()).find(
-      (candidate) => candidate.id === runId && candidate.flowId === flowId,
-    );
-
-    if (!run) {
-      throw new NotFoundException('Run not found');
-    }
+    const run = await this.run(flowId, runId);
 
     if (!isUnfinished(run)) {
       return run;
@@ -176,6 +246,7 @@ export class FlowsService implements OnModuleInit {
       await this.enqueue(storedFlow, {
         startedBy: finishedRun.job.name,
         report: finishedRun.output,
+        depth: 0,
       });
     }
   }
@@ -186,6 +257,7 @@ export class FlowsService implements OnModuleInit {
       flow: storedFlow,
       startedBy: start.startedBy,
       queuedAt: new Date(),
+      depth: start.depth,
     });
 
     await this.writeRuns([...(await this.readRuns()), run]);
@@ -365,7 +437,74 @@ export class FlowsService implements OnModuleInit {
       });
     }
 
+    await this.handOver(runId, storedFlow);
     await this.letOldRunsGo(storedFlow.id);
+  }
+
+  /** Hands a finished run's result to each flow its endings name, or asks before it does. */
+  private async handOver(runId: string, storedFlow: StoredFlow): Promise<void> {
+    const handoverEndings = storedFlow.endings.filter((ending) => ending.type === 'flow');
+
+    if (handoverEndings.length === 0) {
+      return;
+    }
+
+    const run = await this.run(storedFlow.id, runId);
+    const handovers: FlowHandover[] = [];
+
+    for (const ending of handoverEndings) {
+      handovers.push(await this.handover(run, storedFlow, ending));
+    }
+
+    await this.changeRun(runId, () => ({ handovers }));
+  }
+
+  private async handover(
+    run: FlowRun,
+    storedFlow: StoredFlow,
+    ending: FlowHandoverEnding,
+  ): Promise<FlowHandover> {
+    const targetFlow = await this.storedOrNull(ending.flowId);
+    const waiting: FlowHandover = {
+      flowId: ending.flowId,
+      name: targetFlow?.name ?? 'A deleted flow',
+      status: 'asking',
+      runId: null,
+      note: null,
+    };
+
+    if (!ending.askFirst || handoverRefusal(targetFlow, run.depth) !== null) {
+      return this.startHandover(run, waiting);
+    }
+
+    await this.notify.send({
+      title: `${storedFlow.name} is ready to start ${waiting.name}`,
+      body: notificationBody(runResult(run)),
+      path: `/flows/${storedFlow.id}`,
+    });
+
+    return waiting;
+  }
+
+  /** Starts the flow a handover names with the run's result; says why when it cannot. */
+  private async startHandover(run: FlowRun, handover: FlowHandover): Promise<FlowHandover> {
+    const [sourceFlow, targetFlow] = await Promise.all([
+      this.storedOrNull(run.flowId),
+      this.storedOrNull(handover.flowId),
+    ]);
+    const refusal = handoverRefusal(targetFlow, run.depth);
+
+    if (!targetFlow || refusal !== null) {
+      return { ...handover, status: 'failed', note: refusal };
+    }
+
+    const startedRun = await this.enqueue(targetFlow, {
+      startedBy: sourceFlow?.name ?? 'Another flow',
+      report: runResult(run),
+      depth: run.depth + 1,
+    });
+
+    return { ...handover, status: 'started', runId: startedRun.id, note: null };
   }
 
   private async fail(runId: string, storedFlow: StoredFlow, error: string): Promise<void> {
@@ -465,8 +604,24 @@ export class FlowsService implements OnModuleInit {
     })).catch(() => null);
   }
 
+  private async run(flowId: string, runId: string): Promise<FlowRun> {
+    const run = (await this.readRuns()).find(
+      (candidate) => candidate.id === runId && candidate.flowId === flowId,
+    );
+
+    if (!run) {
+      throw new NotFoundException('Run not found');
+    }
+
+    return run;
+  }
+
+  private async storedOrNull(flowId: string): Promise<StoredFlow | null> {
+    return (await this.readFlows()).find((candidate) => candidate.id === flowId) ?? null;
+  }
+
   private async stored(flowId: string): Promise<StoredFlow> {
-    const storedFlow = (await this.readFlows()).find((candidate) => candidate.id === flowId);
+    const storedFlow = await this.storedOrNull(flowId);
 
     if (!storedFlow) {
       throw new NotFoundException('Flow not found');

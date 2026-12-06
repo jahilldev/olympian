@@ -1,6 +1,9 @@
 import type {
   Flow,
   FlowActivity,
+  FlowEnding,
+  FlowHandover,
+  FlowHandoverEnding,
   FlowInput,
   FlowRun,
   FlowRunStep,
@@ -125,7 +128,49 @@ export function runStanding(run: FlowRun): FlowStanding {
     return run.steps.some((step) => step.status === 'asking') ? 'asking' : 'running';
   }
 
-  return run.status === 'done' ? 'done' : 'failed';
+  if (run.status !== 'done') {
+    return 'failed';
+  }
+
+  return awaitsGoAhead(run) ? 'asking' : 'done';
+}
+
+/** Whether a finished run is waiting to be told it may start another flow. */
+export function awaitsGoAhead(run: FlowRun): boolean {
+  return run.handovers.some((handover) => handover.status === 'asking');
+}
+
+/** The other flow a flow hands its result to; null when it hands to none. */
+export function handoverEnding(endings: FlowEnding[]): FlowHandoverEnding | null {
+  return endings.find((ending) => ending.type === 'flow') ?? null;
+}
+
+/** The endings handing to this flow and no other; to none when it is null. */
+export function withHandover(
+  endings: FlowEnding[],
+  handover: FlowHandoverEnding | null,
+): FlowEnding[] {
+  const resultEndings = endings.filter((ending) => ending.type !== 'flow');
+
+  return handover ? [...resultEndings, handover] : resultEndings;
+}
+
+/** The flows one can hand to: every other. One that would lead back is refused when saved. */
+export function handoverChoices(flows: Flow[], flowId: string | null): Flow[] {
+  return flows.filter((flow) => flow.id !== flowId);
+}
+
+/** How a handover went, in a line. */
+export function handoverLine(handover: FlowHandover): string {
+  if (handover.status === 'asking') {
+    return `Start “${handover.name}” with this result?`;
+  }
+
+  if (handover.status === 'started') {
+    return `Started “${handover.name}”`;
+  }
+
+  return `“${handover.name}” was not started. ${handover.note ?? ''}`.trim();
 }
 
 /** A run in a line: where it is while it runs, how and when it ended once it has. */
@@ -139,7 +184,7 @@ export function runLine(run: FlowRun): string {
   }
 
   if (run.status === 'done') {
-    return `Ran ${dateTime(run.finishedAt)}`;
+    return awaitsGoAhead(run) ? 'Waiting for your go-ahead' : `Ran ${dateTime(run.finishedAt)}`;
   }
 
   return run.status === 'stopped'

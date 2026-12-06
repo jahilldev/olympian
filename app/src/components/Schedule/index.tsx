@@ -16,7 +16,7 @@ export function Schedule({ jobs, error, onPause, onResume, onRunNow }: ScheduleP
   return (
     <div class="min-h-0 flex-1 overflow-y-auto px-4">
       <div class="mx-auto flex max-w-2xl flex-col gap-4 py-6">
-        <div class="flex items-center justify-between gap-4">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <p class="text-sm text-muted">
             Tasks Achilles runs on its own, and things it keeps an eye on.
           </p>

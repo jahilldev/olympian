@@ -11,7 +11,14 @@ import {
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse } from '@nestjs/swagger';
 import { AccessGuard } from '../../access/access.guard.js';
-import { FlowCreateDto, FlowDto, FlowRunDto, FlowUpdateDto } from '../flows.dto.js';
+import {
+  FlowCreateDto,
+  FlowDto,
+  FlowRunDto,
+  FlowStartDto,
+  FlowUpdateDto,
+  HandoverAnswerDto,
+} from '../flows.dto.js';
 import { FlowsService } from '../flows.service.js';
 
 @Controller('api/flows')
@@ -52,8 +59,8 @@ export class FlowsAppController {
 
   @Post(':flowId/run')
   @ApiCreatedResponse({ type: FlowRunDto })
-  run(@Param('flowId') flowId: string): Promise<FlowRunDto> {
-    return this.flows.start(flowId);
+  run(@Param('flowId') flowId: string, @Body() body: FlowStartDto): Promise<FlowRunDto> {
+    return this.flows.start(flowId, body);
   }
 
   @Post(':flowId/runs/:runId/stop')
@@ -61,5 +68,19 @@ export class FlowsAppController {
   @ApiOkResponse({ type: FlowRunDto })
   stop(@Param('flowId') flowId: string, @Param('runId') runId: string): Promise<FlowRunDto> {
     return this.flows.stop(flowId, runId);
+  }
+
+  @Post(':flowId/runs/:runId/handover')
+  @HttpCode(200)
+  @ApiOkResponse({ type: FlowRunDto })
+  answerHandover(
+    @Param('flowId') flowId: string,
+    @Param('runId') runId: string,
+    @Body() body: HandoverAnswerDto,
+  ): Promise<FlowRunDto> {
+    return this.flows.answerHandover(
+      { flowId, runId, targetFlowId: body.targetFlowId },
+      body.start,
+    );
   }
 }

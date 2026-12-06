@@ -3,6 +3,8 @@ import { replyModeSchema } from '../chat/chat.schema.js';
 
 const flowNameSchema = z.string().trim().min(1).max(80);
 
+const flowIdSchema = z.string().regex(/^[a-f0-9]{12}$/);
+
 export const flowTriggerSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('manual') }).describe('Started by hand, from the app or a chat'),
   z
@@ -32,7 +34,29 @@ export const flowStepSchema = z.object({
 export const flowEndingSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('notify') }).describe('Tells the phone, with the result'),
   z.object({ type: z.literal('file') }).describe('Keeps the result as a workspace file'),
+  z
+    .object({
+      type: z.literal('flow'),
+      flowId: flowIdSchema,
+      askFirst: z.boolean().default(false).describe('Whether it waits for a go-ahead first'),
+    })
+    .describe('Starts another flow, which works from the result'),
 ]);
+
+export const flowStartSchema = z.object({
+  source: z.enum(['app', 'chat']).default('app').describe('Where it was started from'),
+  input: z
+    .string()
+    .trim()
+    .max(12_000)
+    .optional()
+    .describe('What the first step is given to work from, when there is something'),
+});
+
+export const handoverAnswerSchema = z.object({
+  targetFlowId: flowIdSchema.describe('The flow the run is waiting to hand its result to'),
+  start: z.boolean().describe('True to start the flow that is waiting; false to leave it'),
+});
 
 export const flowCreateSchema = z.object({
   name: flowNameSchema,
@@ -61,6 +85,14 @@ export const flowRunStepSchema = z.object({
   output: z.string().nullable().describe('What the step replied, once it has'),
 });
 
+export const flowHandoverSchema = z.object({
+  flowId: z.string(),
+  name: z.string().describe('The name of the flow handed to, as it was then'),
+  status: z.enum(['asking', 'started', 'skipped', 'failed']),
+  runId: z.string().nullable().describe('The run it started, once it has'),
+  note: z.string().nullable().describe('Why it was not started, when it was not'),
+});
+
 export const flowRunSchema = z.object({
   id: z.string(),
   flowId: z.string(),
@@ -73,6 +105,11 @@ export const flowRunSchema = z.object({
   error: z.string().nullable(),
   steps: z.array(flowRunStepSchema),
   files: z.array(z.string()).describe('Workspace paths of files the run kept'),
+  depth: z.number().int().default(0).describe('How many flows in a row led to this run'),
+  handovers: z
+    .array(flowHandoverSchema)
+    .default([])
+    .describe('The flows it handed its result to at the end, and how each went'),
 });
 
 export const flowRunsSchema = z.array(flowRunSchema);

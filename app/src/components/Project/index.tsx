@@ -38,7 +38,8 @@ export function Project(props: ProjectProps) {
         {state.error && <p class="text-sm text-danger">{state.error}</p>}
         {project && (
           <>
-            <div class="flex items-center gap-3">
+            {/* A phone's top bar already carries the project's name, so the heading is the wide screen's alone. */}
+            <div class="hidden items-center gap-3 md:flex">
               <Icon name="folder" class="size-6 shrink-0 text-accent" />
               <h2 class="min-w-0 flex-1 truncate font-display text-2xl tracking-tight">
                 {project.name}
@@ -52,6 +53,15 @@ export function Project(props: ProjectProps) {
               </Link>
             </div>
             <ProjectTabs projectId={project.id} activeTab={activeTab} />
+            {activeTab === 'chats' && (
+              <Link
+                href={newChatAddress(project.id)}
+                class="focus-ring flex items-center gap-1.5 self-start rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink md:hidden"
+              >
+                <Icon name="plus" class="size-4" />
+                New chat
+              </Link>
+            )}
             {activeTab === 'chats' && (
               <ProjectChats
                 sessions={projectSessions(sessions, project.id)}

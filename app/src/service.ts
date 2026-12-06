@@ -361,7 +361,10 @@ export function listFlowRuns(flowId: string) {
 }
 
 export function runFlow(flowId: string) {
-  return client.POST('/api/flows/{flowId}/run', { params: { path: { flowId } } });
+  return client.POST('/api/flows/{flowId}/run', {
+    params: { path: { flowId } },
+    body: { source: 'app' },
+  });
 }
 
 export function stopFlowRun(flowId: string, runId: string) {
@@ -392,4 +395,14 @@ export function shortlistCloudModel(id: string) {
 
 export function unlistCloudModel(id: string) {
   return client.POST('/api/model/cloud/shortlist/remove', { body: { id } });
+}
+
+export function answerFlowHandover(
+  handover: { flowId: string; runId: string; targetFlowId: string },
+  start: boolean,
+) {
+  return client.POST('/api/flows/{flowId}/runs/{runId}/handover', {
+    params: { path: { flowId: handover.flowId, runId: handover.runId } },
+    body: { targetFlowId: handover.targetFlowId, start },
+  });
 }

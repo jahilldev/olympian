@@ -1,10 +1,19 @@
 import { useState } from 'preact/hooks';
-import type { Flow, FlowEnding, FlowInput, FlowStep, FlowTrigger, StepMove } from '../model';
+import type {
+  Flow,
+  FlowHandoverEnding,
+  FlowInput,
+  FlowResultEnding,
+  FlowStep,
+  FlowTrigger,
+  StepMove,
+} from '../model';
 import {
   emptyFlow,
   flowInput,
   isCompleteFlow,
   newStep,
+  withHandover,
   withStepAdded,
   withStepMoved,
 } from '../utility/flows';
@@ -57,7 +66,9 @@ export function useFlowDraft(flow: Flow | null, projectId: string | null) {
       changeSteps((steps) => withStepMoved(steps, stepId, move)),
     removeStep: (stepId: string) =>
       changeSteps((steps) => steps.filter((step) => step.id !== stepId)),
-    toggleEnding: (type: FlowEnding['type']) =>
+    setHandover: (handover: FlowHandoverEnding | null) =>
+      setDraft((current) => ({ ...current, endings: withHandover(current.endings, handover) })),
+    toggleEnding: (type: FlowResultEnding) =>
       setDraft((current) => ({
         ...current,
         endings: current.endings.some((ending) => ending.type === type)

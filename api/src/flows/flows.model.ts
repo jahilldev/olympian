@@ -1,9 +1,12 @@
 import type { z } from 'zod';
 import type {
   flowCreateSchema,
+  flowEndingSchema,
+  flowHandoverSchema,
   flowRunSchema,
   flowRunStepSchema,
   flowSchema,
+  flowStartSchema,
   flowStepSchema,
   flowUpdateSchema,
   storedFlowSchema,
@@ -23,12 +26,20 @@ export type FlowRun = z.infer<typeof flowRunSchema>;
 
 export type FlowRunStep = z.infer<typeof flowRunStepSchema>;
 
-/** What set a run going: a person, or a job's run with what it reported. */
+export type FlowStartInput = z.infer<typeof flowStartSchema>;
+
+export type FlowHandover = z.infer<typeof flowHandoverSchema>;
+
+export type FlowHandoverEnding = Extract<z.infer<typeof flowEndingSchema>, { type: 'flow' }>;
+
+/** What set a run going: a person, a chat, a job's run or another flow, with what it passed on. */
 export interface FlowStart {
-  /** In words, for the run's record: "By hand", or the job's name. */
+  /** In words, for the run's record: "By hand", or the name of the job or flow. */
   startedBy: string;
-  /** What the job that started it reported; null when a person did. */
+  /** What the first step is given to work from; null when it was started with nothing. */
   report: string | null;
+  /** How many flows in a row led here: none for a run no flow started. */
+  depth: number;
 }
 
 /** One step as the assistant is asked to do it. */
@@ -58,6 +69,22 @@ export const FLOW_RUN_LIMIT = 20;
 export const START_REPORT_LIMIT = 12_000;
 
 export const MANUAL_START = 'By hand';
+
+export const CHAT_START = 'A chat';
+
+/**
+ * How many flows may start one another in a row. A flow cannot be saved to lead back to itself,
+ * so this is not what stops a loop; it stops a long chain running up work nobody is watching.
+ */
+export const FLOW_CHAIN_LIMIT = 5;
+
+export const HANDOVER_GONE_NOTE = 'That flow has been deleted';
+
+export const HANDOVER_PAUSED_NOTE = 'That flow is paused';
+
+export const HANDOVER_CHAIN_NOTE = 'Too many flows in a row';
+
+export const HANDOVER_DECLINED_NOTE = 'You chose not to start it';
 
 /** Why a run that was under way when the server stopped has no result. */
 export const INTERRUPTED_ERROR = 'The server restarted while this was running';

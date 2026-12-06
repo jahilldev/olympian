@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { Flow, FlowRun, FlowStep, Job, Session } from '../model';
+import type { Flow, FlowHandover, FlowRun, FlowStep, Job, Session } from '../model';
 import {
   elapsed,
   emptyFlow,
   flowActivity,
+  handoverChoices,
+  handoverEnding,
+  handoverLine,
   isCompleteFlow,
   runProgress,
   runStanding,
   triggerSummary,
+  withHandover,
   withStepAdded,
   withStepMoved,
   withoutFlowRuns,
@@ -48,6 +52,8 @@ function run(overrides: Partial<FlowRun> = {}): FlowRun {
       },
     ],
     files: [],
+    depth: 0,
+    handovers: [],
     ...overrides,
   };
 }
@@ -163,5 +169,50 @@ describe('withoutFlowRuns', () => {
     const sessions = [{ id: 'api_1' }, { id: 'api_2' }] as Session[];
 
     expect(withoutFlowRuns(sessions, [flow({ sessionIds: ['api_1'] })])).toEqual([{ id: 'api_2' }]);
+  });
+});
+
+describe('handing on to another flow', () => {
+  const toDigest = { type: 'flow', flowId: 'digest', askFirst: true } as const;
+  const handover: FlowHandover = {
+    flowId: 'digest',
+    name: 'Digest',
+    status: 'asking',
+    runId: null,
+    note: null,
+  };
+
+  it('keeps one handover beside the other endings, or none', () => {
+    const endings = withHandover([{ type: 'notify' }, toDigest], { ...toDigest, flowId: 'other' });
+
+    expect(endings).toEqual([{ type: 'notify' }, { ...toDigest, flowId: 'other' }]);
+    expect(handoverEnding(endings)?.flowId).toBe('other');
+    expect(withHandover(endings, null)).toEqual([{ type: 'notify' }]);
+    expect(handoverEnding([{ type: 'notify' }])).toBeNull();
+  });
+
+  it('offers every flow but the one being edited', () => {
+    const flows = [flow(), flow({ id: 'digest', name: 'Digest' })];
+
+    expect(handoverChoices(flows, 'flow-1').map((choice) => choice.id)).toEqual(['digest']);
+    expect(handoverChoices(flows, null)).toHaveLength(2);
+  });
+
+  it('shows a finished run that waits for a go-ahead as asking', () => {
+    const waiting = run({ status: 'done', handovers: [handover] });
+
+    expect(runStanding(waiting)).toBe('asking');
+    expect(flowActivity(flow({ latestRun: waiting }))).toEqual({
+      standing: 'asking',
+      line: 'Waiting for your go-ahead',
+    });
+  });
+
+  it('says how a handover went', () => {
+    expect(handoverLine(handover)).toBe('Start “Digest” with this result?');
+    expect(handoverLine({ ...handover, status: 'started', runId: 'r' })).toBe('Started “Digest”');
+    expect(handoverLine({ ...handover, status: 'failed', note: 'That flow is paused' })).toBe(
+      '“Digest” was not started. That flow is paused',
+    );
   });
 });

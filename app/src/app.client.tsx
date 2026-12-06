@@ -254,6 +254,7 @@ function App() {
             projectId={openingProjectId(search)}
             projects={projects}
             jobs={jobs.jobs ?? []}
+            flows={flows.flows ?? []}
             overview={model.overview}
             error={flows.error}
             onSave={async (flow) => {
@@ -268,6 +269,7 @@ function App() {
             onDelete={() => undefined}
             onRun={() => undefined}
             onStop={() => undefined}
+            onAnswerHandover={async () => undefined}
             onPause={() => undefined}
           />
         </Route>
@@ -279,12 +281,16 @@ function App() {
               projectId={editedFlow.projectId}
               projects={projects}
               jobs={jobs.jobs ?? []}
+              flows={flows.flows ?? []}
               overview={model.overview}
               error={flows.error}
               onSave={(flow) => flows.update(editedFlow.id, flow)}
               onDelete={async () => (await flows.remove(editedFlow.id)) && navigate('/flows')}
               onRun={() => void flows.run(editedFlow.id)}
               onStop={(runId) => void flows.stop(editedFlow.id, runId)}
+              onAnswerHandover={(runId, targetFlowId, start) =>
+                flows.answerHandover({ flowId: editedFlow.id, runId, targetFlowId }, start)
+              }
               onPause={(paused) => void flows.update(editedFlow.id, { paused })}
             />
           )}

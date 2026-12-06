@@ -7,6 +7,7 @@ import {
   type FlowInput,
 } from '../model';
 import {
+  answerFlowHandover,
   createFlow,
   deleteFlow,
   errorMessage,
@@ -92,5 +93,10 @@ export function useFlows() {
     remove: (flowId: string) => change(() => deleteFlow(flowId)),
     run: (flowId: string) => change(() => runFlow(flowId)),
     stop: (flowId: string, runId: string) => change(() => stopFlowRun(flowId, runId)),
+    /** Starts the flow a finished run is waiting to hand to, or leaves it. */
+    answerHandover: (
+      handover: { flowId: string; runId: string; targetFlowId: string },
+      start: boolean,
+    ) => change(() => answerFlowHandover(handover, start)),
   };
 }

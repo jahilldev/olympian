@@ -8,7 +8,7 @@ import {
   type ModelOverview,
   type Project,
 } from '../../model';
-import { isUnfinished, runStep } from '../../utility/flows';
+import { handoverChoices, isUnfinished, runStep } from '../../utility/flows';
 import { Icon } from '../Icon';
 import { EndingCard } from './EndingCard';
 import { RunBanner } from './RunBanner';
@@ -24,6 +24,8 @@ interface FlowEditorProps {
   projectId: string | null;
   projects: Project[];
   jobs: Job[];
+  /** Every flow, for the ones this can hand its result to. */
+  flows: Flow[];
   /** The models there are to do a step; null while the model server is being asked. */
   overview: ModelOverview | null;
   error: string | null;
@@ -32,6 +34,8 @@ interface FlowEditorProps {
   onDelete: () => void;
   onRun: () => void;
   onStop: (runId: string) => void;
+  /** Resolves once a run's go-ahead to start another flow has been answered. */
+  onAnswerHandover: (runId: string, targetFlowId: string, start: boolean) => Promise<unknown>;
   onPause: (paused: boolean) => void;
 }
 
@@ -76,7 +80,15 @@ export function FlowEditor(props: FlowEditorProps) {
             </select>
           </label>
         </div>
-        {shownRun && <RunBanner run={shownRun} onStop={() => props.onStop(shownRun.id)} />}
+        {shownRun && (
+          <RunBanner
+            run={shownRun}
+            onStop={() => props.onStop(shownRun.id)}
+            onAnswerHandover={(targetFlowId, start) =>
+              void props.onAnswerHandover(shownRun.id, targetFlowId, start).then(history.reload)
+            }
+          />
+        )}
         <div class="flex flex-col">
           <TriggerCard trigger={draft.trigger} jobs={jobs} onChange={editor.setTrigger} />
           <StepJoin onAdd={canAddStep ? () => editor.addStep(-1) : undefined} />
@@ -98,7 +110,12 @@ export function FlowEditor(props: FlowEditorProps) {
               <StepJoin onAdd={canAddStep ? () => editor.addStep(stepIndex) : undefined} />
             </div>
           ))}
-          <EndingCard endings={draft.endings} onToggle={editor.toggleEnding} />
+          <EndingCard
+            endings={draft.endings}
+            handoverFlows={handoverChoices(props.flows, flow?.id ?? null)}
+            onToggle={editor.toggleEnding}
+            onHandover={editor.setHandover}
+          />
         </div>
         {error && <p class="text-sm text-danger">{error}</p>}
         <div class="sticky bottom-0 -mx-4 flex items-center gap-2 border-t border-line bg-canvas/90 px-4 py-3 backdrop-blur">

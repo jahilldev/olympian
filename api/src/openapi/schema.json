@@ -1399,6 +1399,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlowStartDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -1437,6 +1447,54 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowRunDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FlowsApp"
+        ]
+      }
+    },
+    "/api/flows/{flowId}/runs/{runId}/handover": {
+      "post": {
+        "operationId": "FlowsAppController_answerHandover",
+        "parameters": [
+          {
+            "name": "flowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "runId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoverAnswerDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -3017,6 +3075,31 @@
                     "type"
                   ],
                   "description": "Keeps the result as a workspace file"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "flow"
+                      ]
+                    },
+                    "flowId": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{12}$"
+                    },
+                    "askFirst": {
+                      "default": false,
+                      "description": "Whether it waits for a go-ahead first",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "flowId"
+                  ],
+                  "description": "Starts another flow, which works from the result"
                 }
               ]
             }
@@ -3124,6 +3207,56 @@
                   "type": "string"
                 },
                 "description": "Workspace paths of files the run kept"
+              },
+              "depth": {
+                "default": 0,
+                "description": "How many flows in a row led to this run",
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "handovers": {
+                "default": [],
+                "description": "The flows it handed its result to at the end, and how each went",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "flowId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The name of the flow handed to, as it was then"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "asking",
+                        "started",
+                        "skipped",
+                        "failed"
+                      ]
+                    },
+                    "runId": {
+                      "description": "The run it started, once it has",
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "note": {
+                      "description": "Why it was not started, when it was not",
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "flowId",
+                    "name",
+                    "status",
+                    "runId",
+                    "note"
+                  ]
+                }
               }
             },
             "required": [
@@ -3297,6 +3430,31 @@
                     "type"
                   ],
                   "description": "Keeps the result as a workspace file"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "flow"
+                      ]
+                    },
+                    "flowId": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{12}$"
+                    },
+                    "askFirst": {
+                      "default": false,
+                      "description": "Whether it waits for a go-ahead first",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "flowId"
+                  ],
+                  "description": "Starts another flow, which works from the result"
                 }
               ]
             }
@@ -3445,6 +3603,31 @@
                     "type"
                   ],
                   "description": "Keeps the result as a workspace file"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "flow"
+                      ]
+                    },
+                    "flowId": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{12}$"
+                    },
+                    "askFirst": {
+                      "default": false,
+                      "description": "Whether it waits for a go-ahead first",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "flowId"
+                  ],
+                  "description": "Starts another flow, which works from the result"
                 }
               ]
             }
@@ -3548,6 +3731,56 @@
               "type": "string"
             },
             "description": "Workspace paths of files the run kept"
+          },
+          "depth": {
+            "default": 0,
+            "description": "How many flows in a row led to this run",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "handovers": {
+            "default": [],
+            "description": "The flows it handed its result to at the end, and how each went",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "flowId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The name of the flow handed to, as it was then"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "asking",
+                    "started",
+                    "skipped",
+                    "failed"
+                  ]
+                },
+                "runId": {
+                  "description": "The run it started, once it has",
+                  "type": "string",
+                  "nullable": true
+                },
+                "note": {
+                  "description": "Why it was not started, when it was not",
+                  "type": "string",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "flowId",
+                "name",
+                "status",
+                "runId",
+                "note"
+              ]
+            }
           }
         },
         "required": [
@@ -3562,6 +3795,43 @@
           "error",
           "steps",
           "files"
+        ]
+      },
+      "FlowStartDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "default": "app",
+            "description": "Where it was started from",
+            "type": "string",
+            "enum": [
+              "app",
+              "chat"
+            ]
+          },
+          "input": {
+            "description": "What the first step is given to work from, when there is something",
+            "type": "string",
+            "maxLength": 12000
+          }
+        }
+      },
+      "HandoverAnswerDto": {
+        "type": "object",
+        "properties": {
+          "targetFlowId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$",
+            "description": "The flow the run is waiting to hand its result to"
+          },
+          "start": {
+            "type": "boolean",
+            "description": "True to start the flow that is waiting; false to leave it"
+          }
+        },
+        "required": [
+          "targetFlowId",
+          "start"
         ]
       },
       "HealthDto": {

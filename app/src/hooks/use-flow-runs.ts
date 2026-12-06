@@ -10,10 +10,16 @@ import { listFlowRuns } from '../service';
 export function useFlowRuns(flow: Flow | null) {
   const [runs, setRuns] = useState<FlowRun[] | null>(null);
   const [chosenRunId, setChosenRunId] = useState<string | null>(null);
+  const [reloads, setReloads] = useState(0);
   const flowId = flow?.id ?? null;
   const latestRun = flow?.latestRun ?? null;
   const latestRunMark = latestRun
-    ? [latestRun.id, latestRun.status, ...latestRun.steps.map((step) => step.status)].join(' ')
+    ? [
+        latestRun.id,
+        latestRun.status,
+        ...latestRun.steps.map((step) => step.status),
+        ...latestRun.handovers.map((handover) => handover.status),
+      ].join(' ')
     : '';
 
   useEffect(() => {
@@ -32,7 +38,7 @@ export function useFlowRuns(flow: Flow | null) {
     return () => {
       current = false;
     };
-  }, [flowId, latestRunMark]);
+  }, [flowId, latestRunMark, reloads]);
 
   // A new run takes the view back from an older one that was being looked at.
   useEffect(() => setChosenRunId(null), [latestRun?.id]);
@@ -42,5 +48,7 @@ export function useFlowRuns(flow: Flow | null) {
     /** The run whose steps are shown: the one chosen from the list, else the latest. */
     shownRun: runs?.find((run) => run.id === chosenRunId) ?? latestRun,
     showRun: setChosenRunId,
+    /** Reads the runs again, after one was changed from here. */
+    reload: () => setReloads((count) => count + 1),
   };
 }

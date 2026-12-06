@@ -200,6 +200,15 @@ export type FlowRun = components['schemas']['FlowRunDto'];
 
 export type FlowRunStep = FlowRun['steps'][number];
 
+/** An ending that hands the result to another flow. */
+export type FlowHandoverEnding = Extract<FlowEnding, { type: 'flow' }>;
+
+/** An ending that is either chosen or not, with nothing more to say about it. */
+export type FlowResultEnding = Exclude<FlowEnding['type'], 'flow'>;
+
+/** How handing a run's result to another flow went. */
+export type FlowHandover = FlowRun['handovers'][number];
+
 /** How a flow or one of its steps stands, for the mark beside it. */
 export type FlowStanding = 'idle' | 'waiting' | 'running' | 'asking' | 'done' | 'failed';
 
@@ -436,7 +445,7 @@ export const FLOWS_ACTIVE_POLL_INTERVAL_MS = 2_500;
 /** The server takes no more steps than this in one flow. */
 export const FLOW_STEP_LIMIT = 8;
 
-export const FLOW_ENDING_CHOICES: { type: FlowEnding['type']; label: string; icon: IconName }[] = [
+export const FLOW_ENDING_CHOICES: { type: FlowResultEnding; label: string; icon: IconName }[] = [
   { type: 'notify', label: 'Notify me', icon: 'bell' },
   { type: 'file', label: 'Keep as a file', icon: 'file' },
 ];

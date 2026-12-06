@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import time
+import urllib.error
 import urllib.request
 
 SEARCH_LIMIT = 30
@@ -27,6 +28,9 @@ COMPACT_KEEPS_LAST = 4
 
 ACHILLES_URL = os.environ.get("ACHILLES_URL", "http://127.0.0.1:3040")
 JOB_PLATFORM = "cron"
+FLOW_TOOLSET = "achilles"
+# The server takes no more than this for what a flow is started with.
+FLOW_INPUT_LIMIT = 12000
 HOLD_POLL_SECONDS = 5
 # Kept under HERMES_CRON_TIMEOUT, which setup raises to match: Hermes fails a job that has done
 # nothing for that long, and a job that is holding does nothing.
@@ -173,6 +177,80 @@ def _job_model(args: argparse.Namespace) -> dict:
     return {"model": job.get("model")}
 
 
+def _achilles(method: str, path: str, body: dict | None = None):
+    request = urllib.request.Request(
+        f"{ACHILLES_URL}{path}", method=method,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={"content-type": "application/json"})
+
+    with urllib.request.urlopen(request, timeout=10) as response:
+        return json.load(response)
+
+
+def _flow_line(flow: dict) -> str:
+    steps = ", ".join(step["name"] for step in flow["steps"])
+    latest = (flow.get("latestRun") or {}).get("status") or "never run"
+    paused = " (paused)" if flow.get("paused") else ""
+
+    return f"- {flow['name']}{paused} [id {flow['id']}]: {steps}. Latest run: {latest}."
+
+
+def _flows_list(args: dict | None = None, **_) -> str:
+    try:
+        flows = _achilles("GET", "/api/flows")
+    except Exception as error:
+        return f"Error: the flows could not be read ({error})."
+
+    if not flows:
+        return "There are no flows yet. They are built in the app, under Flows."
+
+    return "\n".join(_flow_line(flow) for flow in flows)
+
+
+def _flow_start(args: dict, **_) -> str:
+    named = str(args.get("flow") or "").strip()
+
+    try:
+        flows = _achilles("GET", "/api/flows")
+    except Exception as error:
+        return f"Error: the flows could not be read ({error})."
+
+    matches = [flow for flow in flows if named.lower() in {flow["id"], flow["name"].lower()}]
+
+    if len(matches) != 1:
+        return (f"Error: no single flow is called '{named}'. The flows are:\n"
+                + "\n".join(_flow_line(flow) for flow in flows))
+
+    flow = matches[0]
+    start = {"source": "chat"}
+
+    if str(args.get("input") or "").strip():
+        start["input"] = str(args["input"]).strip()[:FLOW_INPUT_LIMIT]
+
+    try:
+        _achilles("POST", f"/api/flows/{flow['id']}/run", start)
+    except urllib.error.HTTPError as error:
+        reason = json.load(error).get("message", error.reason)
+        return f"Error: '{flow['name']}' was not started: {reason}."
+    except Exception as error:
+        return f"Error: '{flow['name']}' was not started ({error})."
+
+    return (f"Started '{flow['name']}'. It runs by itself, in the background, and its result is "
+            f"not returned here: it can be followed in the app at /flows/{flow['id']}.")
+
+
+FLOW_TOOLS = {
+    "flows_list": (_flows_list, "List the user's flows: saved sequences of steps that run by "
+                   "themselves in the background. Use it to find a flow before starting one.", {}, []),
+    "flow_start": (_flow_start, "Start one of the user's flows, when they ask for it to be run. "
+                   "It runs in the background and its result is not returned to this chat.",
+                   {"flow": {"type": "string", "description": "The flow's name or id, from flows_list"},
+                    "input": {"type": "string", "description": "Anything the flow should work from, "
+                              "such as the product or the address the user named. Optional."}},
+                   ["flow"]),
+}
+
+
 COMMANDS = {"search": _search, "rewind": _rewind, "compact": _compact, "job-model": _job_model}
 
 
@@ -192,3 +270,9 @@ def register(ctx) -> None:
         name="achilles", help="Message search and rewind for the Achilles app",
         setup_fn=_setup, handler_fn=_handle)
     ctx.register_hook("pre_api_request", _hold_job_for_chats)
+
+    for name, (handler, description, properties, required) in FLOW_TOOLS.items():
+        ctx.register_tool(
+            name=name, toolset=FLOW_TOOLSET, handler=handler, description=description,
+            schema={"name": name, "description": description,
+                    "parameters": {"type": "object", "properties": properties, "required": required}})

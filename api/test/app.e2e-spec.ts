@@ -490,7 +490,7 @@ describe('Achilles API over a stub Hermes', () => {
 
     expect(created.body.latestRun).toBeNull();
 
-    const queued = await request(baseUrl).post(`/api/flows/${flowId}/run`).expect(201);
+    const queued = await request(baseUrl).post(`/api/flows/${flowId}/run`).send({}).expect(201);
 
     expect(queued.body).toMatchObject({ status: 'queued', startedBy: 'By hand' });
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -524,6 +524,71 @@ describe('Achilles API over a stub Hermes', () => {
     await request(baseUrl).post(`/api/flows/${flowId}/runs/${finished.id}/stop`).expect(200);
     await request(baseUrl).delete(`/api/flows/${flowId}`).expect(204);
     expect((await request(baseUrl).get('/api/flows').expect(200)).body).toEqual([]);
+  });
+
+  it('hands a flow on to another once it has the go-ahead, and never in a circle', async () => {
+    const step = { id: 'only', name: 'Only', prompt: 'Do it.', mode: 'quick' };
+    const flowBody = { projectId: null, trigger: { type: 'manual' }, steps: [step] };
+    const second = await request(baseUrl)
+      .post('/api/flows')
+      .send({ ...flowBody, name: 'Second', endings: [] })
+      .expect(201);
+    const secondId = second.body.id as string;
+    const first = await request(baseUrl)
+      .post('/api/flows')
+      .send({
+        ...flowBody,
+        name: 'First',
+        endings: [{ type: 'flow', flowId: secondId, askFirst: true }],
+      })
+      .expect(201);
+    const firstId = first.body.id as string;
+
+    await request(baseUrl)
+      .patch(`/api/flows/${secondId}`)
+      .send({ endings: [{ type: 'flow', flowId: firstId }] })
+      .expect(400);
+
+    const started = await request(baseUrl)
+      .post(`/api/flows/${firstId}/run`)
+      .send({ source: 'chat', input: 'The new model' })
+      .expect(201);
+
+    expect(started.body.startedBy).toBe('A chat');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(hermes.lastChatBody().message).toContain('<report>\nThe new model\n</report>');
+    await request(baseUrl).post(`/api/flows/${firstId}/run`).send({ source: 'chat' }).expect(409);
+    hermes.finishStream();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const [asking] = (await request(baseUrl).get(`/api/flows/${firstId}/runs`).expect(200)).body;
+
+    expect(asking.status).toBe('done');
+    expect(asking.handovers).toEqual([
+      { flowId: secondId, name: 'Second', status: 'asking', runId: null, note: null },
+    ]);
+    expect((await request(baseUrl).get(`/api/flows/${secondId}/runs`).expect(200)).body).toEqual(
+      [],
+    );
+
+    const answered = await request(baseUrl)
+      .post(`/api/flows/${firstId}/runs/${asking.id}/handover`)
+      .send({ targetFlowId: secondId, start: true })
+      .expect(200);
+
+    expect(answered.body.handovers[0]).toMatchObject({ status: 'started', note: null });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const [handedOn] = (await request(baseUrl).get(`/api/flows/${secondId}/runs`).expect(200)).body;
+
+    expect(handedOn).toMatchObject({ id: answered.body.handovers[0].runId, startedBy: 'First' });
+    expect(handedOn.depth).toBe(1);
+    expect(hermes.lastChatBody().message).toContain('<report>\nRain until noon.\n</report>');
+    hermes.finishStream();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await request(baseUrl).delete(`/api/flows/${secondId}`).expect(204);
+    expect((await request(baseUrl).get('/api/flows').expect(200)).body[0].endings).toEqual([]);
+    await request(baseUrl).delete(`/api/flows/${firstId}`).expect(204);
   });
 
   it('refuses a job id that is not one of Hermes ids', async () => {

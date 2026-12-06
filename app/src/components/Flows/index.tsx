@@ -21,13 +21,14 @@ interface FlowsProps {
 export function Flows({ flows, jobs, projects, projectId, error, onRun, onStop }: FlowsProps) {
   return (
     <div class="flex flex-col gap-4">
-      <div class="flex items-center justify-between gap-4">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <p class="text-sm text-muted">
-          Steps Achilles works through on its own, started by hand, a task or a watch.
+          Steps Achilles works through on its own, started by hand, from a chat, or by a task, a
+          watch or another flow.
         </p>
         <Link
           href={newFlowAddress(projectId)}
-          class="focus-ring flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink"
+          class="focus-ring flex shrink-0 items-center gap-1.5 self-start rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink sm:self-auto"
         >
           <Icon name="plus" class="size-4" />
           New flow

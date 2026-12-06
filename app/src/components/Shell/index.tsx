@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Link, useLocation } from 'wouter-preact';
 import type { Project, Session, SessionChanges, Theme } from '../../model';
+import { pageIcon } from '../../utility/navigation';
 import { newChatAddress } from '../../utility/projects';
 import { Icon } from '../Icon';
 import { ProjectList } from '../ProjectList';
@@ -122,6 +123,10 @@ export function Shell(props: ShellProps) {
             <Icon name="menu" />
           </button>
           <div class="flex min-w-0 flex-1 items-center gap-1 px-1 text-[15px]">
+            <Icon
+              name={pageIcon(location, props.titleProject !== null)}
+              class="mr-1 size-4 shrink-0 text-accent"
+            />
             {props.titleProject && (
               <>
                 <Link

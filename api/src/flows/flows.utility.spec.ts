@@ -1,12 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { FLOW_RUN_LIMIT, INTERRUPTED_ERROR, type FlowRun, type StoredFlow } from './flows.model.js';
+import {
+  FLOW_CHAIN_LIMIT,
+  FLOW_RUN_LIMIT,
+  HANDOVER_CHAIN_NOTE,
+  HANDOVER_GONE_NOTE,
+  HANDOVER_PAUSED_NOTE,
+  INTERRUPTED_ERROR,
+  type FlowRun,
+  type StoredFlow,
+} from './flows.model.js';
 import {
   flowRuns,
+  handoverRefusal,
+  leadsBackToItself,
   queuedRun,
   resultFileName,
+  runResult,
   runsPastLimit,
   stepMessage,
   withInterruptedRunsFailed,
+  withoutHandoversTo,
 } from './flows.utility.js';
 
 const flow: StoredFlow = {
@@ -15,8 +28,14 @@ const flow: StoredFlow = {
   projectId: null,
   trigger: { type: 'manual' },
   steps: [
-    { id: 'score', name: 'Score', prompt: 'Score each listing.', mode: 'thorough' },
-    { id: 'shortlist', name: 'Shortlist', prompt: 'Pick the best three.', mode: 'quick' },
+    { id: 'score', name: 'Score', prompt: 'Score each listing.', mode: 'thorough', model: null },
+    {
+      id: 'shortlist',
+      name: 'Shortlist',
+      prompt: 'Pick the best three.',
+      mode: 'quick',
+      model: null,
+    },
   ],
   endings: [{ type: 'notify' }],
   paused: false,
@@ -25,7 +44,7 @@ const flow: StoredFlow = {
 
 function run(overrides: Partial<FlowRun>): FlowRun {
   return {
-    ...queuedRun({ id: 'run', flow, startedBy: 'By hand', queuedAt: new Date(0) }),
+    ...queuedRun({ id: 'run', flow, startedBy: 'By hand', queuedAt: new Date(0), depth: 0 }),
     ...overrides,
   };
 }
@@ -37,7 +56,7 @@ describe('stepMessage', () => {
       step: flow.steps[0],
       position: 1,
       stepCount: 2,
-      start: { startedBy: 'New listings', report: 'CHANGED: two new flats' },
+      start: { startedBy: 'New listings', report: 'CHANGED: two new flats', depth: 0 },
     });
 
     expect(message).toContain('Step 1 of 2 of the flow "Property shortlist": Score.');
@@ -52,7 +71,7 @@ describe('stepMessage', () => {
       step: flow.steps[0],
       position: 1,
       stepCount: 2,
-      start: { startedBy: 'By hand', report: null },
+      start: { startedBy: 'By hand', report: null, depth: 0 },
     });
 
     expect(message).not.toContain('<report>');
@@ -65,7 +84,7 @@ describe('stepMessage', () => {
       step: flow.steps[1],
       position: 2,
       stepCount: 2,
-      start: { startedBy: 'New listings', report: 'CHANGED: two new flats' },
+      start: { startedBy: 'New listings', report: 'CHANGED: two new flats', depth: 0 },
     });
 
     expect(message).not.toContain('<report>');
@@ -121,5 +140,47 @@ describe('resultFileName', () => {
     expect(resultFileName('Morning digest!', new Date(2026, 11, 6, 9, 0, 30))).toBe(
       'morning-digest-2026-12-06-0900.md',
     );
+  });
+});
+
+describe('handovers', () => {
+  const digest: StoredFlow = { ...flow, id: 'digest', name: 'Digest', endings: [] };
+  const shortlist: StoredFlow = {
+    ...flow,
+    endings: [{ type: 'notify' }, { type: 'flow', flowId: digest.id, askFirst: false }],
+  };
+  const toShortlist: StoredFlow['endings'] = [{ type: 'flow', flowId: flow.id, askFirst: true }];
+
+  it('refuses a flow that hands to itself, or to one that leads back to it', () => {
+    expect(leadsBackToItself([shortlist, digest], flow.id, toShortlist)).toBe(true);
+    expect(leadsBackToItself([shortlist, digest], digest.id, toShortlist)).toBe(true);
+    expect(leadsBackToItself([shortlist, digest], 'another', toShortlist)).toBe(false);
+    expect(leadsBackToItself([shortlist, digest], flow.id, shortlist.endings)).toBe(false);
+  });
+
+  it('follows a loop among other flows without going round it for ever', () => {
+    const looped = { ...digest, endings: toShortlist };
+
+    expect(leadsBackToItself([shortlist, looped], 'another', toShortlist)).toBe(false);
+  });
+
+  it('drops handovers to a flow that is deleted, and keeps the other endings', () => {
+    expect(withoutHandoversTo([shortlist], digest.id)[0].endings).toEqual([{ type: 'notify' }]);
+  });
+
+  it('says why a result cannot be handed on', () => {
+    expect(handoverRefusal(digest, 0)).toBeNull();
+    expect(handoverRefusal(null, 0)).toBe(HANDOVER_GONE_NOTE);
+    expect(handoverRefusal({ ...digest, paused: true }, 0)).toBe(HANDOVER_PAUSED_NOTE);
+    expect(handoverRefusal(digest, FLOW_CHAIN_LIMIT - 1)).toBe(HANDOVER_CHAIN_NOTE);
+  });
+
+  it('hands on what the last step replied', () => {
+    const finished = run({});
+
+    finished.steps[1].output = 'Three flats';
+
+    expect(runResult(finished)).toBe('Three flats');
+    expect(runResult(run({}))).toBe('');
   });
 });

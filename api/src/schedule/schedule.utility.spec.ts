@@ -27,6 +27,7 @@ function job(overrides: Partial<Job>): Job {
     repeat: null,
     runsCompleted: 0,
     skills: [],
+    model: null,
     running: false,
     watch: null,
     ...overrides,
