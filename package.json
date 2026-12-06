@@ -1,5 +1,5 @@
 {
-  "name": "achilles",
+  "name": "olympian",
   "version": "0.1.0",
   "description": "A personal assistant: a thin NestJS harness and phone PWA over the Hermes Agent gateway.",
   "private": true,

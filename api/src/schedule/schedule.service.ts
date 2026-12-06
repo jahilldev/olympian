@@ -1,14 +1,18 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
-import { readFile, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { type Observable, Subject } from 'rxjs';
+import { parseSchema } from '../common/schema.utility.js';
 import { HermesConfig } from '../hermes/hermes.config.js';
 import type { FileEntry } from '../files/files.model.js';
 import { FilesService } from '../files/files.service.js';
 import { ModelService } from '../model/model.service.js';
 import { NotifyService } from '../notify/notify.service.js';
+import { ProjectsService } from '../projects/projects.service.js';
 import { notificationBody } from '../notify/notify.utility.js';
+import { ScheduleConfig } from './schedule.config.js';
+import { storedRunSessionsSchema } from './schedule.schema.js';
 import { JobDeleteMutation } from './query/job-delete.hermes.js';
 import { JobListQuery } from './query/job-list.hermes.js';
 import { JobModelMutation } from './query/job-model.hermes.js';
@@ -22,8 +26,10 @@ import {
   type FinishedRun,
   type Job,
   type JobCreateInput,
+  type JobPlacing,
   type JobRun,
   type JobUpdateInput,
+  type RunStartedInput,
   type WatchCreateInput,
 } from './schedule.model.js';
 import {
@@ -50,6 +56,8 @@ export class ScheduleService {
 
   private readonly finishedRuns = new Subject<FinishedRun>();
 
+  private runSessions: Promise<Record<string, string>> | null = null;
+
   constructor(
     private readonly jobList: JobListQuery,
     private readonly jobWrite: JobWriteMutation,
@@ -59,10 +67,49 @@ export class ScheduleService {
     private readonly hermesConfig: HermesConfig,
     private readonly notify: NotifyService,
     private readonly files: FilesService,
+    private readonly projects: ProjectsService,
+    private readonly config: ScheduleConfig,
   ) {}
 
-  listJobs(): Promise<Job[]> {
-    return this.jobList.getAll();
+  async listJobs(): Promise<Job[]> {
+    const [jobs, jobProjects, runSessions] = await Promise.all([
+      this.jobList.getAll(),
+      this.projects.jobProjects(),
+      this.readRunSessions(),
+    ]);
+
+    return jobs.map((job) => ({
+      ...job,
+      projectId: jobProjects.get(job.id) ?? null,
+      runSessionId: runSessions[job.id] ?? null,
+    }));
+  }
+
+  /**
+   * Keeps which session a job's run is written in, as the run begins. Hermes writes each run as
+   * a session of its own and does not say which job's it is, so the plugin tells this server.
+   */
+  async noteRunStarted(input: RunStartedInput): Promise<void> {
+    const runSessions = await this.readRunSessions();
+
+    if (runSessions[input.jobId] !== input.sessionId) {
+      await this.writeRunSessions({ ...runSessions, [input.jobId]: input.sessionId });
+    }
+  }
+
+  /** Read from the file once, then held: this server is the only writer. */
+  private readRunSessions(): Promise<Record<string, string>> {
+    this.runSessions ??= readFile(this.config.runSessionsFile, 'utf8')
+      .then((fileText) => parseSchema(storedRunSessionsSchema, JSON.parse(fileText))[0] ?? {})
+      .catch(() => ({}));
+
+    return this.runSessions;
+  }
+
+  private async writeRunSessions(runSessions: Record<string, string>): Promise<void> {
+    this.runSessions = Promise.resolve(runSessions);
+    await mkdir(dirname(this.config.runSessionsFile), { recursive: true });
+    await writeFile(this.config.runSessionsFile, JSON.stringify(runSessions, null, 2), 'utf8');
   }
 
   /**
@@ -78,11 +125,11 @@ export class ScheduleService {
     return (await this.jobList.getAll()).some((job) => job.running);
   }
 
+  /** @throws NotFoundException when the project named is not there. */
   async createJob(input: JobCreateInput): Promise<Job> {
-    const { model, ...jobFields } = input;
-    const job = await this.jobWrite.create(jobFields);
+    const { model, projectId, ...jobFields } = input;
 
-    return model ? this.withModel(job, model) : job;
+    return this.placed(await this.jobWrite.create(jobFields), { model, projectId });
   }
 
   /**
@@ -100,12 +147,12 @@ export class ScheduleService {
       prompt: watchPrompt(input.subject, stateFile),
     });
 
-    return input.model ? this.withModel(job, input.model) : job;
+    return this.placed(job, { model: input.model, projectId: input.projectId });
   }
 
-  /** @throws NotFoundException when there is no such job. */
+  /** @throws NotFoundException when there is no such job, or the project named is not there. */
   async updateJob(jobId: string, input: JobUpdateInput): Promise<Job> {
-    const { model, ...jobFields } = input;
+    const { model, projectId, ...jobFields } = input;
     const job =
       Object.keys(jobFields).length > 0
         ? await this.jobWrite.update(this.validJobId(jobId), jobFields)
@@ -115,7 +162,32 @@ export class ScheduleService {
       throw new NotFoundException('Job not found');
     }
 
-    return model === undefined ? job : this.withModel(job, model);
+    return this.placed(job, { model, projectId });
+  }
+
+  /**
+   * A job once what is kept of it outside Hermes is as asked: the model that runs it and the
+   * project it works in. What is left out stays as it was.
+   */
+  private async placed(job: Job, placing: JobPlacing): Promise<Job> {
+    if (placing.projectId !== undefined) {
+      await this.projects.moveJob(job.id, placing.projectId);
+    }
+
+    const routedJob =
+      placing.model === undefined || (placing.model === null && job.model === null)
+        ? job
+        : await this.withModel(job, placing.model);
+
+    return this.inProject(routedJob);
+  }
+
+  private async inProject(job: Job): Promise<Job> {
+    return {
+      ...job,
+      projectId: await this.projects.jobProject(job.id),
+      runSessionId: (await this.readRunSessions())[job.id] ?? null,
+    };
   }
 
   /** A job once it is run by the model named, or by the default again when none is. */
@@ -125,20 +197,28 @@ export class ScheduleService {
     return { ...job, model: await this.jobModel.setModel(this.validJobId(job.id), route) };
   }
 
-  pauseJob(jobId: string): Promise<Job> {
-    return this.jobWrite.pause(this.validJobId(jobId));
+  async pauseJob(jobId: string): Promise<Job> {
+    return this.inProject(await this.jobWrite.pause(this.validJobId(jobId)));
   }
 
-  resumeJob(jobId: string): Promise<Job> {
-    return this.jobWrite.resume(this.validJobId(jobId));
+  async resumeJob(jobId: string): Promise<Job> {
+    return this.inProject(await this.jobWrite.resume(this.validJobId(jobId)));
   }
 
-  runJobNow(jobId: string): Promise<Job> {
-    return this.jobWrite.trigger(this.validJobId(jobId));
+  async runJobNow(jobId: string): Promise<Job> {
+    return this.inProject(await this.jobWrite.trigger(this.validJobId(jobId)));
   }
 
   async deleteJob(jobId: string): Promise<void> {
     await this.jobDelete.deleteById(this.validJobId(jobId));
+    await this.projects.forgetJob(jobId);
+
+    const { [jobId]: forgotten, ...keptRunSessions } = await this.readRunSessions();
+
+    if (forgotten) {
+      await this.writeRunSessions(keptRunSessions);
+    }
+
     this.lastRunByJob.delete(jobId);
   }
 

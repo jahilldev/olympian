@@ -23,7 +23,7 @@ export function Flows({ flows, jobs, projects, projectId, error, onRun, onStop }
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <p class="text-sm text-muted">
-          Steps Achilles works through on its own, started by hand, from a chat, or by a task, a
+          Steps Olympian works through on its own, started by hand, from a chat, or by a task, a
           watch or another flow.
         </p>
         <Link

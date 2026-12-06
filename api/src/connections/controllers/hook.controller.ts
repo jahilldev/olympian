@@ -5,7 +5,7 @@ import { ToolUseDto } from '../connections.dto.js';
 import type { ReadQuestionVerdict, ToolUseVerdict } from '../connections.model.js';
 import { ConnectionsService } from '../connections.service.js';
 
-/** What the Achilles plugin asks from inside Hermes, before a tool is used or while a service questions it. */
+/** What the Olympian plugin asks from inside Hermes, before a tool is used or while a service questions it. */
 @Controller('api/connections/hooks')
 @UseGuards(HermesPluginGuard)
 @ApiExcludeController()

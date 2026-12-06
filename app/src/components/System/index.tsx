@@ -28,7 +28,7 @@ export function System() {
       <div class="mx-auto flex max-w-2xl flex-col gap-4 py-6">
         <BackLink href="/settings" label="Settings" />
         <p class="text-sm text-muted">
-          The machine Achilles runs on, the services behind it and what they last complained about.
+          The machine Olympian runs on, the services behind it and what they last complained about.
         </p>
         {latest?.speed && (
           <LoadChart

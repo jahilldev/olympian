@@ -1,4 +1,4 @@
-"""Achilles' own Hermes commands, run by its server as ``hermes -p achilles achilles <command>``.
+"""Olympian's own Hermes commands, run by its server as ``hermes -p achilles achilles <command>``.
 
 The gateway's API lists and forks sessions but neither searches their messages, rewinds one
 nor compacts one, and it edits a scheduled job without being able to say which model runs it. Search and rewind go through Hermes' storage interface, the way its own CLI
@@ -6,7 +6,7 @@ does; compaction is asked of the running gateway, which owns the session.
 
 A scheduled job also waits its turn here. The model server keeps a place for each of a few
 conversations, and one more than it has places for makes each read its whole conversation again
-whenever it gets a turn. Before each of its model calls a job asks the Achilles server whether
+whenever it gets a turn. Before each of its model calls a job asks the Olympian server whether
 the model has a place free, and holds until it has.
 """
 
@@ -35,13 +35,15 @@ JOB_PLATFORM = "cron"
 FLOW_TOOLSET = "achilles"
 SERVICE_TOOL_PREFIX = "mcp__"
 JOB_TASK_PREFIX = "cron:"
+JOB_TOOL = "cronjob_manage"
+JOB_CREATE_ACTION = "create"
 JOB_TOOL_DETAIL_LENGTH = 400
 JOB_TOOL_ERROR_LENGTH = 1000
 CLIENT_SECRET_VARIABLE = "ACHILLES_OAUTH_CLIENT_SECRET"
 ONCE_CHOICE = "allow_once"
 CHAT_GRANT_PREFIX = "achilles_service_question"
-TOOL_USE_UNANSWERED = ("Achilles could not say whether this connection is allowed in this chat, so nothing "
-                       "was done. Tell the person the Achilles server may be down.")
+TOOL_USE_UNANSWERED = ("Olympian could not say whether this connection is allowed in this chat, so nothing "
+                       "was done. Tell the person the Olympian server may be down.")
 # The server takes no more than this for what a flow is started with.
 FLOW_INPUT_LIMIT = 12000
 HOLD_POLL_SECONDS = 5
@@ -54,7 +56,7 @@ HOLD_LIMIT_SECONDS = 1800
 
 
 def _model_is_full() -> bool:
-    """Whether chats have every place the model has; not when Achilles cannot be asked, so a job
+    """Whether chats have every place the model has; not when Olympian cannot be asked, so a job
     never waits on a server that is down."""
     try:
         with urllib.request.urlopen(f"{ACHILLES_URL}/api/chat/sessions/running", timeout=3) as response:
@@ -75,9 +77,9 @@ def _hold_job_for_chats(platform: str = "", **_request) -> None:
 
 def _note_job_tool(tool_name: str = "", args=None, task_id: str = "", status: str = "",
                    error_message: str | None = None, **_call) -> None:
-    """Tells Achilles what a scheduled run did with a connected service. Hermes gives a run's
+    """Tells Olympian what a scheduled run did with a connected service. Hermes gives a run's
     tools the task id `cron:<job>:<execution>`, whatever its session is called; a chat's tools
-    reach Achilles through the reply it is following."""
+    reach Olympian through the reply it is following."""
     if not (tool_name.startswith(SERVICE_TOOL_PREFIX) and task_id.startswith(JOB_TASK_PREFIX)):
         return
 
@@ -85,7 +87,7 @@ def _note_job_tool(tool_name: str = "", args=None, task_id: str = "", status: st
         request = urllib.request.Request(
             f"{ACHILLES_URL}/api/activity/hooks/job-tool", method="POST",
             data=json.dumps({
-                "jobId": task_id.split(":")[1], "toolName": tool_name,
+                "jobId": _job_id(task_id), "toolName": tool_name,
                 "detail": json.dumps(args or {}, default=str)[:JOB_TOOL_DETAIL_LENGTH],
                 "failed": status == "error", "runId": task_id.split(":")[-1],
                 "error": str(error_message)[:JOB_TOOL_ERROR_LENGTH] if error_message else None}).encode(),
@@ -96,8 +98,83 @@ def _note_job_tool(tool_name: str = "", args=None, task_id: str = "", status: st
         pass
 
 
-def _refuse_tool_out_of_place(tool_name: str = "", session_id: str = "", **_call) -> dict | None:
-    """Asks Achilles whether a connected service's tool may be used in this chat, and refuses it
+def _job_id(task_id: str) -> str:
+    """The scheduled job a run belongs to, from the task id Hermes gives it; empty in a chat."""
+    return task_id.split(":")[1] if task_id.startswith(JOB_TASK_PREFIX) and task_id.count(":") >= 1 else ""
+
+
+def _note_job_run_session(task_id: str = "", session_id: str = "", **_turn) -> None:
+    """Tells Olympian which session a scheduled job's run is being written in, so the person can
+    open it and watch. Hermes keeps the session and does not say which job's it is."""
+    job_id = _job_id(task_id or "")
+
+    if not (job_id and session_id):
+        return
+
+    try:
+        _as_plugin("/api/schedule/hooks/run-started", {"jobId": job_id, "sessionId": session_id}, timeout=3)
+    except Exception:  # the run goes on unseen; it must never fail for want of being watched
+        pass
+
+
+def _brief_job_on_its_project(task_id: str = "", **_turn) -> dict | None:
+    """Tells a scheduled job's run what its project's chats are told. A chat is told by Olympian
+    as each message is sent; a job's run starts inside Hermes, so it asks. A job in no project,
+    and a question that gets no answer, add nothing."""
+    job_id = _job_id(task_id or "")
+
+    if not job_id:
+        return None
+
+    try:
+        request = urllib.request.Request(
+            f"{ACHILLES_URL}/api/projects/hooks/job-briefing", method="POST",
+            data=json.dumps({"jobId": job_id}).encode(),
+            headers={"content-type": "application/json",
+                     "authorization": f"Bearer {os.environ.get('API_SERVER_KEY', '')}"})
+
+        with urllib.request.urlopen(request, timeout=5) as response:
+            instructions = json.loads(response.read()).get("instructions")
+    except Exception:
+        return None
+
+    return {"context": instructions} if instructions else None
+
+
+def _as_plugin(path: str, body: dict, timeout: int = 5) -> dict:
+    """Asks the Olympian server something only the plugin may ask."""
+    request = urllib.request.Request(
+        f"{ACHILLES_URL}{path}", method="POST", data=json.dumps(body).encode(),
+        headers={"content-type": "application/json",
+                 "authorization": f"Bearer {os.environ.get('API_SERVER_KEY', '')}"})
+
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        answer = response.read()
+
+        return json.loads(answer) if answer else {}
+
+
+def _place_job_made_in_chat(tool_name: str = "", args=None, result=None, session_id: str = "",
+                            **_call) -> None:
+    """Puts a job the assistant has just scheduled into the project of the chat it was asked in.
+    Hermes keeps the job and knows nothing of projects, so Olympian is told as it is made."""
+    if tool_name != JOB_TOOL or (args or {}).get("action") != JOB_CREATE_ACTION:
+        return
+
+    try:
+        created = json.loads(result) if isinstance(result, str) else (result or {})
+        job_id = created.get("job_id")
+
+        if job_id:
+            _as_plugin("/api/projects/hooks/job-created", {"jobId": job_id, "sessionId": session_id or ""})
+    except Exception:  # the job is made either way; unplaced, it is listed outside any project
+        pass
+
+
+def _refuse_tool_out_of_place(tool_name: str = "", session_id: str = "", task_id: str = "",
+                              **_call) -> dict | None:
+    """Asks Olympian whether a connected service's tool may be used in this chat, or by this
+    scheduled job, and refuses it
     when not: each connection is allowed only in the projects the person chose for it. A question
     that gets no answer refuses too, since letting the tool run could reach a mailbox it must not."""
     if not tool_name.startswith(SERVICE_TOOL_PREFIX):
@@ -106,7 +183,8 @@ def _refuse_tool_out_of_place(tool_name: str = "", session_id: str = "", **_call
     try:
         request = urllib.request.Request(
             f"{ACHILLES_URL}/api/connections/hooks/tool-use", method="POST",
-            data=json.dumps({"toolName": tool_name, "sessionId": session_id or ""}).encode(),
+            data=json.dumps({"toolName": tool_name, "sessionId": session_id or "",
+                             "jobId": _job_id(task_id or "")}).encode(),
             headers={"content-type": "application/json",
                      "authorization": f"Bearer {os.environ.get('API_SERVER_KEY', '')}"})
 
@@ -311,6 +389,27 @@ def _flow_start(args: dict, **_) -> str:
             f"not returned here: it can be followed in the app at /flows/{flow['id']}.")
 
 
+def _watch_start(args: dict, session_id: str = "", **_) -> str:
+    subject = str(args.get("subject") or "").strip()
+    schedule = str(args.get("schedule") or "").strip()
+
+    try:
+        watch = _achilles("POST", "/api/schedule/jobs/watch", {"subject": subject, "schedule": schedule})
+    except urllib.error.HTTPError as error:
+        reason = json.load(error).get("message", error.reason)
+        return f"Error: the watch was not started: {reason}."
+    except Exception as error:
+        return f"Error: the watch was not started ({error})."
+
+    try:
+        _as_plugin("/api/projects/hooks/job-created", {"jobId": watch["id"], "sessionId": session_id or ""})
+    except Exception:  # the watch is started either way; unplaced, it is listed outside any project
+        pass
+
+    return (f"Watching: {watch['name']} ({watch['schedule']}). The user is told only when it changes, "
+            "and can see it on the Schedule page.")
+
+
 FLOW_TOOLS = {
     "flows_list": (_flows_list, "List the user's flows: saved sequences of steps that run by "
                    "themselves in the background. Use it to find a flow before starting one.", {}, []),
@@ -320,6 +419,15 @@ FLOW_TOOLS = {
                     "input": {"type": "string", "description": "Anything the flow should work from, "
                               "such as the product or the address the user named. Optional."}},
                    ["flow"]),
+    "watch_start": (_watch_start, "Start a watch, when the user asks to be told if something changes: "
+                    "a price, a page, a release, a piece of news. It is checked on a schedule and the "
+                    "user hears only when it has changed. Use this, not cronjob_manage, for anything to keep "
+                    "an eye on; use cronjob_manage for a task that should report every time it runs.",
+                    {"subject": {"type": "string", "description": "What to watch, in plain words, with "
+                                 "any address or detail needed to find it"},
+                     "schedule": {"type": "string", "description": 'How often to look: "every 2h", '
+                                  '"every day 8am", "every monday 9am" or a cron line'}},
+                    ["subject", "schedule"]),
 }
 
 
@@ -673,12 +781,15 @@ def _answer_input_required() -> None:
 
 def register(ctx) -> None:
     ctx.register_cli_command(
-        name="achilles", help="Message search and rewind for the Achilles app",
+        name="achilles", help="Message search and rewind for the Olympian app",
         setup_fn=_setup, handler_fn=_handle)
     _answer_input_required()
     ctx.register_hook("pre_api_request", _hold_job_for_chats)
+    ctx.register_hook("pre_llm_call", _note_job_run_session)
+    ctx.register_hook("pre_llm_call", _brief_job_on_its_project)
     ctx.register_hook("pre_tool_call", _refuse_tool_out_of_place)
     ctx.register_hook("post_tool_call", _note_job_tool)
+    ctx.register_hook("post_tool_call", _place_job_made_in_chat)
 
     for name, (handler, description, properties, required) in FLOW_TOOLS.items():
         ctx.register_tool(

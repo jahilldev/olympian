@@ -2,7 +2,7 @@
 // Makes Hermes stream the model's reasoning on the session chat route, as it is thought.
 // Usage: patch-hermes.mjs <hermes-agent directory>
 // Hermes passes reasoning on live through its OpenAI-compatible routes but not through
-// /api/sessions/<id>/chat/stream, which is the one Achilles reads: there a thought arrives only
+// /api/sessions/<id>/chat/stream, which is the one Olympian reads: there a thought arrives only
 // when it is finished, cut to 500 characters, or not at all. This hands that route the same
 // callback, sending each piece as a `reasoning.delta` event. An update of Hermes puts its own
 // file back, so `setup.sh` runs this every time; it changes nothing when the change is already

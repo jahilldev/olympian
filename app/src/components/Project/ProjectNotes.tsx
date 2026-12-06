@@ -14,7 +14,7 @@ export function ProjectNotes(props: ProjectNotesProps) {
   return (
     <div class="flex flex-col gap-4">
       <p class="text-sm text-muted">
-        What Achilles has written down for later chats in this project. It adds a line when
+        What Olympian has written down for later chats in this project. It adds a line when
         something is decided or learned; correct or prune it as you like. Every chat in the project
         reads this before it answers.
       </p>

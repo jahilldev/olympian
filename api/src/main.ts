@@ -20,7 +20,7 @@ async function bootstrap(): Promise<void> {
 
   await app.listen(port, host);
 
-  Logger.log(`Achilles listening on http://${host}:${port}`, 'Bootstrap');
+  Logger.log(`Olympian listening on http://${host}:${port}`, 'Bootstrap');
 }
 
 void bootstrap();

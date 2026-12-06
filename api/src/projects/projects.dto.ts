@@ -1,5 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import {
+  jobBriefingRequestSchema,
+  jobCreatedSchema,
   projectCreateSchema,
   projectDetailSchema,
   projectSchema,
@@ -9,6 +11,10 @@ import {
 export class ProjectCreateDto extends createZodDto(projectCreateSchema) {}
 
 export class ProjectUpdateDto extends createZodDto(projectUpdateSchema) {}
+
+export class JobBriefingRequestDto extends createZodDto(jobBriefingRequestSchema) {}
+
+export class JobCreatedDto extends createZodDto(jobCreatedSchema) {}
 
 export class ProjectDto extends createZodDto(projectSchema) {}
 

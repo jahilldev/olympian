@@ -59,7 +59,7 @@ export function Shell(props: ShellProps) {
       >
         <div class="flex items-center gap-2.5 px-4 py-4">
           <img src="/icons/icon.svg" alt="" class="size-8" />
-          <span class="font-display text-xl tracking-tight">Achilles</span>
+          <span class="font-display text-xl tracking-tight">Olympian</span>
           <span class="ml-auto">
             <StatusDot reachable={reachable} />
           </span>

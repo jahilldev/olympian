@@ -105,11 +105,12 @@ export function useProject(projectId: string) {
     setNotes,
     error,
     saving,
-    settingsUnsaved:
-      project !== null &&
-      (name.trim() !== project.name || instructions.trim() !== project.instructions),
+    nameUnsaved: project !== null && name.trim() !== project.name,
+    instructionsUnsaved: project !== null && instructions.trim() !== project.instructions,
     notesUnsaved: project !== null && notes !== project.notes,
-    saveSettings: () => save({ name: name.trim(), instructions: instructions.trim() }),
+    saveName: () => save({ name: name.trim() }),
+    saveInstructions: () => save({ instructions: instructions.trim() }),
+    toggleApprovesUnasked: () => save({ approvesUnasked: !project?.approvesUnasked }),
     saveNotes: () => save({ notes }),
     confirmingDelete,
     setConfirmingDelete,

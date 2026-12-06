@@ -14,7 +14,7 @@ export function Skills() {
       <div class="mx-auto flex max-w-2xl flex-col gap-4 py-6">
         <BackLink href="/settings" label="Settings" />
         <p class="text-sm text-muted">
-          Know-how Achilles loads when a task calls for it. Name one in a message to use it, or
+          Know-how Olympian loads when a task calls for it. Name one in a message to use it, or
           attach it to a scheduled task.
         </p>
         <label class="flex items-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-muted focus-within:border-accent/60">

@@ -5,12 +5,14 @@ import { Icon } from '../Icon';
 
 interface JobCardProps {
   job: Job;
+  /** The name of its project, when it is shown outside one. */
+  projectName: string | null;
   onPause: () => void;
   onResume: () => void;
   onRunNow: () => void;
 }
 
-export function JobCard({ job, onPause, onResume, onRunNow }: JobCardProps) {
+export function JobCard({ job, projectName, onPause, onResume, onRunNow }: JobCardProps) {
   const failed = job.lastStatus === 'error';
 
   return (
@@ -37,6 +39,7 @@ export function JobCard({ job, onPause, onResume, onRunNow }: JobCardProps) {
           )}
         </p>
         <p class="truncate text-sm text-muted">
+          {projectName && `${projectName} · `}
           {job.watch !== null && 'Watch · '}
           {job.schedule}
           {job.nextRunAt && !job.paused && ` · next ${dateTime(job.nextRunAt)}`}

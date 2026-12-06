@@ -216,6 +216,16 @@ describe('conversationMessages', () => {
 });
 
 describe('userMessage', () => {
+  it("shows a scheduled job's prompt without what Hermes tells every job before it", () => {
+    const stored = hermesMessage({
+      role: 'user',
+      content:
+        '[IMPORTANT: You are running as a scheduled cron job. Say "[SILENT]" when nothing is new.]\n\n[CURRENT RUN TIME: Sunday, 2026-12-06 22:31 GMT (UTC+00:00)]\n\nSummarise the news',
+    });
+
+    expect(userMessage(stored).content).toBe('Summarise the news');
+  });
+
   it('shows a message without the line Hermes leaves for an attached image, and counts it', () => {
     const stored = hermesMessage({
       role: 'user',

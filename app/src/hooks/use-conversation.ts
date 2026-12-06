@@ -11,6 +11,7 @@ import {
   type Message,
   type MessageEdit,
   type Outgoing,
+  WATCHED_RUN_POLL_INTERVAL_MS,
 } from '../model';
 import {
   answerApproval,
@@ -37,6 +38,8 @@ interface ConversationOptions {
   model: string | null;
   /** Whether a chat started here approves what the assistant asks to do by itself. */
   approvesUnasked: boolean;
+  /** Whether the session is written by something else as it is read, and so is read again often. */
+  watching: boolean;
   /** Where the phone is, when its owner shares that; asked for as each message is sent. */
   locate: () => Promise<Location | null>;
   /** Called with the id of the session a first message created. */
@@ -52,6 +55,7 @@ interface ConversationOptions {
  */
 export function useConversation(options: ConversationOptions) {
   const { sessionId, projectId, model, approvesUnasked, locate, onCreated, onReplied } = options;
+  const { watching } = options;
   const [editing, setEditing] = useState<MessageEdit | null>(null);
   const [title, setTitle] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -192,6 +196,20 @@ export function useConversation(options: ConversationOptions) {
 
     return () => following.current?.abort();
   }, [sessionId, load, follow]);
+
+  useEffect(() => {
+    if (!watching || !sessionId) {
+      return;
+    }
+
+    const timer = setInterval(() => void load(sessionId), WATCHED_RUN_POLL_INTERVAL_MS);
+
+    return () => {
+      clearInterval(timer);
+      // What the run wrote last is not there until it has ended, so it is read once more.
+      void load(sessionId);
+    };
+  }, [watching, sessionId, load]);
 
   useEffect(() => {
     const onVisible = () => {

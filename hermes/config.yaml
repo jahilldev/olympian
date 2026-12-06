@@ -1,4 +1,4 @@
-# The Achilles profile's Hermes settings. `setup.sh` renders this file into the profile,
+# The Olympian profile's Hermes settings. `setup.sh` renders this file into the profile,
 # replacing each ${NAME} with its value from the repo's .env. Edit it here, then run
 # ./setup.sh again: the copy in the profile is overwritten.
 

@@ -4,6 +4,12 @@ const projectNameSchema = z.string().trim().min(1).max(60);
 
 const projectInstructionsSchema = z.string().trim().max(8000);
 
+const projectApprovesUnaskedSchema = z
+  .boolean()
+  .describe(
+    'Whether a chat started in the project approves what the assistant asks to do by itself',
+  );
+
 export const projectCreateSchema = z.object({
   name: projectNameSchema,
   instructions: projectInstructionsSchema.optional(),
@@ -14,6 +20,7 @@ export const projectUpdateSchema = z
     name: projectNameSchema,
     instructions: projectInstructionsSchema,
     notes: z.string().max(40_000),
+    approvesUnasked: projectApprovesUnaskedSchema,
   })
   .partial();
 
@@ -23,7 +30,16 @@ export const storedProjectSchema = z.object({
   instructions: z.string(),
   sessionIds: z.array(z.string()),
   workSessionIds: z.array(z.string()).default([]),
+  jobIds: z.array(z.string()).default([]),
+  approvesUnasked: z.boolean().default(false),
   createdAt: z.string(),
+});
+
+export const jobBriefingRequestSchema = z.object({ jobId: z.string().min(1).max(100) });
+
+export const jobCreatedSchema = z.object({
+  jobId: z.string().min(1).max(100),
+  sessionId: z.string().max(300).default('').describe('The chat the job was made in'),
 });
 
 export const storedProjectsSchema = z.array(storedProjectSchema);
@@ -34,6 +50,7 @@ export const projectSchema = z.object({
   instructions: z.string().describe('What every chat in the project is told'),
   folder: z.string().describe("The project's folder, as a workspace path"),
   chats: z.number().describe('How many chats the project holds'),
+  approvesUnasked: projectApprovesUnaskedSchema,
   createdAt: z.string(),
 });
 

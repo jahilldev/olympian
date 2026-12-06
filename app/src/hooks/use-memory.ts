@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { Memory, MemoryStoreName } from '../model';
 import { errorMessage, getMemory, saveMemory } from '../service';
 
-/** What Achilles remembers between chats, and changing it. */
+/** What Olympian remembers between chats, and changing it. */
 export function useMemory() {
   const [memory, setMemory] = useState<Memory | null>(null);
   const [error, setError] = useState<string | null>(null);

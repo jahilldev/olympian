@@ -4,6 +4,7 @@ import { useCallback, useMemo } from 'preact/hooks';
 import { Route, Switch, useLocation as useAddress, useRoute, useSearch } from 'wouter-preact';
 import { Character } from './components/Character';
 import { Connections } from './components/Connections';
+import { scheduleAddress } from './utility/schedule';
 import { Conversation } from './components/Conversation';
 import { Files } from './components/Files';
 import { FlowEditor } from './components/FlowEditor';
@@ -112,6 +113,9 @@ function App() {
   const { theme, toggle: toggleTheme } = useTheme();
   const activeSessionId = chatParams?.sessionId ?? null;
   const activeSession = allSessions.find((session) => session.id === activeSessionId);
+  const watchedJob =
+    jobs.jobs?.find((job) => activeSessionId !== null && job.runSessionId === activeSessionId) ??
+    null;
   const editedFlow = flows.flows?.find((flow) => flow.id === flowParams?.flowId) ?? null;
   const editedJob = jobs.jobs?.find((job) => job.id === jobParams?.jobId) ?? null;
   const shownProject = projects.find((project) => project.id === projectParams?.projectId) ?? null;
@@ -170,7 +174,7 @@ function App() {
       return PAGE_TITLES[location];
     }
 
-    return activeSession?.title ?? activeSession?.preview ?? 'New chat';
+    return watchedJob?.name ?? activeSession?.title ?? activeSession?.preview ?? 'New chat';
   };
 
   return (
@@ -201,27 +205,41 @@ function App() {
     >
       <Switch>
         <Route path="/schedule">
-          <Schedule
-            jobs={jobs.jobs}
-            error={jobs.error}
-            onPause={jobs.pause}
-            onResume={jobs.resume}
-            onRunNow={jobs.runNow}
-          />
+          <div class="min-h-0 flex-1 overflow-y-auto px-4">
+            <div class="mx-auto max-w-2xl py-6">
+              <Schedule
+                jobs={jobs.jobs}
+                projects={projects}
+                projectId={null}
+                error={jobs.error}
+                onPause={jobs.pause}
+                onResume={jobs.resume}
+                onRunNow={jobs.runNow}
+              />
+            </div>
+          </div>
         </Route>
         <Route path="/schedule/watch">
           <WatchEditor
             overview={model.overview}
+            projects={projects}
+            projectId={openingProjectId(search)}
             error={jobs.error}
-            onSave={async (watch) => (await jobs.createWatch(watch)) && navigate('/schedule')}
+            onSave={async (watch) =>
+              (await jobs.createWatch(watch)) && navigate(scheduleAddress(watch.projectId))
+            }
           />
         </Route>
         <Route path="/schedule/new">
           <JobEditor
             job={null}
             overview={model.overview}
+            projects={projects}
+            projectId={openingProjectId(search)}
             error={jobs.error}
-            onSave={async (job) => (await jobs.create(job)) && navigate('/schedule')}
+            onSave={async (job) =>
+              (await jobs.create(job)) && navigate(scheduleAddress(job.projectId))
+            }
             onDelete={() => undefined}
             onAskRun={() => undefined}
           />
@@ -232,11 +250,15 @@ function App() {
               key={editedJob.id}
               job={editedJob}
               overview={model.overview}
+              projects={projects}
+              projectId={editedJob.projectId}
               error={jobs.error}
               onSave={async (job) =>
-                (await jobs.update(editedJob.id, job)) && navigate('/schedule')
+                (await jobs.update(editedJob.id, job)) && navigate(scheduleAddress(job.projectId))
               }
-              onDelete={async () => (await jobs.remove(editedJob.id)) && navigate('/schedule')}
+              onDelete={async () =>
+                (await jobs.remove(editedJob.id)) && navigate(scheduleAddress(editedJob.projectId))
+              }
               onAskRun={async (run) => {
                 const keptPath = await jobs.keepRun(editedJob.id, run.ranAt);
 
@@ -323,6 +345,10 @@ function App() {
               flows={flows.flows}
               jobs={jobs.jobs ?? []}
               flowsError={flows.error}
+              jobsError={jobs.error}
+              onPauseJob={jobs.pause}
+              onResumeJob={jobs.resume}
+              onRunJob={jobs.runNow}
               onRunFlow={flows.run}
               onStopFlow={flows.stop}
               onUpdateSession={onUpdateSession}
@@ -382,8 +408,17 @@ function App() {
             otherChatsRunning={otherChatsRunning(sessions, activeSessionId)}
             contextLimit={model.overview?.contextTokens ?? null}
             compacting={activeSession?.compacting ?? false}
-            approvesUnasked={activeSession?.approvesUnasked ?? false}
+            approvesUnasked={
+              activeSession?.approvesUnasked ?? openingProject?.approvesUnasked ?? false
+            }
             onApprovesUnasked={onApprovesUnasked}
+            watchedRun={
+              watchedJob && {
+                jobId: watchedJob.id,
+                jobName: watchedJob.name,
+                running: watchedJob.running,
+              }
+            }
             voice={voice}
             locate={whereabouts.locate}
             opening={opening}

@@ -19,7 +19,7 @@ export function ApprovalCard({ approval, onAnswer }: ApprovalCardProps) {
       <div class="flex items-start gap-3">
         <Icon name="shield" class="mt-0.5 size-5 shrink-0 text-accent" />
         <div class="min-w-0 flex-1">
-          <p class="text-[15px] font-medium">Achilles needs your permission</p>
+          <p class="text-[15px] font-medium">Olympian needs your permission</p>
           <p class="text-sm text-muted">{approval.description}</p>
         </div>
       </div>

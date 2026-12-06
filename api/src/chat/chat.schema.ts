@@ -194,7 +194,7 @@ export const hermesMessageSchema = z.object({
     .nullish(),
 });
 
-/** What the Achilles plugin's `search` prints. Matching words sit between `>>>` and `<<<`. */
+/** What the Olympian plugin's `search` prints. Matching words sit between `>>>` and `<<<`. */
 export const hermesSearchSchema = z.object({
   hits: z.array(
     z.object({
@@ -207,7 +207,7 @@ export const hermesSearchSchema = z.object({
   ),
 });
 
-/** What the Achilles plugin's `rewind` prints. */
+/** What the Olympian plugin's `rewind` prints. */
 export const hermesRewindSchema = z.object({
   removed: z.number().optional(),
   error: z.string().optional(),

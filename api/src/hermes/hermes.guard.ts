@@ -4,7 +4,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { HermesConfig } from './hermes.config.js';
 
 /**
- * Lets in the Achilles plugin, which runs inside Hermes and has no login. It sends the key the
+ * Lets in the Olympian plugin, which runs inside Hermes and has no login. It sends the key the
  * server already uses to reach Hermes, the one secret the two share; with no key set, nothing
  * gets in.
  */

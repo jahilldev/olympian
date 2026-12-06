@@ -12,7 +12,7 @@ export function Activity() {
       <div class="mx-auto flex max-w-2xl flex-col gap-4 py-6">
         <BackLink href="/settings" label="Settings" />
         <p class="text-sm text-muted">
-          What Achilles did outside its sandbox: each use of a connected service, by a chat or by a
+          What Olympian did outside its sandbox: each use of a connected service, by a chat or by a
           scheduled task, and each command it had to ask about, with how you answered.
         </p>
         {error && <p class="text-sm text-danger">{error}</p>}

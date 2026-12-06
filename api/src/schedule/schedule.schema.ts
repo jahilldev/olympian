@@ -7,6 +7,13 @@ const jobModelSchema = z
   .nullable()
   .describe('The model that runs it, local or from the cloud shortlist; null for the default');
 
+const jobProjectSchema = z
+  .string()
+  .min(1)
+  .max(100)
+  .nullable()
+  .describe('The project it works in: told what its chats are told, and let use what it may');
+
 export const jobCreateSchema = z.object({
   name: z.string().trim().min(1).max(200),
   schedule: z
@@ -24,6 +31,7 @@ export const jobCreateSchema = z.object({
     .optional()
     .describe('Skills loaded for the run'),
   model: jobModelSchema.optional(),
+  projectId: jobProjectSchema.optional(),
 });
 
 export const jobUpdateSchema = jobCreateSchema.partial();
@@ -37,6 +45,7 @@ export const watchCreateSchema = z.object({
     .describe('What to keep an eye on, in plain words: a page, a price, a piece of news'),
   schedule: jobCreateSchema.shape.schedule,
   model: jobModelSchema.optional(),
+  projectId: jobProjectSchema.optional(),
 });
 
 export const jobSchema = z.object({
@@ -54,11 +63,23 @@ export const jobSchema = z.object({
   skills: z.array(z.string()),
   model: z.string().nullable().describe('The model that runs it; null for the default'),
   running: z.boolean().describe('Whether a run of the job is under way now'),
+  projectId: z.string().nullable().describe('The project it works in; null for none'),
+  runSessionId: z
+    .string()
+    .nullable()
+    .describe('The session its latest run is written in, to read as a chat; null when not known'),
   watch: z
     .string()
     .nullable()
     .describe('What the job watches for changes; null for a task that reports every run'),
 });
+
+export const runStartedSchema = z.object({
+  jobId: z.string().min(1).max(100),
+  sessionId: z.string().min(1).max(300),
+});
+
+export const storedRunSessionsSchema = z.record(z.string(), z.string());
 
 export const jobRunSchema = z.object({
   ranAt: z.string().describe('ISO time the run finished'),

@@ -39,7 +39,7 @@ export class CharacterService {
     return this.read();
   }
 
-  /** Goes back to the character Achilles ships with. */
+  /** Goes back to the character Olympian ships with. */
   async reset(): Promise<Character> {
     await rm(this.config.changedFile, { force: true });
     await this.write(this.profileFile(), await readFile(this.config.shippedFile, 'utf8'));

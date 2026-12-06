@@ -9,7 +9,7 @@ export function Character() {
       <div class="mx-auto flex max-w-2xl flex-col gap-4 py-6">
         <BackLink href="/settings" label="Settings" />
         <p class="text-sm text-muted">
-          How Achilles is told to be: its manner, what it should assume about you, what it should
+          How Olympian is told to be: its manner, what it should assume about you, what it should
           never do. It reads this when a chat starts, so a change applies to new chats.
         </p>
         {error && <p class="text-sm text-danger">{error}</p>}

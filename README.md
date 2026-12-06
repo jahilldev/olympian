@@ -1,12 +1,12 @@
-# <img src="assets/logo.svg" alt="" width="50" valign="middle" /> Achilles
+# <img src="assets/logo.svg" alt="" width="50" valign="middle" /> Olympian
 
 A personal assistant you talk to from your phone. It answers questions, searches the web, uses
 a browser, writes and runs small scripts, and does things on a schedule, on a model that runs
 on your own machine.
 
-Achilles is a thin layer over [Hermes Agent](https://github.com/NousResearch/hermes-agent).
+Olympian is a thin layer over [Hermes Agent](https://github.com/NousResearch/hermes-agent).
 Hermes does the thinking and the work: the conversations, the tools, the memory and the
-scheduler are all its own. Achilles adds what Hermes does not have: an app for a phone, replies
+scheduler are all its own. Olympian adds what Hermes does not have: an app for a phone, replies
 that keep being written while the phone is locked, and a notification when one is ready.
 
 In the app you can:
@@ -84,7 +84,7 @@ In the app you can:
   what was last logged as wrong
 
 ```
- phone (PWA) ──HTTPS, Tailscale──▶ Achilles server ──▶ Hermes gateway ──▶ model server
+ phone (PWA) ──HTTPS, Tailscale──▶ Olympian server ──▶ Hermes gateway ──▶ model server
                                     127.0.0.1:3040      127.0.0.1:8642     (Lemonade)
                                                               │
                                                               ├─▶ sandbox container (commands, scripts)
@@ -97,7 +97,7 @@ In the app you can:
 On Linux with systemd, Node.js 22 and, for the default sandbox, Docker:
 
 ```bash
-git clone git@github.com:jahilldev/achilles.git && cd achilles
+git clone git@github.com:jahilldev/olympian.git && cd olympian
 ./setup.sh
 ```
 

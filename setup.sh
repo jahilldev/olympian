@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs Achilles on this machine and starts it, now and on every boot.
+# Installs Olympian on this machine and starts it, now and on every boot.
 # Safe to run again: it updates what is there. Linux with systemd; run as your own user.
 set -euo pipefail
 
@@ -23,7 +23,7 @@ set_env() {
 }
 
 step "Checking this machine"
-command -v systemctl >/dev/null || fail "systemd is required: Achilles runs as two user services."
+command -v systemctl >/dev/null || fail "systemd is required: Olympian runs as two user services."
 command -v node >/dev/null || fail "Node.js 22 or newer is required (https://nodejs.org)."
 [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ] || fail "Node.js 22 or newer is required; found $(node -v)."
 for tool in git curl openssl; do
@@ -216,7 +216,7 @@ mkdir -p "${UNIT_DIR}"
 hermes -p "${PROFILE}" gateway install --force < <(yes)
 cat > "${UNIT_DIR}/achilles.service" <<UNIT
 [Unit]
-Description=Achilles
+Description=Olympian
 After=network-online.target hermes-gateway-${PROFILE}.service
 Wants=hermes-gateway-${PROFILE}.service
 
@@ -236,7 +236,7 @@ BACKUP_DIR="${BACKUP_DIR/#\~/${HOME}}"
 if [ -n "${BACKUP_DIR}" ]; then
   cat > "${UNIT_DIR}/achilles-backup.service" <<UNIT
 [Unit]
-Description=Achilles nightly backup
+Description=Olympian nightly backup
 
 [Service]
 Type=oneshot
@@ -244,7 +244,7 @@ ExecStart=${REPO}/scripts/backup-nightly.sh
 UNIT
   cat > "${UNIT_DIR}/achilles-backup.timer" <<UNIT
 [Unit]
-Description=Achilles nightly backup
+Description=Olympian nightly backup
 
 [Timer]
 OnCalendar=*-*-* 03:30:00
@@ -278,7 +278,7 @@ if [ "${HEALTH}" != '{"hermes":true}' ]; then
   note "The server answered: ${HEALTH:-nothing}"
   note "Server log:  journalctl --user -u achilles -n 50"
   note "Hermes log:  journalctl --user -u hermes-gateway-${PROFILE} -n 50"
-  fail "Achilles is installed but is not healthy yet."
+  fail "Olympian is installed but is not healthy yet."
 fi
 curl -fs -m 5 -H "Authorization: Bearer ${MODEL_KEY}" "${MODEL_URL}/models" >/dev/null 2>&1 \
   || note "The model server at ${MODEL_URL} is not answering; chats will fail until it is."
@@ -293,4 +293,4 @@ else
   note "A phone needs the HTTPS address Tailscale gives: the app cannot be installed without it."
 fi
 
-printf '\n\033[32mAchilles is running at http://127.0.0.1:%s\033[0m\n' "${PORT}"
+printf '\n\033[32mOlympian is running at http://127.0.0.1:%s\033[0m\n' "${PORT}"

@@ -8,17 +8,23 @@ import {
   type JobInput,
   type JobRun,
   type ModelOverview,
+  type Project,
 } from '../../model';
 import { Icon } from '../Icon';
 import { JobRuns } from '../JobRuns';
 import { ModelSelect } from '../ModelSelect';
+import { ProjectSelect } from '../ProjectSelect';
 import { JobOptions } from './JobOptions';
+import { RunSessionLink } from './RunSessionLink';
 
 interface JobEditorProps {
   /** The job being edited, or null for a new one. */
   job: Job | null;
   /** The models there are to run it; null while the model server is being asked. */
   overview: ModelOverview | null;
+  projects: Project[];
+  /** The project a new task starts in; null for none. */
+  projectId: string | null;
   error: string | null;
   onSave: (job: JobInput) => void;
   onDelete: () => void;
@@ -36,6 +42,7 @@ export function JobEditor(props: JobEditorProps) {
   const [repeat, setRepeat] = useState(job?.repeat ? String(job.repeat) : '');
   const [skills, setSkills] = useState(job?.skills ?? []);
   const [modelId, setModelId] = useState(job?.model ?? null);
+  const [projectId, setProjectId] = useState(job ? job.projectId : props.projectId);
   const installedSkills = useSkills();
   const runs = useJobRuns(job?.id ?? null, job?.lastRunAt ?? null);
   const watchedSubject = job?.watch ?? null;
@@ -54,6 +61,7 @@ export function JobEditor(props: JobEditorProps) {
               prompt: prompt.trim(),
               skills,
               model: modelId,
+              projectId,
               ...(Number(repeat) >= 1 ? { repeat: Math.floor(Number(repeat)) } : {}),
             });
           }}
@@ -146,6 +154,7 @@ export function JobEditor(props: JobEditorProps) {
             Model
             <ModelSelect overview={props.overview} modelId={modelId} onChange={setModelId} />
           </div>
+          <ProjectSelect projects={props.projects} projectId={projectId} onChange={setProjectId} />
           {error && <p class="text-sm text-danger">{error}</p>}
           <div class="flex items-center gap-2">
             <button
@@ -175,8 +184,16 @@ export function JobEditor(props: JobEditorProps) {
             {job.running && (
               <p class="flex items-center gap-2.5 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm font-medium">
                 <span class="dot-pulse size-2 shrink-0 rounded-full bg-accent" />
-                {watchedSubject === null ? 'Running now' : 'Checking now'}
+                <span class="min-w-0 flex-1">
+                  {watchedSubject === null ? 'Running now' : 'Checking now'}
+                </span>
+                {job.runSessionId && (
+                  <RunSessionLink sessionId={job.runSessionId} label="Watch it work" />
+                )}
               </p>
+            )}
+            {!job.running && job.runSessionId && (
+              <RunSessionLink sessionId={job.runSessionId} label="See how the latest run went" />
             )}
             {job.lastError && job.lastStatus === 'error' && (
               <p class="text-sm text-danger">{job.lastError}</p>

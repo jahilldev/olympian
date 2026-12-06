@@ -11,7 +11,7 @@ export const DEFAULT_DATA_DIR = '../data';
 
 export const PWA_DIRECTORY = '../../app/dist';
 
-export const API_TITLE = 'Achilles';
+export const API_TITLE = 'Olympian';
 
 /** Room for a message's images; Hermes itself takes up to 10 MB. */
 export const REQUEST_BODY_LIMIT = '9mb';

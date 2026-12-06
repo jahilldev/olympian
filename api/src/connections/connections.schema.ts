@@ -142,6 +142,11 @@ export const storedConnectionsSchema = z.array(
 export const toolUseSchema = z.object({
   toolName: z.string().min(1).max(300),
   sessionId: z.string().max(300).default('').describe('The chat the tool is used in'),
+  jobId: z
+    .string()
+    .max(100)
+    .default('')
+    .describe('The scheduled job whose run uses the tool; empty in a chat'),
 });
 
 /** What the plugin's `connectors` command prints: Hermes' own catalogue of services. */

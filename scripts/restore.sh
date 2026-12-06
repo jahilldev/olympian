@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Puts a backup made by scripts/backup.sh onto this machine, then runs setup.
 # Usage: scripts/restore.sh <backup.tar.gz> [--replace]
-# --replace is needed when Achilles is already set up here: its chats, memory and schedule are
+# --replace is needed when Olympian is already set up here: its chats, memory and schedule are
 # deleted and the backup's take their place. Files already in the workspace are kept.
 set -euo pipefail
 
@@ -16,10 +16,10 @@ trap 'rm -rf "${STAGING}"' EXIT
 [ -f "${ARCHIVE}" ] || { echo "Usage: scripts/restore.sh <backup.tar.gz> [--replace]" >&2; exit 1; }
 tar -xzf "${ARCHIVE}" -C "${STAGING}"
 [ -f "${STAGING}/profile.tar.gz" ] && [ -f "${STAGING}/env" ] \
-  || { echo "${ARCHIVE} is not an Achilles backup." >&2; exit 1; }
+  || { echo "${ARCHIVE} is not an Olympian backup." >&2; exit 1; }
 
 if [ -d "${PROFILE_DIR}" ] && [ "${REPLACE}" != "--replace" ]; then
-  echo "Achilles is already set up here. To replace its chats, memory and schedule with the" >&2
+  echo "Olympian is already set up here. To replace its chats, memory and schedule with the" >&2
   echo "backup's, run: scripts/restore.sh ${ARCHIVE} --replace" >&2
   exit 1
 fi

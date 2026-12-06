@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const characterSchema = z.object({
   text: z.string().describe('How the assistant is told to be, as it reads it'),
-  changed: z.boolean().describe('Whether it differs from the character Achilles ships with'),
+  changed: z.boolean().describe('Whether it differs from the character Olympian ships with'),
   limit: z.number().describe('Characters it may hold'),
 });
 

@@ -49,7 +49,7 @@ async function runEvents(baseUrl: string, sessionId: string): Promise<{ type: st
   return events;
 }
 
-describe('Achilles API over a stub Hermes', () => {
+describe('Olympian API over a stub Hermes', () => {
   let app: INestApplication;
   let hermes: StubHermes;
   let baseUrl: string;
@@ -417,6 +417,19 @@ describe('Achilles API over a stub Hermes', () => {
     const paused = await request(baseUrl).post('/api/schedule/jobs/aaaaaaaaaaaa/pause').expect(200);
 
     expect(paused.body.paused).toBe(true);
+
+    const runStarted = { jobId: 'aaaaaaaaaaaa', sessionId: 'local-abc' };
+
+    expect(created.body.runSessionId).toBeNull();
+    await request(baseUrl).post('/api/schedule/hooks/run-started').send(runStarted).expect(403);
+    await request(baseUrl)
+      .post('/api/schedule/hooks/run-started')
+      .set({ authorization: `Bearer ${API_KEY}` })
+      .send(runStarted)
+      .expect(204);
+    expect((await request(baseUrl).get('/api/schedule/jobs').expect(200)).body).toMatchObject([
+      { id: 'aaaaaaaaaaaa', runSessionId: 'local-abc' },
+    ]);
 
     const runs = await request(baseUrl).get('/api/schedule/jobs/aaaaaaaaaaaa/runs').expect(200);
 
@@ -1223,6 +1236,21 @@ describe('Achilles API over a stub Hermes', () => {
       .expect(201);
 
     expect(session.body.projectId).toBe('kitchen-refit');
+    expect(session.body.approvesUnasked).toBe(false);
+    await request(baseUrl)
+      .patch('/api/projects/kitchen-refit')
+      .send({ approvesUnasked: true })
+      .expect(200);
+
+    const unaskedSession = await request(baseUrl)
+      .post('/api/chat/sessions')
+      .send({ projectId: 'kitchen-refit' })
+      .expect(201);
+
+    expect(unaskedSession.body.approvesUnasked).toBe(true);
+    await request(baseUrl)
+      .delete(`/api/chat/sessions/${unaskedSession.body.id as string}`)
+      .expect(204);
 
     const sessionAddress = `/api/chat/sessions/${session.body.id as string}`;
     const movedOut = await request(baseUrl).patch(sessionAddress).send({ projectId: null });
@@ -1265,6 +1293,62 @@ describe('Achilles API over a stub Hermes', () => {
         'utf8',
       ),
     ).toBe('5 Dec: oak worktops chosen.');
+  });
+
+  it('puts a job in a project, briefs its runs on it, and lets it use what the project may', async () => {
+    const asPlugin = { authorization: `Bearer ${API_KEY}` };
+    const jobAddress = '/api/schedule/jobs/aaaaaaaaaaaa';
+    const briefing = () =>
+      request(baseUrl)
+        .post('/api/projects/hooks/job-briefing')
+        .set(asPlugin)
+        .send({ jobId: 'aaaaaaaaaaaa' })
+        .expect(200);
+
+    await request(baseUrl)
+      .post('/api/projects')
+      .send({ name: 'Kitchen refit', instructions: 'Measure twice.' })
+      .expect(201);
+    await request(baseUrl).patch(jobAddress).send({ projectId: 'no-such-project' }).expect(404);
+    expect((await briefing()).body).toEqual({ instructions: null });
+
+    const placed = await request(baseUrl)
+      .patch(jobAddress)
+      .send({ projectId: 'kitchen-refit' })
+      .expect(200);
+
+    expect(placed.body.projectId).toBe('kitchen-refit');
+    expect((await request(baseUrl).get('/api/schedule/jobs').expect(200)).body).toMatchObject([
+      { id: 'aaaaaaaaaaaa', projectId: 'kitchen-refit' },
+    ]);
+    expect((await briefing()).body.instructions).toContain('Measure twice.');
+    await request(baseUrl)
+      .post('/api/projects/hooks/job-briefing')
+      .send({ jobId: 'aaaaaaaaaaaa' })
+      .expect(403);
+
+    const takenOut = await request(baseUrl).patch(jobAddress).send({ projectId: null }).expect(200);
+
+    expect(takenOut.body.projectId).toBeNull();
+
+    const projectChat = await request(baseUrl)
+      .post('/api/chat/sessions')
+      .send({ projectId: 'kitchen-refit' })
+      .expect(201);
+    const madeIn = (sessionId: string) =>
+      request(baseUrl)
+        .post('/api/projects/hooks/job-created')
+        .set(asPlugin)
+        .send({ jobId: 'aaaaaaaaaaaa', sessionId })
+        .expect(200);
+
+    expect((await madeIn('api_no_project')).body).toEqual({ projectId: null });
+    expect((await madeIn(projectChat.body.id as string)).body).toEqual({
+      projectId: 'kitchen-refit',
+    });
+    expect((await request(baseUrl).get('/api/schedule/jobs').expect(200)).body).toMatchObject([
+      { id: 'aaaaaaaaaaaa', projectId: 'kitchen-refit' },
+    ]);
   });
 
   it('deletes a chat once Hermes lets go of it, trying again while it is held', async () => {

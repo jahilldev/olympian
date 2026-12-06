@@ -12,6 +12,7 @@ import {
   ATTACHED_IMAGE_PATTERN,
   FILE_WRITING_TOOLS,
   type MessageImageSource,
+  JOB_PREAMBLE_PATTERN,
   STEER_NOTE_PATTERN,
   TOOL_DETAIL_ARGUMENTS,
   TOOL_DETAIL_LENGTH,
@@ -233,7 +234,8 @@ function messageText(content: HermesMessage['content']): string {
 /**
  * A user's message as they wrote it. Hermes keeps an attached image as a line naming where it
  * saved the file, with a caption line after it, and wraps a note added mid-reply in markers; this
- * server leaves a like line for each attached file. The message is shown without any of them;
+ * server leaves a like line for each attached file; a scheduled job's prompt follows what Hermes
+ * tells every job. The message is shown without any of them;
  * the images are counted and the files named, as the assistant sees their paths.
  */
 export function userMessage(row: HermesMessage): {
@@ -244,6 +246,7 @@ export function userMessage(row: HermesMessage): {
   const storedText = messageText(row.content);
   const steerNote = STEER_NOTE_PATTERN.exec(storedText);
   const writtenText = storedText
+    .replace(JOB_PREAMBLE_PATTERN, '')
     .replace(ATTACHED_IMAGE_PATTERN, '')
     .replace(ATTACHED_FILE_PATTERN, '');
 

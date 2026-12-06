@@ -8,7 +8,7 @@ export function Files() {
         <FileBrowser
           place={WORKSPACE_PLACE}
           rootLabel="Workspace"
-          emptyText="Nothing here yet. Files you send and files Achilles writes appear here."
+          emptyText="Nothing here yet. Files you send and files Olympian writes appear here."
         />
       </div>
     </div>

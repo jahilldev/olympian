@@ -70,6 +70,8 @@ export class ProjectsService {
         instructions: input.instructions ?? '',
         sessionIds: [],
         workSessionIds: [],
+        jobIds: [],
+        approvesUnasked: false,
         createdAt: new Date().toISOString(),
       },
     ]);
@@ -78,7 +80,7 @@ export class ProjectsService {
   }
 
   /**
-   * Changes a project's name, its instructions or its notes. The id and the folder stay as they
+   * Changes a project's name, its instructions, its notes or how its new chats start. The id and the folder stay as they
    * were made, so a rename breaks no path the assistant has written down.
    *
    * @throws NotFoundException when there is no such project.
@@ -178,6 +180,67 @@ export class ProjectsService {
     }
   }
 
+  /**
+   * Puts a scheduled job in a project, out of whichever held it; null takes it out of every
+   * project. From its next run it is told what the project's chats are told, and may use the
+   * connected services the project may.
+   *
+   * @throws NotFoundException when there is no such project.
+   */
+  async moveJob(jobId: string, id: string | null): Promise<void> {
+    if (id !== null) {
+      await this.stored(id);
+    }
+
+    await this.write(
+      (await this.read()).map((storedProject) => {
+        const otherJobIds = storedProject.jobIds.filter((heldId) => heldId !== jobId);
+
+        return {
+          ...storedProject,
+          jobIds: storedProject.id === id ? [...otherJobIds, jobId] : otherJobIds,
+        };
+      }),
+    );
+  }
+
+  /**
+   * Puts a job the assistant made in a chat into that chat's project, and says which. A job made
+   * in a chat that is in no project is left in none.
+   */
+  async placeJobWithSession(jobId: string, sessionId: string): Promise<string | null> {
+    const projectId = await this.sessionProject(sessionId);
+
+    if (projectId !== null) {
+      await this.moveJob(jobId, projectId);
+    }
+
+    return projectId;
+  }
+
+  /** Takes a deleted job out of whichever project held it. */
+  async forgetJob(jobId: string): Promise<void> {
+    if ((await this.jobProject(jobId)) !== null) {
+      await this.moveJob(jobId, null);
+    }
+  }
+
+  /** The project of every scheduled job that is in one, by job id. */
+  async jobProjects(): Promise<Map<string, string>> {
+    const storedProjects = await this.read();
+
+    return new Map(
+      storedProjects.flatMap((storedProject) =>
+        storedProject.jobIds.map((jobId): [string, string] => [jobId, storedProject.id]),
+      ),
+    );
+  }
+
+  /** The project a scheduled job is in; null for a job that is in none. */
+  async jobProject(jobId: string): Promise<string | null> {
+    return (await this.jobProjects()).get(jobId) ?? null;
+  }
+
   /** The project of every session that is in one, by session id. */
   async sessionProjects(): Promise<Map<string, string>> {
     const storedProjects = await this.read();
@@ -212,10 +275,18 @@ export class ProjectsService {
       [...candidate.sessionIds, ...candidate.workSessionIds].includes(sessionId),
     );
 
-    if (!storedProject) {
-      return null;
-    }
+    return storedProject ? this.instructions(storedProject) : null;
+  }
 
+  /** What a run of this scheduled job is told about its project; null for a job that is in none. */
+  async jobInstructions(jobId: string): Promise<string | null> {
+    const storedProjects = await this.read();
+    const storedProject = storedProjects.find((candidate) => candidate.jobIds.includes(jobId));
+
+    return storedProject ? this.instructions(storedProject) : null;
+  }
+
+  private async instructions(storedProject: StoredProject): Promise<string> {
     const folder = await this.files.list(projectFolder(storedProject.id)).catch(() => null);
 
     return projectInstructions({
@@ -253,6 +324,7 @@ export class ProjectsService {
       instructions: storedProject.instructions,
       folder: projectFolder(storedProject.id),
       chats: storedProject.sessionIds.length,
+      approvesUnasked: storedProject.approvesUnasked,
       createdAt: storedProject.createdAt,
     };
   }

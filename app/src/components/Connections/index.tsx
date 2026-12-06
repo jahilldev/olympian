@@ -22,7 +22,7 @@ export function Connections() {
       <div class="mx-auto flex max-w-2xl flex-col gap-4 py-6">
         <BackLink href="/settings" label="Settings" />
         <p class="text-sm text-muted">
-          Services Achilles can use as tools, each an MCP server at an address. A service can hold
+          Services Olympian can use as tools, each an MCP server at an address. A service can hold
           several accounts, and each account is used only where you say: in the projects you pick,
           or in chats outside any project. Connecting, switching or removing one restarts the
           assistant, which takes a few seconds.

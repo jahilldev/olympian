@@ -141,7 +141,7 @@ export const CHAT_SESSION_SOURCE = 'api_server';
 
 export const THINKING_TOOL_NAME = '_thinking';
 
-export const DEFAULT_NOTIFICATION_TITLE = 'Achilles replied';
+export const DEFAULT_NOTIFICATION_TITLE = 'Olympian replied';
 
 /** The argument that says most about a tool call, looked for in this order. */
 export const TOOL_DETAIL_ARGUMENTS = [
@@ -161,6 +161,13 @@ export const TOOL_DETAIL_LENGTH = 140;
 export const ATTACHED_IMAGE_PATTERN = /\n*\[Image attached at: ([^\]\n]+)\](?:\n\[[^\]\n]*\])?/g;
 
 /** A note steered into a run, as Hermes stores it: wrapped in markers that explain it to the model. */
+/**
+ * What Hermes puts before a scheduled job's prompt in the run's session: how a job must reply,
+ * then the time of the run. It is Hermes' word to the model, not anything the person wrote.
+ */
+export const JOB_PREAMBLE_PATTERN =
+  /^\[IMPORTANT: You are running as a scheduled cron job\.[\s\S]*?\[CURRENT RUN TIME:[^\]]*\]\s*/;
+
 export const STEER_NOTE_PATTERN =
   /^\[OUT-OF-BAND USER MESSAGE[^\]]*\]\n([\s\S]*?)\n\[\/OUT-OF-BAND USER MESSAGE\]\s*$/;
 
@@ -175,7 +182,7 @@ export const LONG_RUN_NOTICE_MS = 2 * 60_000;
 
 export const LONG_RUN_NOTICE_BODY = 'Still working on this.';
 
-export const APPROVAL_NOTICE_TITLE = 'Achilles needs your permission';
+export const APPROVAL_NOTICE_TITLE = 'Olympian needs your permission';
 
 export const APPROVAL_FALLBACK_DESCRIPTION = 'Run a command that needs your permission';
 

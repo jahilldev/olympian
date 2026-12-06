@@ -5,7 +5,7 @@ import { useCopied } from '../../hooks/use-copied';
 import { useReadAloud } from '../../hooks/use-read-aloud';
 import { useStickToBottom } from '../../hooks/use-stick-to-bottom';
 import { MAKING_ROOM_LABEL } from '../../model';
-import type { Location, Message, ModelChoice, SharedOpening, Voice } from '../../model';
+import type { Location, Message, ModelChoice, SharedOpening, Voice, WatchedRun } from '../../model';
 import { conversationTurns, isStored, turnsBeforeRun } from '../../utility/conversation';
 import { compactSession, messageImageUrl } from '../../service';
 import { contextUse } from '../../utility/context';
@@ -14,6 +14,7 @@ import { DraftBubble } from '../DraftBubble';
 import { MessageBubble } from '../MessageBubble';
 import { ReplyBubble } from '../ReplyBubble';
 import { Welcome } from '../Welcome';
+import { WatchedRunNote } from './WatchedRunNote';
 
 interface ConversationProps {
   sessionId: string | null;
@@ -31,6 +32,8 @@ interface ConversationProps {
   /** Whether this chat approves what the assistant asks to do by itself. */
   approvesUnasked: boolean;
   onApprovesUnasked: (sessionId: string, approvesUnasked: boolean) => void;
+  /** The scheduled job whose run this session is; null for a chat. A run is read, not written to. */
+  watchedRun: WatchedRun | null;
   voice: Voice;
   locate: () => Promise<Location | null>;
   opening: SharedOpening | null;
@@ -54,6 +57,7 @@ export function Conversation(props: ConversationProps) {
     projectId: props.openingProject?.id ?? null,
     model,
     approvesUnasked: approval.approvesUnasked,
+    watching: props.watchedRun?.running ?? false,
     locate,
     onCreated: useCallback(
       (createdId: string) => {
@@ -133,7 +137,7 @@ export function Conversation(props: ConversationProps) {
                   message={turn.message}
                   imageUrls={imageUrls(turn.message)}
                   onEdit={
-                    !running && isStored(turn.message)
+                    !running && !props.watchedRun && isStored(turn.message)
                       ? () => void conversation.startEdit(turn.message)
                       : undefined
                   }
@@ -151,7 +155,7 @@ export function Conversation(props: ConversationProps) {
                       : undefined
                   }
                   onRetry={
-                    !running && isStored(turn.answer)
+                    !running && !props.watchedRun && isStored(turn.answer)
                       ? () => void conversation.retry(turn.answer)
                       : undefined
                   }
@@ -180,26 +184,30 @@ export function Conversation(props: ConversationProps) {
       <div class="pb-safe px-3">
         <div class="mx-auto max-w-3xl pb-3">
           {error && <p class="px-2 pb-2 text-sm text-danger">{error}</p>}
-          <Composer
-            running={running}
-            context={contextUse(conversation.messages, {
-              limitTokens: props.contextLimit,
-              compacting: props.compacting,
-              running,
-            })}
-            onCompact={(thorough) => sessionId && void compactSession(sessionId, thorough)}
-            approvesUnasked={approval.approvesUnasked}
-            onToggleApprovesUnasked={approval.toggle}
-            opening={opening}
-            onOpeningTaken={onOpeningTaken}
-            editing={conversation.editing}
-            onCancelEdit={conversation.cancelEdit}
-            modelChoice={modelChoice}
-            transcribeOnServer={voice.transcription}
-            onSend={send}
-            onSteer={steer}
-            onStop={stop}
-          />
+          {props.watchedRun ? (
+            <WatchedRunNote run={props.watchedRun} />
+          ) : (
+            <Composer
+              running={running}
+              context={contextUse(conversation.messages, {
+                limitTokens: props.contextLimit,
+                compacting: props.compacting,
+                running,
+              })}
+              onCompact={(thorough) => sessionId && void compactSession(sessionId, thorough)}
+              approvesUnasked={approval.approvesUnasked}
+              onToggleApprovesUnasked={approval.toggle}
+              opening={opening}
+              onOpeningTaken={onOpeningTaken}
+              editing={conversation.editing}
+              onCancelEdit={conversation.cancelEdit}
+              modelChoice={modelChoice}
+              transcribeOnServer={voice.transcription}
+              onSend={send}
+              onSteer={steer}
+              onStop={stop}
+            />
+          )}
         </div>
       </div>
     </div>

@@ -11,6 +11,7 @@ import {
 } from '../../model';
 import { handoverChoices, isUnfinished, runStep } from '../../utility/flows';
 import { Icon } from '../Icon';
+import { ProjectSelect } from '../ProjectSelect';
 import { EndingCard } from './EndingCard';
 import { RunBanner } from './RunBanner';
 import { RunHistory } from './RunHistory';
@@ -65,22 +66,11 @@ export function FlowEditor(props: FlowEditorProps) {
             aria-label="Flow name"
             onInput={(event) => editor.setName(event.currentTarget.value)}
           />
-          <label class="flex items-center gap-2 px-1 text-sm text-muted">
-            <Icon name="folder" class="size-4 shrink-0" />
-            <select
-              class="focus-ring min-w-0 rounded-md bg-transparent py-1 text-sm text-ink"
-              aria-label="Project"
-              value={draft.projectId ?? ''}
-              onChange={(event) => editor.setProject(event.currentTarget.value || null)}
-            >
-              <option value="">No project</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <ProjectSelect
+            projects={projects}
+            projectId={draft.projectId}
+            onChange={editor.setProject}
+          />
         </div>
         {shownRun && (
           <RunBanner

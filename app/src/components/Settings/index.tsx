@@ -44,13 +44,13 @@ export function Settings(props: SettingsProps) {
           href="/settings/character"
           icon="person"
           title="Character"
-          description="How Achilles is told to be"
+          description="How Olympian is told to be"
         />
         <SettingsLink
           href="/settings/memory"
           icon="book"
           title="Memory"
-          description="What Achilles remembers between chats"
+          description="What Olympian remembers between chats"
         />
         <SettingsLink
           href="/settings/skills"

@@ -64,7 +64,7 @@ export function SignInPanel({ signIn, onRedirect, onClose }: SignInPanelProps) {
       )}
       <p class="text-sm text-muted">
         Allow it there, then come back: this page notices by itself. On a phone the last page will
-        not load, because it is sent to the computer Achilles runs on. Copy that page's address and
+        not load, because it is sent to the computer Olympian runs on. Copy that page's address and
         paste it here.
       </p>
       <form

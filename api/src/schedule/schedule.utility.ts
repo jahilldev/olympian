@@ -13,6 +13,10 @@ import {
   type WatchOutcome,
 } from './schedule.model.js';
 
+/**
+ * A job as Hermes holds it. Hermes knows nothing of projects, nor which session a job's run is
+ * written in, so the service says both.
+ */
 export function toJob(hermesJob: HermesJob): Job {
   return {
     id: hermesJob.id,
@@ -30,6 +34,8 @@ export function toJob(hermesJob: HermesJob): Job {
     model: hermesJob.model || null,
     running: hermesJob.live_execution?.status === RUNNING_EXECUTION_STATUS,
     watch: watchSubject(hermesJob.prompt ?? ''),
+    projectId: null,
+    runSessionId: null,
   };
 }
 

@@ -176,7 +176,7 @@ export function Composer(props: ComposerProps) {
           ref={textarea}
           class="max-h-[200px] min-h-[48px] min-w-0 flex-1 resize-none overflow-y-hidden bg-transparent py-1.5 pr-2 pl-1 text-[15px] leading-6 outline-none placeholder:text-muted"
           rows={2}
-          placeholder={running ? 'Add a note while Achilles works' : 'Ask Achilles'}
+          placeholder={running ? 'Add a note while Olympian works' : 'Ask Olympian'}
           aria-label="Message"
           value={text}
           onInput={(event) => {

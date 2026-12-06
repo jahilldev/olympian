@@ -234,17 +234,15 @@ export class ChatService {
    *   created nothing it could name.
    */
   async createSession(input: SessionCreateInput): Promise<Session> {
-    if (input.projectId) {
-      await this.projects.get(input.projectId);
-    }
-
+    const project = input.projectId ? await this.projects.get(input.projectId) : null;
+    const approvesUnasked = input.approvesUnasked ?? project?.approvesUnasked ?? false;
     const sessionId = await this.sessionWrite.create(input.title);
 
     if (sessionId && input.projectId) {
       await this.projects.addSession(input.projectId, sessionId);
     }
 
-    if (sessionId && input.approvesUnasked) {
+    if (sessionId && approvesUnasked) {
       await this.setApprovesUnasked(sessionId, true);
     }
 

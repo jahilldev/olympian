@@ -324,14 +324,18 @@ export interface BrowsePlace {
   rootPath: string;
 }
 
-export type ProjectTab = 'chats' | 'flows' | 'files' | 'notes' | 'instructions';
+export type ProjectTab =
+  'chats' | 'flows' | 'schedule' | 'files' | 'notes' | 'instructions' | 'settings';
 
-export const PROJECT_TABS: { tab: ProjectTab; label: string }[] = [
-  { tab: 'chats', label: 'Chats' },
-  { tab: 'flows', label: 'Flows' },
-  { tab: 'files', label: 'Files' },
-  { tab: 'notes', label: 'Notes' },
-  { tab: 'instructions', label: 'Instructions' },
+/** A project's pages. A phone has no room for them all in a row, so some are kept behind a menu there. */
+export const PROJECT_TABS: { tab: ProjectTab; label: string; inPhoneMenu: boolean }[] = [
+  { tab: 'chats', label: 'Chats', inPhoneMenu: false },
+  { tab: 'flows', label: 'Flows', inPhoneMenu: false },
+  { tab: 'schedule', label: 'Schedule', inPhoneMenu: false },
+  { tab: 'files', label: 'Files', inPhoneMenu: false },
+  { tab: 'notes', label: 'Notes', inPhoneMenu: true },
+  { tab: 'instructions', label: 'Instructions', inPhoneMenu: true },
+  { tab: 'settings', label: 'Settings', inPhoneMenu: true },
 ];
 
 export const PROJECT_NAME_MAX_LENGTH = 60;
@@ -636,7 +640,7 @@ export const MEMORY_COPY: Record<MemoryStoreName, { title: string; description: 
   user: { title: 'About you', description: 'Who you are and how you like things done.' },
   notes: {
     title: 'Notes',
-    description: 'What Achilles has learnt about its work and this machine.',
+    description: 'What Olympian has learnt about its work and this machine.',
   },
 };
 
@@ -691,6 +695,16 @@ export const RECORDING_SAMPLE_RATE = 16_000;
 export const MAX_RECORDING_MS = 120_000;
 
 /** The edges of the button a menu opens beside, as the browser measures them. */
+/** The scheduled job whose run a session is, when a session is opened to watch one. */
+export interface WatchedRun {
+  jobId: string;
+  jobName: string;
+  running: boolean;
+}
+
+/** How often a run that is being watched is read again while it goes on. */
+export const WATCHED_RUN_POLL_INTERVAL_MS = 3000;
+
 export type MenuEdge = 'left' | 'right';
 
 export interface MenuAnchor {

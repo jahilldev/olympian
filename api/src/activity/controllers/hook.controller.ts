@@ -4,7 +4,7 @@ import { HermesPluginGuard } from '../../hermes/hermes.guard.js';
 import { JobToolDto } from '../activity.dto.js';
 import { ActivityService } from '../activity.service.js';
 
-/** What the Achilles plugin reports from inside Hermes, where scheduled tasks run. */
+/** What the Olympian plugin reports from inside Hermes, where scheduled tasks run. */
 @Controller('api/activity/hooks')
 @UseGuards(HermesPluginGuard)
 @ApiExcludeController()

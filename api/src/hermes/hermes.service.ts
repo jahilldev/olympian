@@ -16,7 +16,7 @@ import {
 } from './hermes.model.js';
 import { hermesErrorMessage, hermesUrl } from './hermes.utility.js';
 
-/** The one door to Hermes: its gateway's API server, and the Achilles plugin's commands for what that API lacks. */
+/** The one door to Hermes: its gateway's API server, and the Olympian plugin's commands for what that API lacks. */
 @Injectable()
 export class HermesService {
   constructor(private readonly config: HermesConfig) {}
@@ -87,7 +87,7 @@ export class HermesService {
   }
 
   /**
-   * Runs one of the Achilles plugin's commands (`hermes -p achilles achilles …`) and returns the
+   * Runs one of the Olympian plugin's commands (`hermes -p achilles achilles …`) and returns the
    * JSON it prints. The plugin prints its JSON whether or not it succeeded, so a refusal comes
    * back as `{ error }` for the caller to read.
    *

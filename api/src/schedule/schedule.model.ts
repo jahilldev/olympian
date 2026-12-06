@@ -5,6 +5,7 @@ import type {
   jobRunSchema,
   jobSchema,
   jobUpdateSchema,
+  runStartedSchema,
   watchCreateSchema,
 } from './schedule.schema.js';
 
@@ -12,10 +13,15 @@ export type JobCreateInput = z.infer<typeof jobCreateSchema>;
 
 export type JobUpdateInput = z.infer<typeof jobUpdateSchema>;
 
-/** What Hermes' own API takes of a job: everything but the model that runs it. */
-export type JobFields = Omit<JobCreateInput, 'model'>;
+/** What Hermes' own API takes of a job: everything but the model that runs it and its project. */
+export type JobFields = Omit<JobCreateInput, 'model' | 'projectId'>;
+
+/** What is kept of a job outside Hermes: the model that runs it, and the project it works in. */
+export type JobPlacing = Pick<JobCreateInput, 'model' | 'projectId'>;
 
 export type WatchCreateInput = z.infer<typeof watchCreateSchema>;
+
+export type RunStartedInput = z.infer<typeof runStartedSchema>;
 
 export type Job = z.infer<typeof jobSchema>;
 
@@ -34,6 +40,9 @@ export const JOB_DELIVERY = 'local';
 
 /** Under the Hermes profile directory: `cron/output/<job id>/<YYYY-MM-DD_HH-MM-SS>.md`. */
 export const JOB_OUTPUT_PATH = ['cron', 'output'];
+
+/** The session each job's latest run is written in, by job: Hermes keeps the session and not whose it is. */
+export const RUN_SESSIONS_FILE = 'job-sessions.json';
 
 export const JOB_ID_PATTERN = /^[a-f0-9]{12}$/;
 

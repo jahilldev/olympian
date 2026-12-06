@@ -308,8 +308,8 @@ export class ConnectionsService {
   }
 
   /**
-   * Says whether a tool may be used in the chat reaching for it. A connected service's tool is
-   * allowed only where its connection is: in the chat's project, or outside any project. One
+   * Says whether a tool may be used in the chat or the scheduled job reaching for it. A connected
+   * service's tool is allowed only where its connection is: in that project, or outside any. One
    * that is refused is noted in the activity log. The assistant's own tools are not this
    * server's to refuse.
    */
@@ -321,7 +321,9 @@ export class ConnectionsService {
       return { allowed: true, message: null };
     }
 
-    const projectId = await this.projects.sessionProject(input.sessionId);
+    const projectId = input.jobId
+      ? await this.projects.jobProject(input.jobId)
+      : await this.projects.sessionProject(input.sessionId);
 
     if (mayUse(connection.usedIn, projectId)) {
       return { allowed: true, message: null };

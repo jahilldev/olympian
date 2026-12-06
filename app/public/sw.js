@@ -1,4 +1,7 @@
-const CACHE = 'achilles-v4';
+const CACHE = 'olympian-v1';
+// Kept out of the cache: a browser reads it when the app is installed, and a kept copy would
+// install the app under a name it no longer has.
+const MANIFEST_PATH = '/manifest.webmanifest';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.add('/')));
@@ -24,7 +27,8 @@ self.addEventListener('fetch', (event) => {
   if (
     request.method !== 'GET' ||
     url.origin !== self.location.origin ||
-    url.pathname.startsWith('/api/')
+    url.pathname.startsWith('/api/') ||
+    url.pathname === MANIFEST_PATH
   ) {
     return;
   }
@@ -56,7 +60,7 @@ self.addEventListener('push', (event) => {
   const notification = event.data?.json() ?? {};
 
   event.waitUntil(
-    self.registration.showNotification(notification.title ?? 'Achilles', {
+    self.registration.showNotification(notification.title ?? 'Olympian', {
       body: notification.body ?? '',
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',

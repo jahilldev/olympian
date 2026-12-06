@@ -29,6 +29,16 @@ export interface ProjectBriefing {
   notesPath: string;
 }
 
+/** What a scheduled job's run is told about its project; null for a job that is in none. */
+export interface JobBriefing {
+  instructions: string | null;
+}
+
+/** Where a job the assistant made in a chat was put: the chat's project, or none. */
+export interface JobPlace {
+  projectId: string | null;
+}
+
 export const PROJECTS_FILE = 'projects.json';
 
 /** The workspace folder that holds one folder per project. */

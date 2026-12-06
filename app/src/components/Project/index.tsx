@@ -9,11 +9,14 @@ import type {
   SessionChanges,
 } from '../../model';
 import { projectFlows } from '../../utility/flows';
+import { projectJobs } from '../../utility/schedule';
 import { newChatAddress, projectAddress, projectSessions } from '../../utility/projects';
 import { FileBrowser } from '../FileBrowser';
 import { Flows } from '../Flows';
 import { Icon } from '../Icon';
+import { Schedule } from '../Schedule';
 import { ProjectChats } from './ProjectChats';
+import { ProjectInstructions } from './ProjectInstructions';
 import { ProjectNotes } from './ProjectNotes';
 import { ProjectSettings } from './ProjectSettings';
 import { ProjectTabs } from './ProjectTabs';
@@ -28,6 +31,10 @@ interface ProjectProps {
   flows: Flow[] | null;
   jobs: Job[];
   flowsError: string | null;
+  jobsError: string | null;
+  onPauseJob: (jobId: string) => void;
+  onResumeJob: (jobId: string) => void;
+  onRunJob: (jobId: string) => void;
   onRunFlow: (flowId: string) => void;
   onStopFlow: (flowId: string, runId: string) => void;
   onUpdateSession: (sessionId: string, changes: SessionChanges) => void;
@@ -107,16 +114,35 @@ export function Project(props: ProjectProps) {
                 onSave={() => void state.saveNotes()}
               />
             )}
+            {activeTab === 'schedule' && (
+              <Schedule
+                jobs={projectJobs(props.jobs, project.id)}
+                projectId={project.id}
+                error={props.jobsError}
+                onPause={props.onPauseJob}
+                onResume={props.onResumeJob}
+                onRunNow={props.onRunJob}
+              />
+            )}
             {activeTab === 'instructions' && (
+              <ProjectInstructions
+                instructions={state.instructions}
+                unsaved={state.instructionsUnsaved}
+                saving={state.saving}
+                onInstructions={state.setInstructions}
+                onSave={() => void state.saveInstructions()}
+              />
+            )}
+            {activeTab === 'settings' && (
               <ProjectSettings
                 name={state.name}
-                instructions={state.instructions}
-                unsaved={state.settingsUnsaved}
+                unsaved={state.nameUnsaved}
                 saving={state.saving}
+                approvesUnasked={project.approvesUnasked}
                 confirmingDelete={state.confirmingDelete}
                 onName={state.setName}
-                onInstructions={state.setInstructions}
-                onSave={() => void state.saveSettings()}
+                onSave={() => void state.saveName()}
+                onToggleApprovesUnasked={() => void state.toggleApprovesUnasked()}
                 onConfirmDelete={state.setConfirmingDelete}
                 onDelete={async () => (await state.remove()) && navigate('/')}
               />
