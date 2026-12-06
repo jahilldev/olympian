@@ -71,7 +71,10 @@ export function Conversation(props: ConversationProps) {
       ? document.getElementById(location.hash.slice(1))
       : null;
 
-    if (found) {
+    if (empty) {
+      // A chat with nothing in it shows its welcome from the top, on a screen too short for it too.
+      stick.toStart();
+    } else if (found) {
       stick.letGo();
       found.scrollIntoView({ block: 'center' });
       // Taken once: later messages in this chat scroll to the end as usual.
@@ -83,7 +86,7 @@ export function Conversation(props: ConversationProps) {
     }
 
     openedSessionId.current = sessionId;
-  }, [sessionId, messages, steers.length, stick]);
+  }, [sessionId, messages, steers.length, stick, empty]);
 
   return (
     <div class="flex min-h-0 flex-1 flex-col">

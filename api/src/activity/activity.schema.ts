@@ -18,6 +18,11 @@ export const activityEntrySchema = z.object({
   detail: z.string().nullable().describe('What it was given, or the command itself'),
   approval: approvalChoiceSchema.nullable().describe('How it was answered, when it asked first'),
   outcome: z.enum(['started', 'completed', 'failed', 'denied']),
+  error: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe('Why it failed, in the words of what refused it, when that is known'),
 });
 
 export const activitySchema = z.object({
@@ -33,4 +38,6 @@ export const jobToolSchema = z.object({
   toolName: z.string().min(1).max(300),
   detail: z.string().max(4000).nullable().describe('What the tool was given'),
   failed: z.boolean(),
+  error: z.string().max(2000).nullable().default(null).describe('Why it failed, when it did'),
+  runId: z.string().max(200).default('').describe('Which run of the task it was'),
 });

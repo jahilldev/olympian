@@ -1006,7 +1006,7 @@ describe('Achilles API over a stub Hermes', () => {
     await request(baseUrl)
       .post('/api/activity/hooks/job-tool')
       .set('Authorization', `Bearer ${API_KEY}`)
-      .send({ ...used, failed: true })
+      .send({ ...used, failed: true, error: 'Not approved.', runId: 'run-1' })
       .expect(204);
 
     const { entries } = (await request(baseUrl).get('/api/activity').expect(200)).body;
@@ -1021,6 +1021,7 @@ describe('Achilles API over a stub Hermes', () => {
         detail: '{"text":"milk"}',
         approval: null,
         outcome: 'failed',
+        error: 'Not approved.',
       },
     ]);
   });

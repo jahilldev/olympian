@@ -24,3 +24,14 @@ export function answeredOutcome(
 ): ActivityEntry['outcome'] {
   return choice === 'deny' ? 'denied' : outcome;
 }
+
+/** What the phone is told when a scheduled task could not use a service. */
+export function blockedToolNotice(
+  blocked: { service: string; action: string; error: string | null },
+  jobName: string | null,
+): { title: string; body: string } {
+  return {
+    title: `${jobName ?? 'A scheduled task'} could not use ${blocked.service}`,
+    body: blocked.error ?? `${blocked.action} failed.`,
+  };
+}

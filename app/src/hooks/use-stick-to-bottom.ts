@@ -50,5 +50,14 @@ export function useStickToBottom<Scroller extends HTMLElement>() {
     atEnd.current = false;
   }, []);
 
-  return { scroller, content, onScroll, toEnd, letGo };
+  /** Shows the top and stops following: for a page with nothing yet to follow. */
+  const toStart = useCallback(() => {
+    atEnd.current = false;
+
+    if (scroller.current) {
+      scroller.current.scrollTop = 0;
+    }
+  }, []);
+
+  return { scroller, content, onScroll, toEnd, toStart, letGo };
 }

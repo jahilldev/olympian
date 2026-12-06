@@ -8,7 +8,7 @@ interface WelcomeProps {
 
 export function Welcome({ projectName, onPick }: WelcomeProps) {
   return (
-    <div class="mx-auto flex h-full max-w-md flex-col items-center justify-center gap-6 px-2 text-center">
+    <div class="mx-auto flex min-h-full max-w-md flex-col items-center justify-center gap-6 px-2 py-6 text-center">
       <img src="/icons/icon.svg" alt="" class="size-20 drop-shadow-lg" />
       <div class="flex flex-col gap-1.5">
         <h1 class="font-display text-3xl tracking-tight">What can I do for you?</h1>

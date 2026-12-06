@@ -34,6 +34,7 @@ FLOW_TOOLSET = "achilles"
 SERVICE_TOOL_PREFIX = "mcp__"
 JOB_TASK_PREFIX = "cron:"
 JOB_TOOL_DETAIL_LENGTH = 400
+JOB_TOOL_ERROR_LENGTH = 1000
 # The server takes no more than this for what a flow is started with.
 FLOW_INPUT_LIMIT = 12000
 HOLD_POLL_SECONDS = 5
@@ -65,7 +66,8 @@ def _hold_job_for_chats(platform: str = "", **_request) -> None:
         time.sleep(HOLD_POLL_SECONDS)
 
 
-def _note_job_tool(tool_name: str = "", args=None, task_id: str = "", status: str = "", **_call) -> None:
+def _note_job_tool(tool_name: str = "", args=None, task_id: str = "", status: str = "",
+                   error_message: str | None = None, **_call) -> None:
     """Tells Achilles what a scheduled run did with a connected service. Hermes gives a run's
     tools the task id `cron:<job>:<execution>`, whatever its session is called; a chat's tools
     reach Achilles through the reply it is following."""
@@ -78,7 +80,8 @@ def _note_job_tool(tool_name: str = "", args=None, task_id: str = "", status: st
             data=json.dumps({
                 "jobId": task_id.split(":")[1], "toolName": tool_name,
                 "detail": json.dumps(args or {}, default=str)[:JOB_TOOL_DETAIL_LENGTH],
-                "failed": status == "error"}).encode(),
+                "failed": status == "error", "runId": task_id.split(":")[-1],
+                "error": str(error_message)[:JOB_TOOL_ERROR_LENGTH] if error_message else None}).encode(),
             headers={"content-type": "application/json",
                      "authorization": f"Bearer {os.environ.get('API_SERVER_KEY', '')}"})
         urllib.request.urlopen(request, timeout=3).close()

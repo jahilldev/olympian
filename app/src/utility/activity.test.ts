@@ -13,6 +13,7 @@ function entry(overrides: Partial<ActivityEntry>): ActivityEntry {
     detail: 'buy milk',
     approval: null,
     outcome: 'completed',
+    error: null,
     ...overrides,
   };
 }

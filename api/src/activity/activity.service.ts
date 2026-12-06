@@ -4,9 +4,12 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { ApprovalChoice } from '../chat/chat.model.js';
 import { parseSchema } from '../common/schema.utility.js';
+import { NotifyService } from '../notify/notify.service.js';
+import { ScheduleService } from '../schedule/schedule.service.js';
 import { ActivityConfig } from './activity.config.js';
 import {
   ACTIVITY_DETAIL_LENGTH,
+  ACTIVITY_ERROR_LENGTH,
   COMMAND_ACTION,
   type Activity,
   type ActivityEntry,
@@ -14,7 +17,12 @@ import {
   type ToolUse,
 } from './activity.model.js';
 import { storedActivitySchema } from './activity.schema.js';
-import { answeredOutcome, connectionTool, withEntry } from './activity.utility.js';
+import {
+  answeredOutcome,
+  blockedToolNotice,
+  connectionTool,
+  withEntry,
+} from './activity.utility.js';
 
 /**
  * A record of what was done outside the sandbox: each use of a connected service, by a chat or
@@ -28,7 +36,14 @@ export class ActivityService {
   /** The use each chat's reply is in the middle of, by chat: the entry an answer belongs to. */
   private readonly openEntryIds = new Map<string, string>();
 
-  constructor(private readonly config: ActivityConfig) {}
+  /** The run of each task the phone was last told about, by task: a run that tries again tells it once. */
+  private readonly noticedRunIds = new Map<string, string>();
+
+  constructor(
+    private readonly config: ActivityConfig,
+    private readonly notify: NotifyService,
+    private readonly schedule: ScheduleService,
+  ) {}
 
   async read(): Promise<Activity> {
     return { entries: (await this.readEntries()).toReversed() };
@@ -50,6 +65,7 @@ export class ActivityService {
         detail: toolUse.preview,
         approval: null,
         outcome: 'started',
+        error: null,
       });
 
       this.openEntryIds.set(sessionId, entry.id);
@@ -70,7 +86,9 @@ export class ActivityService {
 
   /**
    * Notes a connected service's tool a scheduled task used. A task runs inside Hermes, where
-   * this server sees nothing, so the plugin reports each one once it has returned.
+   * this server sees nothing, so the plugin reports each one once it has returned. One that
+   * failed is told to the phone, once for a run: nobody is there to see a task be refused, and a
+   * service that asks first refuses every change a task tries.
    */
   async noteJobTool(input: JobToolInput): Promise<void> {
     const tool = connectionTool(input.toolName);
@@ -86,6 +104,23 @@ export class ActivityService {
       detail: input.detail,
       approval: null,
       outcome: input.failed ? 'failed' : 'completed',
+      error: input.error?.slice(0, ACTIVITY_ERROR_LENGTH) ?? null,
+    });
+
+    if (!input.failed || this.noticedRunIds.get(input.jobId) === input.runId) {
+      return;
+    }
+
+    this.noticedRunIds.set(input.jobId, input.runId);
+
+    const jobs = await this.schedule.listJobs().catch(() => []);
+
+    await this.notify.send({
+      ...blockedToolNotice(
+        { ...tool, error: input.error },
+        jobs.find((job) => job.id === input.jobId)?.name ?? null,
+      ),
+      path: '/settings/activity',
     });
   }
 
@@ -117,6 +152,7 @@ export class ActivityService {
       detail: asked.command ?? asked.description,
       approval: choice,
       outcome: answeredOutcome(choice, 'completed'),
+      error: null,
     });
   }
 

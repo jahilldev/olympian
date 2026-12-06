@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ACTIVITY_LIMIT, type ActivityEntry } from './activity.model.js';
-import { answeredOutcome, connectionTool, withEntry } from './activity.utility.js';
+import {
+  answeredOutcome,
+  blockedToolNotice,
+  connectionTool,
+  withEntry,
+} from './activity.utility.js';
 
 const entry: ActivityEntry = {
   id: 'a',
@@ -12,6 +17,7 @@ const entry: ActivityEntry = {
   detail: 'buy milk',
   approval: null,
   outcome: 'started',
+  error: null,
 };
 
 describe('connectionTool', () => {
@@ -46,5 +52,20 @@ describe('answeredOutcome', () => {
   it('is refused on a deny, and otherwise as it was', () => {
     expect(answeredOutcome('deny', 'started')).toBe('denied');
     expect(answeredOutcome('once', 'started')).toBe('started');
+  });
+});
+
+describe('blockedToolNotice', () => {
+  const blocked = { service: 'notebook', action: 'add_note', error: 'Not approved.' };
+
+  it('names the task and gives the reason, or says what failed when none was given', () => {
+    expect(blockedToolNotice(blocked, 'Morning brief')).toEqual({
+      title: 'Morning brief could not use notebook',
+      body: 'Not approved.',
+    });
+    expect(blockedToolNotice({ ...blocked, error: null }, null)).toEqual({
+      title: 'A scheduled task could not use notebook',
+      body: 'add_note failed.',
+    });
   });
 });

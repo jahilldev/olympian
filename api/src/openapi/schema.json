@@ -505,6 +505,312 @@
         ]
       }
     },
+    "/api/schedule/jobs": {
+      "get": {
+        "operationId": "ScheduleAppController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      },
+      "post": {
+        "operationId": "ScheduleAppController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      }
+    },
+    "/api/schedule/jobs/watch": {
+      "post": {
+        "operationId": "ScheduleAppController_createWatch",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      }
+    },
+    "/api/schedule/jobs/{jobId}": {
+      "patch": {
+        "operationId": "ScheduleAppController_update",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      },
+      "delete": {
+        "operationId": "ScheduleAppController_remove",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      }
+    },
+    "/api/schedule/jobs/{jobId}/pause": {
+      "post": {
+        "operationId": "ScheduleAppController_pause",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      }
+    },
+    "/api/schedule/jobs/{jobId}/resume": {
+      "post": {
+        "operationId": "ScheduleAppController_resume",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      }
+    },
+    "/api/schedule/jobs/{jobId}/run": {
+      "post": {
+        "operationId": "ScheduleAppController_runNow",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      }
+    },
+    "/api/schedule/jobs/{jobId}/runs": {
+      "get": {
+        "operationId": "ScheduleAppController_runs",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobRunDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      }
+    },
+    "/api/schedule/jobs/{jobId}/runs/{ranAt}/file": {
+      "post": {
+        "operationId": "ScheduleAppController_keepRun",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ranAt",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileEntryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ScheduleApp"
+        ]
+      }
+    },
     "/api/files": {
       "get": {
         "operationId": "FilesAppController_list",
@@ -951,312 +1257,6 @@
         },
         "tags": [
           "ProjectsApp"
-        ]
-      }
-    },
-    "/api/schedule/jobs": {
-      "get": {
-        "operationId": "ScheduleAppController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/JobDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ScheduleApp"
-        ]
-      },
-      "post": {
-        "operationId": "ScheduleAppController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/JobCreateDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ScheduleApp"
-        ]
-      }
-    },
-    "/api/schedule/jobs/watch": {
-      "post": {
-        "operationId": "ScheduleAppController_createWatch",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WatchCreateDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ScheduleApp"
-        ]
-      }
-    },
-    "/api/schedule/jobs/{jobId}": {
-      "patch": {
-        "operationId": "ScheduleAppController_update",
-        "parameters": [
-          {
-            "name": "jobId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/JobUpdateDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ScheduleApp"
-        ]
-      },
-      "delete": {
-        "operationId": "ScheduleAppController_remove",
-        "parameters": [
-          {
-            "name": "jobId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "ScheduleApp"
-        ]
-      }
-    },
-    "/api/schedule/jobs/{jobId}/pause": {
-      "post": {
-        "operationId": "ScheduleAppController_pause",
-        "parameters": [
-          {
-            "name": "jobId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ScheduleApp"
-        ]
-      }
-    },
-    "/api/schedule/jobs/{jobId}/resume": {
-      "post": {
-        "operationId": "ScheduleAppController_resume",
-        "parameters": [
-          {
-            "name": "jobId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ScheduleApp"
-        ]
-      }
-    },
-    "/api/schedule/jobs/{jobId}/run": {
-      "post": {
-        "operationId": "ScheduleAppController_runNow",
-        "parameters": [
-          {
-            "name": "jobId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ScheduleApp"
-        ]
-      }
-    },
-    "/api/schedule/jobs/{jobId}/runs": {
-      "get": {
-        "operationId": "ScheduleAppController_runs",
-        "parameters": [
-          {
-            "name": "jobId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/JobRunDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ScheduleApp"
-        ]
-      }
-    },
-    "/api/schedule/jobs/{jobId}/runs/{ranAt}/file": {
-      "post": {
-        "operationId": "ScheduleAppController_keepRun",
-        "parameters": [
-          {
-            "name": "jobId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "ranAt",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FileEntryDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ScheduleApp"
         ]
       }
     },
@@ -2649,6 +2649,12 @@
                     "failed",
                     "denied"
                   ]
+                },
+                "error": {
+                  "default": null,
+                  "description": "Why it failed, in the words of what refused it, when that is known",
+                  "type": "string",
+                  "nullable": true
                 }
               },
               "required": [
@@ -2667,6 +2673,266 @@
         },
         "required": [
           "entries"
+        ]
+      },
+      "JobDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "schedule": {
+            "type": "string",
+            "description": "The schedule as Hermes reads it back"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "nextRunAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastRunAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastStatus": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastError": {
+            "type": "string",
+            "nullable": true
+          },
+          "repeat": {
+            "description": "How many runs the job stops after; null runs for good",
+            "type": "number",
+            "nullable": true
+          },
+          "runsCompleted": {
+            "type": "number"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "model": {
+            "description": "The model that runs it; null for the default",
+            "type": "string",
+            "nullable": true
+          },
+          "running": {
+            "type": "boolean",
+            "description": "Whether a run of the job is under way now"
+          },
+          "watch": {
+            "description": "What the job watches for changes; null for a task that reports every run",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prompt",
+          "schedule",
+          "paused",
+          "nextRunAt",
+          "lastRunAt",
+          "lastStatus",
+          "lastError",
+          "repeat",
+          "runsCompleted",
+          "skills",
+          "model",
+          "running",
+          "watch"
+        ]
+      },
+      "JobCreateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "schedule": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Hermes schedule text: \"every 2h\", \"every monday 9am\", \"0 9 * * *\", \"30m\" or an ISO time"
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          },
+          "repeat": {
+            "description": "Stop after this many runs",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "skills": {
+            "description": "Skills loaded for the run",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The model that runs it, local or from the cloud shortlist; null for the default",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "schedule",
+          "prompt"
+        ]
+      },
+      "WatchCreateDto": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "What to keep an eye on, in plain words: a page, a price, a piece of news"
+          },
+          "schedule": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Hermes schedule text: \"every 2h\", \"every monday 9am\", \"0 9 * * *\", \"30m\" or an ISO time"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The model that runs it, local or from the cloud shortlist; null for the default",
+            "nullable": true
+          }
+        },
+        "required": [
+          "subject",
+          "schedule"
+        ]
+      },
+      "JobUpdateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "schedule": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Hermes schedule text: \"every 2h\", \"every monday 9am\", \"0 9 * * *\", \"30m\" or an ISO time"
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          },
+          "repeat": {
+            "description": "Stop after this many runs",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "skills": {
+            "description": "Skills loaded for the run",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The model that runs it, local or from the cloud shortlist; null for the default",
+            "nullable": true
+          }
+        }
+      },
+      "JobRunDto": {
+        "type": "object",
+        "properties": {
+          "ranAt": {
+            "type": "string",
+            "description": "ISO time the run finished"
+          },
+          "output": {
+            "type": "string",
+            "description": "What the run produced, as markdown"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Workspace paths of files the output names"
+          }
+        },
+        "required": [
+          "ranAt",
+          "output",
+          "files"
+        ]
+      },
+      "FileEntryDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "Path inside the workspace"
+          },
+          "directory": {
+            "type": "boolean"
+          },
+          "size": {
+            "type": "number",
+            "description": "Bytes; 0 for a directory"
+          },
+          "modifiedAt": {
+            "type": "string"
+          },
+          "sessionId": {
+            "description": "The chat that wrote the file, when one did",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "directory",
+          "size",
+          "modifiedAt",
+          "sessionId"
         ]
       },
       "FileListingDto": {
@@ -2717,41 +2983,6 @@
         "required": [
           "path",
           "entries"
-        ]
-      },
-      "FileEntryDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "path": {
-            "type": "string",
-            "description": "Path inside the workspace"
-          },
-          "directory": {
-            "type": "boolean"
-          },
-          "size": {
-            "type": "number",
-            "description": "Bytes; 0 for a directory"
-          },
-          "modifiedAt": {
-            "type": "string"
-          },
-          "sessionId": {
-            "description": "The chat that wrote the file, when one did",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "name",
-          "path",
-          "directory",
-          "size",
-          "modifiedAt",
-          "sessionId"
         ]
       },
       "ModelOverviewDto": {
@@ -3028,231 +3259,6 @@
             "maxLength": 40000
           }
         }
-      },
-      "JobDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "prompt": {
-            "type": "string"
-          },
-          "schedule": {
-            "type": "string",
-            "description": "The schedule as Hermes reads it back"
-          },
-          "paused": {
-            "type": "boolean"
-          },
-          "nextRunAt": {
-            "type": "string",
-            "nullable": true
-          },
-          "lastRunAt": {
-            "type": "string",
-            "nullable": true
-          },
-          "lastStatus": {
-            "type": "string",
-            "nullable": true
-          },
-          "lastError": {
-            "type": "string",
-            "nullable": true
-          },
-          "repeat": {
-            "description": "How many runs the job stops after; null runs for good",
-            "type": "number",
-            "nullable": true
-          },
-          "runsCompleted": {
-            "type": "number"
-          },
-          "skills": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "model": {
-            "description": "The model that runs it; null for the default",
-            "type": "string",
-            "nullable": true
-          },
-          "running": {
-            "type": "boolean",
-            "description": "Whether a run of the job is under way now"
-          },
-          "watch": {
-            "description": "What the job watches for changes; null for a task that reports every run",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "prompt",
-          "schedule",
-          "paused",
-          "nextRunAt",
-          "lastRunAt",
-          "lastStatus",
-          "lastError",
-          "repeat",
-          "runsCompleted",
-          "skills",
-          "model",
-          "running",
-          "watch"
-        ]
-      },
-      "JobCreateDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "schedule": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Hermes schedule text: \"every 2h\", \"every monday 9am\", \"0 9 * * *\", \"30m\" or an ISO time"
-          },
-          "prompt": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 5000
-          },
-          "repeat": {
-            "description": "Stop after this many runs",
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 1000
-          },
-          "skills": {
-            "description": "Skills loaded for the run",
-            "maxItems": 10,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100
-            }
-          },
-          "model": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "The model that runs it, local or from the cloud shortlist; null for the default",
-            "nullable": true
-          }
-        },
-        "required": [
-          "name",
-          "schedule",
-          "prompt"
-        ]
-      },
-      "WatchCreateDto": {
-        "type": "object",
-        "properties": {
-          "subject": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 1000,
-            "description": "What to keep an eye on, in plain words: a page, a price, a piece of news"
-          },
-          "schedule": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Hermes schedule text: \"every 2h\", \"every monday 9am\", \"0 9 * * *\", \"30m\" or an ISO time"
-          },
-          "model": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "The model that runs it, local or from the cloud shortlist; null for the default",
-            "nullable": true
-          }
-        },
-        "required": [
-          "subject",
-          "schedule"
-        ]
-      },
-      "JobUpdateDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "schedule": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Hermes schedule text: \"every 2h\", \"every monday 9am\", \"0 9 * * *\", \"30m\" or an ISO time"
-          },
-          "prompt": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 5000
-          },
-          "repeat": {
-            "description": "Stop after this many runs",
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 1000
-          },
-          "skills": {
-            "description": "Skills loaded for the run",
-            "maxItems": 10,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100
-            }
-          },
-          "model": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "The model that runs it, local or from the cloud shortlist; null for the default",
-            "nullable": true
-          }
-        }
-      },
-      "JobRunDto": {
-        "type": "object",
-        "properties": {
-          "ranAt": {
-            "type": "string",
-            "description": "ISO time the run finished"
-          },
-          "output": {
-            "type": "string",
-            "description": "What the run produced, as markdown"
-          },
-          "files": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Workspace paths of files the output names"
-          }
-        },
-        "required": [
-          "ranAt",
-          "output",
-          "files"
-        ]
       },
       "FlowDto": {
         "type": "object",

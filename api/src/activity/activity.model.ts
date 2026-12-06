@@ -23,3 +23,5 @@ export const ACTIVITY_DETAIL_LENGTH = 400;
 
 /** What a command that was asked about is listed as, since no service did it. */
 export const COMMAND_ACTION = 'command';
+
+export const ACTIVITY_ERROR_LENGTH = 300;

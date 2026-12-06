@@ -59,7 +59,7 @@ export function ModelPicker({ choice }: ModelPickerProps) {
     <div ref={picker} class="relative min-w-0">
       <button
         type="button"
-        class={`focus-ring flex h-9 max-w-40 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors ${
+        class={`focus-ring flex h-9 max-w-[min(10rem,100%)] items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors ${
           usesCloud ? 'bg-accent/10 text-accent' : 'text-muted hover:text-ink'
         }`}
         aria-haspopup="listbox"

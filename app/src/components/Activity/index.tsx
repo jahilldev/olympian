@@ -36,6 +36,9 @@ export function Activity() {
                     {entry.detail}
                   </p>
                 )}
+                {entry.error && (
+                  <p class="line-clamp-3 text-sm break-words text-danger">{entry.error}</p>
+                )}
                 <p class="flex items-center gap-3 text-xs">
                   <span class={entry.outcome === 'completed' ? 'text-muted' : 'text-danger'}>
                     {activityStanding(entry)}
