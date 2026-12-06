@@ -469,3 +469,9 @@ export interface WaitingStep {
   icon: IconName;
   label: string;
 }
+
+/** The share of the text not yet shown that each frame reveals, so the writing keeps pace however fast it arrives. */
+export const SMOOTH_TEXT_CATCH_UP = 0.18;
+
+/** How near the end of a chat counts as being at it, for following a reply as it grows. */
+export const STICK_TO_BOTTOM_PX = 64;

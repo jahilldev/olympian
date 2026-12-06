@@ -1,3 +1,4 @@
+import { useSmoothText } from '../../hooks/use-smooth-text';
 import { useStickToEnd } from '../../hooks/use-stick-to-end';
 import { thoughtTail } from '../../utility/run';
 import { StepBadge } from './StepBadge';
@@ -13,7 +14,8 @@ interface ThoughtBubbleProps {
  * opened, the whole of it, following the words as they arrive.
  */
 export function ThoughtBubble({ text, live }: ThoughtBubbleProps) {
-  const { box, onScroll } = useStickToEnd<HTMLParagraphElement>(text, live);
+  const shownText = useSmoothText(text, live);
+  const { box, onScroll } = useStickToEnd<HTMLParagraphElement>(shownText, live);
 
   return (
     <li class="relative pb-3 last:pb-0">
@@ -29,7 +31,7 @@ export function ThoughtBubble({ text, live }: ThoughtBubbleProps) {
           </span>
           {live && (
             <span class="min-w-0 truncate text-[12.5px] text-muted italic group-open/thought:hidden">
-              {thoughtTail(text)}
+              {thoughtTail(shownText)}
             </span>
           )}
           <span class="shrink-0 text-[12px] text-muted group-open/thought:hidden [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/thought:opacity-100">
@@ -41,7 +43,7 @@ export function ThoughtBubble({ text, live }: ThoughtBubbleProps) {
           class="mt-2 ml-10 max-h-72 overflow-y-auto rounded-2xl rounded-tl-md bg-raised px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap text-ink/80"
           onScroll={onScroll}
         >
-          {text.trim()}
+          {shownText.trim()}
           {live && <span class="dot-pulse ml-1 inline-block size-1.5 rounded-full bg-accent" />}
         </p>
       </details>

@@ -98,6 +98,8 @@ for plugin in "${REPO}"/hermes/plugins/*/; do
   rm -rf "${PROFILE_DIR}/plugins/$(basename "${plugin}")"
   cp -r "${plugin%/}" "${PROFILE_DIR}/plugins/$(basename "${plugin}")"
 done
+# Hermes' own file, which an update puts back: see the script for what it changes and why.
+node "${REPO}/scripts/patch-hermes.mjs" "${HOME}/.hermes/hermes-agent"
 # The profile's own .env: what Hermes reads at start. Rewritten whole on every run.
 cat > "${PROFILE_DIR}/.env" <<ENV
 API_SERVER_ENABLED=true

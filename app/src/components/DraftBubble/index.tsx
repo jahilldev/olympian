@@ -16,8 +16,10 @@ interface DraftBubbleProps {
 /** The reply as it is written: each thing in the order it happens, at full size. */
 export function DraftBubble({ draft, waitingLabel, onAnswer }: DraftBubbleProps) {
   const lastEntry = draft.entries.at(-1);
-  // Between steps nothing on screen is moving, so the line below says the run is still going.
-  const idle = lastEntry?.kind !== 'text' && !runningTool(draft.entries);
+  // Between steps nothing on screen is moving, so a last step says the run is still going. A
+  // thought being written moves by itself.
+  const idle =
+    lastEntry?.kind !== 'text' && lastEntry?.kind !== 'thinking' && !runningTool(draft.entries);
   const waiting = idle && !draft.failure && !draft.approval;
   const modelSpeed = useModelActivity(waiting);
 

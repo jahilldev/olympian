@@ -76,6 +76,9 @@ export function runEvent(serverSentEvent: ServerSentEvent): RunEvent | null {
       return { type: 'started', runId: text(payload.run_id) || null };
     case 'assistant.delta':
       return { type: 'delta', text: text(payload.delta) };
+    // Sent only by a Hermes that scripts/patch-hermes.mjs has changed: reasoning as it is thought.
+    case 'reasoning.delta':
+      return { type: 'thinking', text: text(payload.delta) };
     case 'tool.progress':
       return payload.tool_name === THINKING_TOOL_NAME
         ? { type: 'thinking', text: text(payload.delta) }

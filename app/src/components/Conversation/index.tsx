@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { useConversation } from '../../hooks/use-conversation';
 import { useCopied } from '../../hooks/use-copied';
 import { useReadAloud } from '../../hooks/use-read-aloud';
+import { useStickToBottom } from '../../hooks/use-stick-to-bottom';
 import type { Location, Message, SharedOpening, Voice } from '../../model';
 import { conversationTurns, isStored, turnsBeforeRun } from '../../utility/conversation';
 import { messageImageUrl } from '../../service';
@@ -40,7 +41,8 @@ export function Conversation(props: ConversationProps) {
     conversation;
   const { copiedId, copy } = useCopied();
   const readAloud = useReadAloud(voice.speech);
-  const end = useRef<HTMLDivElement>(null);
+  const stick = useStickToBottom<HTMLDivElement>();
+  const openedSessionId = useRef<string | null | undefined>(undefined);
   const empty = messages.length === 0 && !draft && !loading;
   const turns = useMemo(() => {
     const storedTurns = conversationTurns(messages);
@@ -61,24 +63,33 @@ export function Conversation(props: ConversationProps) {
       : null;
 
     if (found) {
+      stick.letGo();
       found.scrollIntoView({ block: 'center' });
       // Taken once: later messages in this chat scroll to the end as usual.
       history.replaceState(null, '', location.pathname);
-    } else {
-      end.current?.scrollIntoView({ block: 'end' });
+    } else if (openedSessionId.current !== sessionId || messages.at(-1)?.role === 'user') {
+      // A chat opens at its end, and a message just sent is shown. From there the end is
+      // followed as the reply grows, unless the reader has scrolled up to read.
+      stick.toEnd();
     }
-  }, [messages, draft, steers]);
+
+    openedSessionId.current = sessionId;
+  }, [sessionId, messages, steers.length, stick]);
 
   return (
     <div class="flex min-h-0 flex-1 flex-col">
-      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
+      <div
+        ref={stick.scroller}
+        class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4"
+        onScroll={stick.onScroll}
+      >
         {empty ? (
           <Welcome
             projectName={props.openingProject?.name ?? null}
             onPick={(prompt) => void send({ text: prompt, images: [], files: [] })}
           />
         ) : (
-          <div class="mx-auto flex max-w-3xl flex-col gap-7 py-6">
+          <div ref={stick.content} class="mx-auto flex max-w-3xl flex-col gap-7 py-6">
             {turns.map((turn) =>
               turn.kind === 'user' ? (
                 <MessageBubble
@@ -126,7 +137,6 @@ export function Conversation(props: ConversationProps) {
                 <p class="text-xs text-muted">Added while working</p>
               </div>
             ))}
-            <div ref={end} />
           </div>
         )}
       </div>

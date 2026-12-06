@@ -64,7 +64,10 @@ The script is the whole installation, and is safe to run again after any change:
 
 1. Creates `.env` from `.env.example` and generates the keys it needs.
 2. Builds the server and the app.
-3. Installs Hermes if it is missing, and writes its `achilles` profile from `hermes/`.
+3. Installs Hermes if it is missing, and writes its `achilles` profile from `hermes/`. It also
+   changes one file of Hermes itself (`scripts/patch-hermes.mjs`) so that the model's reasoning
+   reaches the app as it is thought; an update of Hermes undoes that, so run `./setup.sh` again
+   after one.
 4. Installs two user services, `hermes-gateway-achilles` and `achilles`, that start at boot.
 5. Checks that the server and Hermes answer, and publishes the app to your tailnet.
 

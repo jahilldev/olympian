@@ -21,7 +21,13 @@ export function WorkBlocks({ blocks, live = false, waiting = null }: WorkBlocksP
     <>
       {blocks.map((block, blockIndex) => {
         if (block.kind === 'text') {
-          return <Markdown key={blockIndex} text={block.text} />;
+          return (
+            <Markdown
+              key={blockIndex}
+              text={block.text}
+              flowing={live && blockIndex === blocks.length - 1}
+            />
+          );
         }
 
         const groups = stepGroups(block.steps);

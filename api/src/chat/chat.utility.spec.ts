@@ -59,6 +59,13 @@ describe('runEvent', () => {
     });
   });
 
+  it('reads reasoning as it is thought, from a Hermes that has been made to send it', () => {
+    expect(runEvent({ event: 'reasoning.delta', data: '{"delta":"Two leads"}' })).toEqual({
+      type: 'thinking',
+      text: 'Two leads',
+    });
+  });
+
   it('reads thinking from the tool progress Hermes files under _thinking', () => {
     expect(
       runEvent({ event: 'tool.progress', data: '{"tool_name":"_thinking","delta":"hmm"}' }),
