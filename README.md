@@ -105,11 +105,11 @@ The script is the whole installation, and is safe to run again after any change:
 
 1. Creates `.env` from `.env.example` and generates the keys it needs.
 2. Builds the server and the app.
-3. Installs Hermes if it is missing, and writes its `achilles` profile from `hermes/`. It also
+3. Installs Hermes if it is missing, and writes its `olympian` profile from `hermes/`. It also
    changes one file of Hermes itself (`scripts/patch-hermes.mjs`) so that the model's reasoning
    reaches the app as it is thought; an update of Hermes undoes that, so run `./setup.sh` again
    after one.
-4. Installs two user services, `hermes-gateway-achilles` and `achilles`, that start at boot.
+4. Installs two user services, `hermes-gateway-olympian` and `olympian`, that start at boot.
 5. Checks that the server and Hermes answer, and publishes the app to your tailnet.
 
 It ends by printing the address to open on your phone. Add it to the home screen, then turn on
@@ -167,10 +167,10 @@ The container is started once and reused, so the sandbox costs nothing per comma
 ## Running it
 
 ```bash
-systemctl --user status achilles hermes-gateway-achilles
-journalctl --user -u achilles -f                  # the server
-journalctl --user -u hermes-gateway-achilles -f   # Hermes
-hermes -p achilles chat                           # talk to the same assistant in a terminal
+systemctl --user status olympian hermes-gateway-olympian
+journalctl --user -u olympian -f                  # the server
+journalctl --user -u hermes-gateway-olympian -f   # Hermes
+hermes -p olympian chat                           # talk to the same assistant in a terminal
 ```
 
 To back up and restore:
@@ -187,11 +187,11 @@ The archive holds your keys, so keep it somewhere private.
 To remove it:
 
 ```bash
-systemctl --user disable --now achilles achilles-backup.timer
-rm ~/.config/systemd/user/achilles.service ~/.config/systemd/user/achilles-backup.*
-docker rm -f achilles-searxng   # only if setup started a search server
+systemctl --user disable --now olympian olympian-backup.timer
+rm ~/.config/systemd/user/olympian.service ~/.config/systemd/user/olympian-backup.*
+docker rm -f olympian-searxng   # only if setup started a search server
 # Stops and removes the gateway service too, and deletes the conversations, memory and schedule.
-hermes profile delete achilles
+hermes profile delete olympian
 ```
 
 ## Development

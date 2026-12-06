@@ -5,8 +5,8 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROFILE="achilles"
-OUTPUT="${1:-${PWD}/achilles-backup-$(date +%Y-%m-%d_%H-%M-%S).tar.gz}"
+PROFILE="olympian"
+OUTPUT="${1:-${PWD}/olympian-backup-$(date +%Y-%m-%d_%H-%M-%S).tar.gz}"
 STAGING="$(mktemp -d)"
 trap 'rm -rf "${STAGING}"' EXIT
 

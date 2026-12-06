@@ -11,10 +11,10 @@ BACKUP_DIR="${BACKUP_DIR/#\~/${HOME}}"
 # The archive holds the keys in .env, so the folder is this user's alone.
 mkdir -p "${BACKUP_DIR}"
 chmod 700 "${BACKUP_DIR}"
-"${REPO}/scripts/backup.sh" "${BACKUP_DIR}/achilles-nightly-$(date +%Y-%m-%d_%H-%M-%S).tar.gz"
+"${REPO}/scripts/backup.sh" "${BACKUP_DIR}/olympian-nightly-$(date +%Y-%m-%d_%H-%M-%S).tar.gz"
 
 # Names sort by date, so the newest come first and everything after BACKUP_KEEP is old.
-find "${BACKUP_DIR}" -maxdepth 1 -name 'achilles-nightly-*.tar.gz' | sort -r \
+find "${BACKUP_DIR}" -maxdepth 1 -name 'olympian-nightly-*.tar.gz' | sort -r \
   | tail -n "+$((BACKUP_KEEP + 1))" | while read -r old_archive; do
     rm -f "${old_archive}"
     echo "Removed ${old_archive##*/}"

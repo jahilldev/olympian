@@ -14,7 +14,18 @@
     <script>
       // Before first paint, so a chosen theme never flashes the other one. Mirrors utility/theme.ts.
       (function () {
-        var stored = localStorage.getItem('achilles:theme');
+        // The app kept its choices under another name once; they are carried over, one time.
+        ['theme', 'model', 'location'].forEach(function (key) {
+          var earlier = localStorage.getItem('achilles:' + key);
+
+          if (earlier !== null && localStorage.getItem('olympian:' + key) === null) {
+            localStorage.setItem('olympian:' + key, earlier);
+          }
+
+          localStorage.removeItem('achilles:' + key);
+        });
+
+        var stored = localStorage.getItem('olympian:theme');
         var dark = stored ? stored === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
       })();

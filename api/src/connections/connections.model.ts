@@ -63,7 +63,7 @@ export const APPLY_SCRIPT = '../scripts/apply-connections.mjs';
 
 export const PROFILE_CONFIG_FILE = 'config.yaml';
 
-export const DEFAULT_GATEWAY_UNIT = 'hermes-gateway-achilles.service';
+export const DEFAULT_GATEWAY_UNIT = 'hermes-gateway-olympian.service';
 
 export const PROBE_TIMEOUT_MS = 10_000;
 
@@ -146,7 +146,7 @@ export const OWN_CLIENT_SERVICES: ConnectionSuggestion[] = [
 export const STATELESS_URLS = OWN_CLIENT_SERVICES.map((service) => service.url);
 
 /** The environment variable the plugin's `sign-in` command reads a client's secret from. */
-export const CLIENT_SECRET_VARIABLE = 'ACHILLES_OAUTH_CLIENT_SECRET';
+export const CLIENT_SECRET_VARIABLE = 'OLYMPIAN_OAUTH_CLIENT_SECRET';
 
 export const OWN_CLIENT_MISSING =
   'That service needs a client ID and secret from its one-time setup. Pick it from the suggestions.';

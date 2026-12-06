@@ -22,7 +22,7 @@ export class LatestReleaseQuery {
         headers: {
           Accept: 'application/vnd.github+json',
           'X-GitHub-Api-Version': GITHUB_API_VERSION,
-          'User-Agent': 'achilles',
+          'User-Agent': 'olympian',
         },
         signal: AbortSignal.timeout(GITHUB_REQUEST_TIMEOUT_MS),
       })

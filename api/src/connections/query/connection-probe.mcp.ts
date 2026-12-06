@@ -25,7 +25,7 @@ export class ConnectionProbeQuery {
           params: {
             protocolVersion: MCP_PROTOCOL_VERSION,
             capabilities: {},
-            clientInfo: { name: 'achilles', version: '1' },
+            clientInfo: { name: 'olympian', version: '1' },
           },
         }),
         signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),

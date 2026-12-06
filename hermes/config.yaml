@@ -59,4 +59,4 @@ browser:
 plugins:
   enabled:
     - web_fetch
-    - achilles
+    - olympian

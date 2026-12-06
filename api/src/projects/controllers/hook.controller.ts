@@ -5,7 +5,7 @@ import { JobBriefingRequestDto, JobCreatedDto } from '../projects.dto.js';
 import type { JobBriefing, JobPlace } from '../projects.model.js';
 import { ProjectsService } from '../projects.service.js';
 
-/** What the Achilles plugin says and asks from inside Hermes about a scheduled job and its project. */
+/** What the Olympian plugin says and asks from inside Hermes about a scheduled job and its project. */
 @Controller('api/projects/hooks')
 @UseGuards(HermesPluginGuard)
 @ApiExcludeController()

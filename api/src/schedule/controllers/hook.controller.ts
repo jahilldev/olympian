@@ -4,7 +4,7 @@ import { HermesPluginGuard } from '../../hermes/hermes.guard.js';
 import { RunStartedDto } from '../schedule.dto.js';
 import { ScheduleService } from '../schedule.service.js';
 
-/** What the Achilles plugin says from inside Hermes as a scheduled job's run begins. */
+/** What the Olympian plugin says from inside Hermes as a scheduled job's run begins. */
 @Controller('api/schedule/hooks')
 @UseGuards(HermesPluginGuard)
 @ApiExcludeController()

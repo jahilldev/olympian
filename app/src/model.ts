@@ -359,7 +359,7 @@ export type Theme = 'light' | 'dark';
 export type PushState = 'unsupported' | 'unavailable' | 'blocked' | 'off' | 'on';
 
 /** Also read by the script in index.html, which applies the theme before first paint. */
-export const THEME_STORAGE_KEY = 'achilles:theme';
+export const THEME_STORAGE_KEY = 'olympian:theme';
 
 /** The browser chrome around the app, matching each theme's canvas. */
 export const THEME_CHROME_COLOURS: Record<Theme, string> = { light: '#faf8f5', dark: '#0f0d0b' };
@@ -649,7 +649,7 @@ export const UPLOADS_DIRECTORY = 'uploads';
 
 export const MAX_FILES = 10;
 
-export const MODEL_STORAGE_KEY = 'achilles:model';
+export const MODEL_STORAGE_KEY = 'olympian:model';
 
 export const MODEL_POLL_INTERVAL_MS = 10_000;
 
@@ -657,7 +657,7 @@ export const USAGE_DAYS = 14;
 
 export const USAGE_TOP_CHATS = 8;
 
-export const LOCATION_STORAGE_KEY = 'achilles:location';
+export const LOCATION_STORAGE_KEY = 'olympian:location';
 
 /** A message is not held up for longer than this waiting on the phone's position. */
 export const LOCATION_TIMEOUT_MS = 4000;

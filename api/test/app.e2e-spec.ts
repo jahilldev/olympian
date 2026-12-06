@@ -11,7 +11,7 @@ import { startStubHermes, type StubHermes } from './stub-hermes.js';
 
 const API_KEY = 'test-key-0123456789abcdef';
 
-/** Stands for `hermes -p achilles achilles …`: the plugin's two commands, answering as it prints. */
+/** Stands for `hermes -p olympian olympian …`: the plugin's two commands, answering as it prints. */
 const PLUGIN_STUB = `#!/bin/sh
 case "$4" in
   search)
@@ -57,7 +57,7 @@ describe('Olympian API over a stub Hermes', () => {
   beforeAll(async () => {
     hermes = await startStubHermes(API_KEY);
 
-    const hermesHome = await mkdtemp(join(tmpdir(), 'achilles-hermes-'));
+    const hermesHome = await mkdtemp(join(tmpdir(), 'olympian-hermes-'));
     const outputDirectory = join(hermesHome, 'cron', 'output', 'aaaaaaaaaaaa');
 
     await mkdir(outputDirectory, { recursive: true });
@@ -78,11 +78,11 @@ describe('Olympian API over a stub Hermes', () => {
     process.env.MODEL_SLOTS = '2';
     process.env.MODEL_CONTEXT = '131072';
     process.env.HERMES_HOME = hermesHome;
-    process.env.WORKSPACE_DIR = await mkdtemp(join(tmpdir(), 'achilles-workspace-'));
+    process.env.WORKSPACE_DIR = await mkdtemp(join(tmpdir(), 'olympian-workspace-'));
     await mkdir(join(process.env.WORKSPACE_DIR, 'reports'));
     await writeFile(join(process.env.WORKSPACE_DIR, 'reports', 'week.md'), '# Week');
     await symlink('/etc/hostname', join(process.env.WORKSPACE_DIR, 'way-out'));
-    process.env.DATA_DIR = await mkdtemp(join(tmpdir(), 'achilles-data-'));
+    process.env.DATA_DIR = await mkdtemp(join(tmpdir(), 'olympian-data-'));
     await mkdir(join(hermesHome, 'logs'));
     await writeFile(
       join(hermesHome, 'logs', 'errors.log'),
@@ -98,7 +98,7 @@ describe('Olympian API over a stub Hermes', () => {
     await chmod(join(hermesHome, 'hermes-stub'), 0o755);
     process.env.HERMES_COMMAND = join(hermesHome, 'hermes-stub');
     // Never the real unit: connecting a service restarts whatever this names.
-    process.env.HERMES_GATEWAY_UNIT = 'achilles-e2e-no-such-unit.service';
+    process.env.HERMES_GATEWAY_UNIT = 'olympian-e2e-no-such-unit.service';
     process.env.VOICE_TRANSCRIPTION_MODEL = 'listening-model';
     process.env.VOICE_SPEECH_MODEL = 'speaking-model';
     process.env.VAPID_PUBLIC_KEY = '';

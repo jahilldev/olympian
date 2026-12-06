@@ -6,7 +6,7 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROFILE="achilles"
+PROFILE="olympian"
 PROFILE_DIR="${HOME}/.hermes/profiles/${PROFILE}"
 ARCHIVE="${1:-}"
 REPLACE="${2:-}"
@@ -45,7 +45,7 @@ if [ -f "${STAGING}/workspace.tar.gz" ]; then
 fi
 
 if [ -d "${PROFILE_DIR}" ]; then
-  systemctl --user stop achilles.service "hermes-gateway-${PROFILE}.service" 2>/dev/null || true
+  systemctl --user stop olympian.service "hermes-gateway-${PROFILE}.service" 2>/dev/null || true
   # Hermes can report the delete as failed while it settles routing records for the name, with
   # the profile itself already gone; the import below takes the name again, so only a profile
   # that is still there stops the restore.

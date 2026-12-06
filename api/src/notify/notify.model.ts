@@ -18,7 +18,7 @@ export interface PushNotification {
 
 export const SUBSCRIPTIONS_FILE = 'push-subscriptions.json';
 
-export const DEFAULT_VAPID_SUBJECT = 'mailto:achilles@localhost';
+export const DEFAULT_VAPID_SUBJECT = 'mailto:olympian@localhost';
 
 export const NOTIFICATION_BODY_LENGTH = 160;
 

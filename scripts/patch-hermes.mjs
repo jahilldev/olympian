@@ -10,7 +10,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const MARKER = '# achilles: live reasoning';
+const MARKER = '# olympian: live reasoning';
 const serverFile = join(process.argv[2] ?? '', 'gateway', 'platforms', 'api_server.py');
 
 const CALLBACK_ANCHOR =

@@ -17,7 +17,7 @@ export type ShareInput = z.infer<typeof shareSchema>;
 
 export type FileQuery = z.infer<typeof fileQuerySchema>;
 
-export const DEFAULT_WORKSPACE_DIR = '~/achilles-workspace';
+export const DEFAULT_WORKSPACE_DIR = '~/olympian-workspace';
 
 /** A file as it arrives in an upload: the part of multer's file this module reads. */
 export interface UploadedFile {

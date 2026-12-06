@@ -1,4 +1,4 @@
-"""Olympian's own Hermes commands, run by its server as ``hermes -p achilles achilles <command>``.
+"""Olympian's own Hermes commands, run by its server as ``hermes -p olympian olympian <command>``.
 
 The gateway's API lists and forks sessions but neither searches their messages, rewinds one
 nor compacts one, and it edits a scheduled job without being able to say which model runs it. Search and rewind go through Hermes' storage interface, the way its own CLI
@@ -30,18 +30,18 @@ SEARCH_LIMIT = 30
 COMPACT_KEEPS_FIRST = 1
 COMPACT_KEEPS_LAST = 4
 
-ACHILLES_URL = os.environ.get("ACHILLES_URL", "http://127.0.0.1:3040")
+OLYMPIAN_URL = os.environ.get("OLYMPIAN_URL", "http://127.0.0.1:3040")
 JOB_PLATFORM = "cron"
-FLOW_TOOLSET = "achilles"
+FLOW_TOOLSET = "olympian"
 SERVICE_TOOL_PREFIX = "mcp__"
 JOB_TASK_PREFIX = "cron:"
 JOB_TOOL = "cronjob_manage"
 JOB_CREATE_ACTION = "create"
 JOB_TOOL_DETAIL_LENGTH = 400
 JOB_TOOL_ERROR_LENGTH = 1000
-CLIENT_SECRET_VARIABLE = "ACHILLES_OAUTH_CLIENT_SECRET"
+CLIENT_SECRET_VARIABLE = "OLYMPIAN_OAUTH_CLIENT_SECRET"
 ONCE_CHOICE = "allow_once"
-CHAT_GRANT_PREFIX = "achilles_service_question"
+CHAT_GRANT_PREFIX = "olympian_service_question"
 TOOL_USE_UNANSWERED = ("Olympian could not say whether this connection is allowed in this chat, so nothing "
                        "was done. Tell the person the Olympian server may be down.")
 # The server takes no more than this for what a flow is started with.
@@ -59,7 +59,7 @@ def _model_is_full() -> bool:
     """Whether chats have every place the model has; not when Olympian cannot be asked, so a job
     never waits on a server that is down."""
     try:
-        with urllib.request.urlopen(f"{ACHILLES_URL}/api/chat/sessions/running", timeout=3) as response:
+        with urllib.request.urlopen(f"{OLYMPIAN_URL}/api/chat/sessions/running", timeout=3) as response:
             return int(json.load(response).get("free", 1)) == 0
     except Exception:
         return False
@@ -85,7 +85,7 @@ def _note_job_tool(tool_name: str = "", args=None, task_id: str = "", status: st
 
     try:
         request = urllib.request.Request(
-            f"{ACHILLES_URL}/api/activity/hooks/job-tool", method="POST",
+            f"{OLYMPIAN_URL}/api/activity/hooks/job-tool", method="POST",
             data=json.dumps({
                 "jobId": _job_id(task_id), "toolName": tool_name,
                 "detail": json.dumps(args or {}, default=str)[:JOB_TOOL_DETAIL_LENGTH],
@@ -128,7 +128,7 @@ def _brief_job_on_its_project(task_id: str = "", **_turn) -> dict | None:
 
     try:
         request = urllib.request.Request(
-            f"{ACHILLES_URL}/api/projects/hooks/job-briefing", method="POST",
+            f"{OLYMPIAN_URL}/api/projects/hooks/job-briefing", method="POST",
             data=json.dumps({"jobId": job_id}).encode(),
             headers={"content-type": "application/json",
                      "authorization": f"Bearer {os.environ.get('API_SERVER_KEY', '')}"})
@@ -144,7 +144,7 @@ def _brief_job_on_its_project(task_id: str = "", **_turn) -> dict | None:
 def _as_plugin(path: str, body: dict, timeout: int = 5) -> dict:
     """Asks the Olympian server something only the plugin may ask."""
     request = urllib.request.Request(
-        f"{ACHILLES_URL}{path}", method="POST", data=json.dumps(body).encode(),
+        f"{OLYMPIAN_URL}{path}", method="POST", data=json.dumps(body).encode(),
         headers={"content-type": "application/json",
                  "authorization": f"Bearer {os.environ.get('API_SERVER_KEY', '')}"})
 
@@ -182,7 +182,7 @@ def _refuse_tool_out_of_place(tool_name: str = "", session_id: str = "", task_id
 
     try:
         request = urllib.request.Request(
-            f"{ACHILLES_URL}/api/connections/hooks/tool-use", method="POST",
+            f"{OLYMPIAN_URL}/api/connections/hooks/tool-use", method="POST",
             data=json.dumps({"toolName": tool_name, "sessionId": session_id or "",
                              "jobId": _job_id(task_id or "")}).encode(),
             headers={"content-type": "application/json",
@@ -200,7 +200,7 @@ def _refuse_tool_out_of_place(tool_name: str = "", session_id: str = "", task_id
 
 
 def _setup(parser: argparse.ArgumentParser) -> None:
-    commands = parser.add_subparsers(dest="achilles_command", required=True)
+    commands = parser.add_subparsers(dest="olympian_command", required=True)
     search = commands.add_parser("search", help="Find messages by their text")
     search.add_argument("query")
     search.add_argument("--source", default="api_server", help="Only sessions from this source")
@@ -327,9 +327,9 @@ def _job_model(args: argparse.Namespace) -> dict:
     return {"model": job.get("model")}
 
 
-def _achilles(method: str, path: str, body: dict | None = None):
+def _olympian(method: str, path: str, body: dict | None = None):
     request = urllib.request.Request(
-        f"{ACHILLES_URL}{path}", method=method,
+        f"{OLYMPIAN_URL}{path}", method=method,
         data=None if body is None else json.dumps(body).encode(),
         headers={"content-type": "application/json"})
 
@@ -347,7 +347,7 @@ def _flow_line(flow: dict) -> str:
 
 def _flows_list(args: dict | None = None, **_) -> str:
     try:
-        flows = _achilles("GET", "/api/flows")
+        flows = _olympian("GET", "/api/flows")
     except Exception as error:
         return f"Error: the flows could not be read ({error})."
 
@@ -361,7 +361,7 @@ def _flow_start(args: dict, **_) -> str:
     named = str(args.get("flow") or "").strip()
 
     try:
-        flows = _achilles("GET", "/api/flows")
+        flows = _olympian("GET", "/api/flows")
     except Exception as error:
         return f"Error: the flows could not be read ({error})."
 
@@ -378,7 +378,7 @@ def _flow_start(args: dict, **_) -> str:
         start["input"] = str(args["input"]).strip()[:FLOW_INPUT_LIMIT]
 
     try:
-        _achilles("POST", f"/api/flows/{flow['id']}/run", start)
+        _olympian("POST", f"/api/flows/{flow['id']}/run", start)
     except urllib.error.HTTPError as error:
         reason = json.load(error).get("message", error.reason)
         return f"Error: '{flow['name']}' was not started: {reason}."
@@ -394,7 +394,7 @@ def _watch_start(args: dict, session_id: str = "", **_) -> str:
     schedule = str(args.get("schedule") or "").strip()
 
     try:
-        watch = _achilles("POST", "/api/schedule/jobs/watch", {"subject": subject, "schedule": schedule})
+        watch = _olympian("POST", "/api/schedule/jobs/watch", {"subject": subject, "schedule": schedule})
     except urllib.error.HTTPError as error:
         reason = json.load(error).get("message", error.reason)
         return f"Error: the watch was not started: {reason}."
@@ -605,7 +605,7 @@ COMMANDS = {"search": _search, "rewind": _rewind, "compact": _compact, "job-mode
 
 def _handle(args: argparse.Namespace) -> int:
     try:
-        result = COMMANDS[args.achilles_command](args)
+        result = COMMANDS[args.olympian_command](args)
     except Exception as error:  # the server reads one JSON line whatever went wrong
         result = {"error": str(error) or type(error).__name__}
 
@@ -643,7 +643,7 @@ def _reads_unasked(server_name: str, tool_name: str) -> bool:
         return False
 
     asked = urllib.request.Request(
-        f"{ACHILLES_URL}/api/connections/hooks/read-question", method="POST",
+        f"{OLYMPIAN_URL}/api/connections/hooks/read-question", method="POST",
         data=json.dumps({"toolName": mcp_prefixed_tool_name(server_name, tool_name)}).encode(),
         headers={"content-type": "application/json",
                  "authorization": f"Bearer {os.environ.get('API_SERVER_KEY', '')}"})
@@ -781,7 +781,7 @@ def _answer_input_required() -> None:
 
 def register(ctx) -> None:
     ctx.register_cli_command(
-        name="achilles", help="Message search and rewind for the Olympian app",
+        name="olympian", help="Message search and rewind for the Olympian app",
         setup_fn=_setup, handler_fn=_handle)
     _answer_input_required()
     ctx.register_hook("pre_api_request", _hold_job_for_chats)

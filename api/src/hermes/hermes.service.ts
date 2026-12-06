@@ -87,7 +87,7 @@ export class HermesService {
   }
 
   /**
-   * Runs one of the Olympian plugin's commands (`hermes -p achilles achilles …`) and returns the
+   * Runs one of the Olympian plugin's commands (`hermes -p olympian olympian …`) and returns the
    * JSON it prints. The plugin prints its JSON whether or not it succeeded, so a refusal comes
    * back as `{ error }` for the caller to read.
    *

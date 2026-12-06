@@ -6,7 +6,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 set -a; . "${REPO}/.env.example"; . "${REPO}/.env"; set +a
-CONTAINER="achilles-searxng"
+CONTAINER="olympian-searxng"
 SETTINGS="${REPO}/data/searxng/settings.yml"
 
 answers() { curl -fs -m 10 "${SEARXNG_URL}/search?q=test&format=json" >/dev/null 2>&1; }

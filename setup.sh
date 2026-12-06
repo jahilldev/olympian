@@ -4,7 +4,7 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROFILE="achilles"
+PROFILE="olympian"
 PROFILE_DIR="${HOME}/.hermes/profiles/${PROFILE}"
 UNIT_DIR="${HOME}/.config/systemd/user"
 HERMES_INSTALLER="https://hermes-agent.nousresearch.com/install.sh"
@@ -112,7 +112,7 @@ done
 # Hermes' own file, which an update puts back: see the script for what it changes and why.
 node "${REPO}/scripts/patch-hermes.mjs" "${HOME}/.hermes/hermes-agent"
 # The profile's own .env: what Hermes reads at start. Rewritten whole on every run. A scheduled
-# job holds for up to 30 minutes while a chat is answered (the achilles plugin), so the time
+# job holds for up to 30 minutes while a chat is answered (the olympian plugin), so the time
 # Hermes lets a job sit idle before failing it is raised from 10 minutes to 40.
 cat > "${PROFILE_DIR}/.env" <<ENV
 API_SERVER_ENABLED=true
@@ -121,7 +121,7 @@ API_SERVER_PORT=${HERMES_API_URL##*:}
 API_SERVER_KEY=${HERMES_API_KEY}
 TAVILY_API_KEY=${TAVILY_API_KEY}
 CAMOFOX_URL=${CAMOFOX_URL}
-ACHILLES_URL=http://127.0.0.1:${PORT:-3040}
+OLYMPIAN_URL=http://127.0.0.1:${PORT:-3040}
 HERMES_CRON_TIMEOUT=2400
 ENV
 chmod 600 "${PROFILE_DIR}/.env"
@@ -214,7 +214,7 @@ step "Installing the services"
 mkdir -p "${UNIT_DIR}"
 # The installer asks whether to start the gateway now and at boot; both answers are yes.
 hermes -p "${PROFILE}" gateway install --force < <(yes)
-cat > "${UNIT_DIR}/achilles.service" <<UNIT
+cat > "${UNIT_DIR}/olympian.service" <<UNIT
 [Unit]
 Description=Olympian
 After=network-online.target hermes-gateway-${PROFILE}.service
@@ -234,7 +234,7 @@ UNIT
 # backs up when it is next on.
 BACKUP_DIR="${BACKUP_DIR/#\~/${HOME}}"
 if [ -n "${BACKUP_DIR}" ]; then
-  cat > "${UNIT_DIR}/achilles-backup.service" <<UNIT
+  cat > "${UNIT_DIR}/olympian-backup.service" <<UNIT
 [Unit]
 Description=Olympian nightly backup
 
@@ -242,7 +242,7 @@ Description=Olympian nightly backup
 Type=oneshot
 ExecStart=${REPO}/scripts/backup-nightly.sh
 UNIT
-  cat > "${UNIT_DIR}/achilles-backup.timer" <<UNIT
+  cat > "${UNIT_DIR}/olympian-backup.timer" <<UNIT
 [Unit]
 Description=Olympian nightly backup
 
@@ -254,16 +254,16 @@ Persistent=true
 WantedBy=timers.target
 UNIT
   systemctl --user daemon-reload
-  systemctl --user enable --now achilles-backup.timer >/dev/null
+  systemctl --user enable --now olympian-backup.timer >/dev/null
   note "Backups are saved nightly to ${BACKUP_DIR}, the newest ${BACKUP_KEEP} kept."
 else
-  systemctl --user disable --now achilles-backup.timer >/dev/null 2>&1 || true
-  rm -f "${UNIT_DIR}/achilles-backup.service" "${UNIT_DIR}/achilles-backup.timer"
+  systemctl --user disable --now olympian-backup.timer >/dev/null 2>&1 || true
+  rm -f "${UNIT_DIR}/olympian-backup.service" "${UNIT_DIR}/olympian-backup.timer"
 fi
 systemctl --user daemon-reload
 hermes -p "${PROFILE}" gateway restart || hermes -p "${PROFILE}" gateway start
-systemctl --user enable achilles.service >/dev/null
-systemctl --user restart achilles.service
+systemctl --user enable olympian.service >/dev/null
+systemctl --user restart olympian.service
 # Without lingering, user services stop at logout and do not start at boot.
 loginctl enable-linger "${USER}" 2>/dev/null \
   || note "To start at boot, run once: sudo loginctl enable-linger ${USER}"
@@ -276,7 +276,7 @@ for attempt in $(seq 1 30); do
 done
 if [ "${HEALTH}" != '{"hermes":true}' ]; then
   note "The server answered: ${HEALTH:-nothing}"
-  note "Server log:  journalctl --user -u achilles -n 50"
+  note "Server log:  journalctl --user -u olympian -n 50"
   note "Hermes log:  journalctl --user -u hermes-gateway-${PROFILE} -n 50"
   fail "Olympian is installed but is not healthy yet."
 fi
