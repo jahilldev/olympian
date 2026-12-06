@@ -1,8 +1,8 @@
 import type { Ref } from 'preact';
-import { createPortal } from 'preact/compat';
 import { useState } from 'preact/hooks';
 import type { MenuPlace, Project, Session } from '../../model';
 import { compactCount } from '../../utility/sessions';
+import { FloatingMenu } from '../FloatingMenu';
 import { Icon } from '../Icon';
 import type { IconName } from '../Icon/paths';
 import { SessionProjects } from './SessionProjects';
@@ -36,16 +36,8 @@ export function SessionActions(props: SessionActionsProps) {
     { label: 'Duplicate', icon: 'copy', onClick: onDuplicate },
   ];
 
-  return createPortal(
-    <div
-      ref={props.menuRef}
-      role="menu"
-      aria-label="Chat actions"
-      class={`fixed z-50 flex w-60 max-w-[calc(100vw-0.75rem)] flex-col rounded-2xl border border-line bg-surface p-1.5 shadow-lg ${
-        place ? '' : 'invisible'
-      }`}
-      style={place ? { top: `${place.top}px`, right: `${place.right}px` } : { top: 0, right: 0 }}
-    >
+  return (
+    <FloatingMenu menuRef={props.menuRef} place={place} role="menu" label="Chat actions">
       {view === 'projects' && (
         <SessionProjects
           projects={projects}
@@ -123,7 +115,6 @@ export function SessionActions(props: SessionActionsProps) {
           )}
         </>
       )}
-    </div>,
-    document.body,
+    </FloatingMenu>
   );
 }

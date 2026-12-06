@@ -6,6 +6,7 @@ import { UsageModule } from '../usage/usage.module.js';
 import { NotifyModule } from '../notify/notify.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { ScheduleModule } from '../schedule/schedule.module.js';
+import { ChatConfig } from './chat.config.js';
 import { ChatService } from './chat.service.js';
 import { ChatAppController } from './controllers/app.controller.js';
 import { MessageImagesQuery } from './query/message-images.hermes.js';
@@ -34,6 +35,7 @@ import { SessionWriteMutation } from './query/session-write.hermes.js';
   ],
   controllers: [ChatAppController],
   providers: [
+    ChatConfig,
     ChatService,
     MessageImagesQuery,
     MessageRewindMutation,

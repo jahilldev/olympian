@@ -13,6 +13,7 @@ import {
 } from '../../model';
 import { Icon } from '../Icon';
 import { Attachments } from './Attachments';
+import { ChatSettings } from './ChatSettings';
 import { ContextRing } from './ContextRing';
 import { ModelPicker } from './ModelPicker';
 import { ModePicker } from './ModePicker';
@@ -23,6 +24,9 @@ interface ComposerProps {
   context: ContextUse | null;
   /** Makes the chat shorter; thoroughly is slower and keeps more of the detail. */
   onCompact: (thorough: boolean) => void;
+  /** Whether this chat approves what the assistant asks to do by itself. */
+  approvesUnasked: boolean;
+  onToggleApprovesUnasked: () => void;
   /** What another app shared, to start the message with; taken once. */
   opening: SharedOpening | null;
   onOpeningTaken: () => void;
@@ -196,6 +200,10 @@ export function Composer(props: ComposerProps) {
         />
       </div>
       <div class="flex items-center justify-end gap-0.5">
+        <ChatSettings
+          approvesUnasked={props.approvesUnasked}
+          onToggleApprovesUnasked={props.onToggleApprovesUnasked}
+        />
         {props.context && <ContextRing context={props.context} onCompact={props.onCompact} />}
         {!running && <ModePicker mode={mode} onPick={setMode} />}
         {!running && <ModelPicker choice={props.modelChoice} />}

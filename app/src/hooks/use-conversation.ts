@@ -35,6 +35,8 @@ interface ConversationOptions {
   projectId: string | null;
   /** The model that answers: the one this device chose, else the default; null until it is known. */
   model: string | null;
+  /** Whether a chat started here approves what the assistant asks to do by itself. */
+  approvesUnasked: boolean;
   /** Where the phone is, when its owner shares that; asked for as each message is sent. */
   locate: () => Promise<Location | null>;
   /** Called with the id of the session a first message created. */
@@ -49,7 +51,7 @@ interface ConversationOptions {
  * and returning to the app reloads whatever happened meanwhile.
  */
 export function useConversation(options: ConversationOptions) {
-  const { sessionId, projectId, model, locate, onCreated, onReplied } = options;
+  const { sessionId, projectId, model, approvesUnasked, locate, onCreated, onReplied } = options;
   const [editing, setEditing] = useState<MessageEdit | null>(null);
   const [title, setTitle] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -262,7 +264,7 @@ export function useConversation(options: ConversationOptions) {
       }
 
       if (!id) {
-        const { data, error: createError } = await createSession(projectId);
+        const { data, error: createError } = await createSession(projectId, approvesUnasked);
 
         if (createError || !data) {
           setError(errorMessage(createError));
@@ -314,7 +316,7 @@ export function useConversation(options: ConversationOptions) {
       void follow(id);
       sending.current = false;
     },
-    [sessionId, projectId, model, locate, onCreated, follow],
+    [sessionId, projectId, model, approvesUnasked, locate, onCreated, follow],
   );
 
   const send = useCallback(

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { MenuPlace } from '../model';
+import type { MenuEdge, MenuPlace } from '../model';
 import { menuPlace } from '../utility/menu';
 
 /**
@@ -8,7 +8,7 @@ import { menuPlace } from '../utility/menu';
  * Escape, and when the page behind it scrolls or changes size, since it would then be left
  * pointing at nothing.
  */
-export function useFloatingMenu(open: boolean, onClose: () => void) {
+export function useFloatingMenu(open: boolean, onClose: () => void, edge: MenuEdge = 'right') {
   const anchorRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<MenuPlace | null>(null);
@@ -21,13 +21,14 @@ export function useFloatingMenu(open: boolean, onClose: () => void) {
     }
 
     setPlace(
-      menuPlace(anchorRef.current.getBoundingClientRect(), menuRef.current.offsetHeight, {
-        width: window.innerWidth,
-        height: window.innerHeight,
-      }),
+      menuPlace(
+        { ...anchorRef.current.getBoundingClientRect().toJSON(), edge },
+        { width: menuRef.current.offsetWidth, height: menuRef.current.offsetHeight },
+        { width: window.innerWidth, height: window.innerHeight },
+      ),
     );
-    menuRef.current.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-  }, [open]);
+    menuRef.current.querySelector<HTMLElement>('[role="menuitem"], input')?.focus();
+  }, [open, edge]);
 
   useEffect(() => {
     if (!open) {

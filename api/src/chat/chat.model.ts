@@ -241,3 +241,12 @@ export interface WaitingApproval {
   detail: string;
   choices: ApprovalChoice[];
 }
+
+/** The chats that approve by themselves, in the data folder. */
+export const UNASKED_CHATS_FILE = 'unasked-chats.json';
+
+/** What this server keeps about chats beside Hermes: the project each is in, and which approve by themselves. */
+export interface SessionPlaces {
+  projectIds: Map<string, string>;
+  unaskedIds: Set<string>;
+}

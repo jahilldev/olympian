@@ -2179,6 +2179,10 @@
             "type": "string",
             "nullable": true
           },
+          "approvesUnasked": {
+            "type": "boolean",
+            "description": "Whether everything a reply in this chat asks permission for is approved for the person"
+          },
           "tokens": {
             "type": "number",
             "description": "Tokens read and written across the session"
@@ -2193,6 +2197,7 @@
           "compacting",
           "pinned",
           "projectId",
+          "approvesUnasked",
           "tokens"
         ]
       },
@@ -2208,6 +2213,10 @@
             "description": "The project the chat is started in",
             "type": "string",
             "minLength": 1
+          },
+          "approvesUnasked": {
+            "type": "boolean",
+            "description": "Whether everything a reply in this chat asks permission for is approved for the person"
           }
         }
       },
@@ -2316,6 +2325,10 @@
             "description": "The project the chat is in, if any",
             "type": "string",
             "nullable": true
+          },
+          "approvesUnasked": {
+            "type": "boolean",
+            "description": "Whether everything a reply in this chat asks permission for is approved for the person"
           },
           "tokens": {
             "type": "number",
@@ -2446,6 +2459,7 @@
           "compacting",
           "pinned",
           "projectId",
+          "approvesUnasked",
           "tokens",
           "messages"
         ]
@@ -2466,6 +2480,10 @@
             "minLength": 1,
             "description": "The project the chat is moved into; null to take it out of its project",
             "nullable": true
+          },
+          "approvesUnasked": {
+            "type": "boolean",
+            "description": "Whether everything a reply in this chat asks permission for is approved for the person"
           }
         }
       },

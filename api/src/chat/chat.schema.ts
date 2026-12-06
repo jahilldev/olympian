@@ -1,9 +1,19 @@
 import { z } from 'zod';
 import { replyStatsSchema } from '../usage/usage.schema.js';
 
+const approvesUnaskedSchema = z
+  .boolean()
+  .describe(
+    'Whether everything a reply in this chat asks permission for is approved for the person',
+  );
+
+/** The chats that approve by themselves, as kept in the data folder. */
+export const unaskedChatsSchema = z.array(z.string());
+
 export const sessionCreateSchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
   projectId: z.string().min(1).optional().describe('The project the chat is started in'),
+  approvesUnasked: approvesUnaskedSchema.optional(),
 });
 
 export const sessionUpdateSchema = z
@@ -15,6 +25,7 @@ export const sessionUpdateSchema = z
       .min(1)
       .nullable()
       .describe('The project the chat is moved into; null to take it out of its project'),
+    approvesUnasked: approvesUnaskedSchema,
   })
   .partial();
 
@@ -115,6 +126,7 @@ export const sessionSchema = z.object({
     .describe('Whether its earlier turns are being replaced with a summary now'),
   pinned: z.boolean(),
   projectId: z.string().nullable().describe('The project the chat is in, if any'),
+  approvesUnasked: approvesUnaskedSchema,
   tokens: z.number().describe('Tokens read and written across the session'),
 });
 

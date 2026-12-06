@@ -8,9 +8,10 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { createReadStream } from 'node:fs';
-import { realpath } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { dirname, extname, join } from 'node:path';
 import { ActivityService } from '../activity/activity.service.js';
+import { parseSchema } from '../common/schema.utility.js';
 import { FilesService } from '../files/files.service.js';
 import { isInside } from '../files/files.utility.js';
 import { HermesConfig } from '../hermes/hermes.config.js';
@@ -46,6 +47,7 @@ import {
   type SearchHit,
   type Session,
   type SessionCreateInput,
+  type SessionPlaces,
   type SessionUpdateInput,
   type SteerInput,
   CHANGE_PING_INTERVAL_MS,
@@ -59,6 +61,8 @@ import {
   RESEARCH_DIRECTORY,
   type ModelLoad,
 } from './chat.model.js';
+import { ChatConfig } from './chat.config.js';
+import { unaskedChatsSchema } from './chat.schema.js';
 import { MessageImagesQuery } from './query/message-images.hermes.js';
 import { SessionCompactMutation } from './query/session-compact.hermes.js';
 import { MessageRewindMutation } from './query/message-rewind.hermes.js';
@@ -87,7 +91,11 @@ export class ChatService {
 
   private readonly changes = new Subject<ChatChange>();
 
+  /** The chats that approve by themselves, read once and kept as they change. */
+  private unaskedChats: Promise<Set<string>> | null = null;
+
   constructor(
+    private readonly config: ChatConfig,
     private readonly sessionRead: SessionReadQuery,
     private readonly sessionWrite: SessionWriteMutation,
     private readonly sessionDelete: SessionDeleteMutation,
@@ -112,12 +120,12 @@ export class ChatService {
   ) {}
 
   async listSessions(): Promise<Session[]> {
-    const [storedSessions, sessionProjects] = await Promise.all([
+    const [storedSessions, places] = await Promise.all([
       this.sessionRead.getRecent(),
-      this.projects.sessionProjects(),
+      this.sessionPlaces(),
     ]);
 
-    return storedSessions.map((storedSession) => this.session(storedSession, sessionProjects));
+    return storedSessions.map((storedSession) => this.session(storedSession, places));
   }
 
   /** @throws NotFoundException when the session does not exist. */
@@ -131,13 +139,13 @@ export class ChatService {
       throw new NotFoundException('Session not found');
     }
 
-    const [replyStats, sessionProjects] = await Promise.all([
+    const [replyStats, places] = await Promise.all([
       this.usage.forSession(sessionId),
-      this.projects.sessionProjects(),
+      this.sessionPlaces(),
     ]);
 
     return {
-      ...this.session(storedSession, sessionProjects),
+      ...this.session(storedSession, places),
       messages: await Promise.all(
         messages.map(async (message) => ({
           ...(await this.withWorkspaceFiles(message)),
@@ -236,6 +244,10 @@ export class ChatService {
       await this.projects.addSession(input.projectId, sessionId);
     }
 
+    if (sessionId && input.approvesUnasked) {
+      await this.setApprovesUnasked(sessionId, true);
+    }
+
     this.changes.next({ type: 'sessions' });
 
     return this.storedSession(sessionId);
@@ -248,10 +260,14 @@ export class ChatService {
    * @throws NotFoundException when the project it is moved into does not exist.
    */
   async updateSession(sessionId: string, input: SessionUpdateInput): Promise<Session> {
-    const { projectId, ...hermesChanges } = input;
+    const { projectId, approvesUnasked, ...hermesChanges } = input;
 
     if (projectId !== undefined) {
       await this.projects.moveSession(sessionId, projectId);
+    }
+
+    if (approvesUnasked !== undefined) {
+      await this.setApprovesUnasked(sessionId, approvesUnasked);
     }
 
     if (Object.keys(hermesChanges).length > 0) {
@@ -306,6 +322,7 @@ export class ChatService {
     await this.usage.forget(sessionId);
     await this.files.forgetOrigin(sessionId);
     await this.projects.forgetSession(sessionId);
+    await this.setApprovesUnasked(sessionId, false);
     this.changes.next({ type: 'sessions' });
   }
 
@@ -525,7 +542,7 @@ export class ChatService {
         if (event.type === 'approval') {
           run.approval = event;
           this.changes.next({ type: 'session', sessionId, running: true });
-          void this.notifyApproval(sessionId, run);
+          void this.settleOrNotify(sessionId, run);
         } else if (run.approval) {
           // Hermes says nothing when an approval is answered or times out; the run moving on is the sign.
           run.approval = null;
@@ -697,6 +714,23 @@ export class ChatService {
     return otherChat || (await this.schedule.isRunningJob().catch(() => false));
   }
 
+  /**
+   * Approves what a reply asks for when its chat approves by itself, and tells the phone
+   * otherwise. Only what asks is approved: a connection used where it is not allowed is refused
+   * before it asks anything.
+   */
+  private async settleOrNotify(sessionId: string, run: ActiveRun): Promise<void> {
+    if ((await this.readUnaskedChats()).has(sessionId)) {
+      await this.answerApproval(sessionId, { choice: 'once' }).catch((error: Error) =>
+        this.logger.warn(`An approval could not be given for the person: ${error.message}`),
+      );
+
+      return;
+    }
+
+    await this.notifyApproval(sessionId, run);
+  }
+
   private async notifyApproval(sessionId: string, run: ActiveRun): Promise<void> {
     if (run.viewers > 0 || !run.approval) {
       return;
@@ -727,15 +761,60 @@ export class ChatService {
       throw new NotFoundException('Session not found');
     }
 
-    return this.session(storedSession, await this.projects.sessionProjects());
+    return this.session(storedSession, await this.sessionPlaces());
   }
 
-  private session(storedSession: StoredSession, sessionProjects: Map<string, string>): Session {
+  /** What this server keeps about chats beside Hermes: the project each is in, and which approve by themselves. */
+  private async sessionPlaces(): Promise<SessionPlaces> {
+    const [projectIds, unaskedIds] = await Promise.all([
+      this.projects.sessionProjects(),
+      this.readUnaskedChats(),
+    ]);
+
+    return { projectIds, unaskedIds };
+  }
+
+  private session(storedSession: StoredSession, places: SessionPlaces): Session {
     return {
       ...storedSession,
       running: this.activeRuns.has(storedSession.id),
       compacting: this.compactions.has(storedSession.id),
-      projectId: sessionProjects.get(storedSession.id) ?? null,
+      projectId: places.projectIds.get(storedSession.id) ?? null,
+      approvesUnasked: places.unaskedIds.has(storedSession.id),
     };
+  }
+
+  private readUnaskedChats(): Promise<Set<string>> {
+    this.unaskedChats ??= readFile(this.config.unaskedChatsFile, 'utf8')
+      .then((fileText) => parseSchema(unaskedChatsSchema, JSON.parse(fileText))[0] ?? [])
+      .catch(() => [])
+      .then((sessionIds) => new Set(sessionIds));
+
+    return this.unaskedChats;
+  }
+
+  /**
+   * Has a chat approve by itself, or ask again. Switched on while its reply is waiting for an
+   * answer, that answer is given too.
+   */
+  private async setApprovesUnasked(sessionId: string, approvesUnasked: boolean): Promise<void> {
+    const unaskedIds = await this.readUnaskedChats();
+
+    if (approvesUnasked === unaskedIds.has(sessionId)) {
+      return;
+    }
+
+    if (approvesUnasked) {
+      unaskedIds.add(sessionId);
+    } else {
+      unaskedIds.delete(sessionId);
+    }
+
+    await mkdir(dirname(this.config.unaskedChatsFile), { recursive: true });
+    await writeFile(this.config.unaskedChatsFile, JSON.stringify([...unaskedIds], null, 2));
+
+    if (approvesUnasked && this.activeRuns.get(sessionId)?.approval) {
+      await this.answerApproval(sessionId, { choice: 'once' }).catch(() => null);
+    }
   }
 }

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef } from 'preact/hooks';
+import { useChatApproval } from '../../hooks/use-chat-approval';
 import { useConversation } from '../../hooks/use-conversation';
 import { useCopied } from '../../hooks/use-copied';
 import { useReadAloud } from '../../hooks/use-read-aloud';
@@ -27,6 +28,9 @@ interface ConversationProps {
   contextLimit: number | null;
   /** Whether this chat's earlier turns are being replaced with a summary now. */
   compacting: boolean;
+  /** Whether this chat approves what the assistant asks to do by itself. */
+  approvesUnasked: boolean;
+  onApprovesUnasked: (sessionId: string, approvesUnasked: boolean) => void;
   voice: Voice;
   locate: () => Promise<Location | null>;
   opening: SharedOpening | null;
@@ -38,12 +42,26 @@ interface ConversationProps {
 export function Conversation(props: ConversationProps) {
   const { sessionId, modelChoice, waitingLabel, voice, locate, opening, onOpeningTaken } = props;
   const model = modelChoice.activeModel;
+  const { onCreated } = props;
+  const approval = useChatApproval({
+    sessionId,
+    stored: props.approvesUnasked,
+    onChange: props.onApprovesUnasked,
+  });
+  const { noteCreated } = approval;
   const conversation = useConversation({
     sessionId,
     projectId: props.openingProject?.id ?? null,
     model,
+    approvesUnasked: approval.approvesUnasked,
     locate,
-    onCreated: props.onCreated,
+    onCreated: useCallback(
+      (createdId: string) => {
+        noteCreated(createdId);
+        onCreated(createdId);
+      },
+      [noteCreated, onCreated],
+    ),
     onReplied: props.onReplied,
   });
   const { messages, draft, steers, sentImages, loading, error, running, send, steer, stop } =
@@ -170,6 +188,8 @@ export function Conversation(props: ConversationProps) {
               running,
             })}
             onCompact={(thorough) => sessionId && void compactSession(sessionId, thorough)}
+            approvesUnasked={approval.approvesUnasked}
+            onToggleApprovesUnasked={approval.toggle}
             opening={opening}
             onOpeningTaken={onOpeningTaken}
             editing={conversation.editing}

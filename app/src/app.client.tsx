@@ -139,6 +139,12 @@ function App() {
   const onUpdateSession = (sessionId: string, changes: SessionChanges) =>
     void updateSession(sessionId, changes);
 
+  const onApprovesUnasked = useCallback(
+    (sessionId: string, approvesUnasked: boolean) =>
+      void updateSession(sessionId, { approvesUnasked }),
+    [updateSession],
+  );
+
   const onDuplicateSession = async (sessionId: string) => {
     const copyId = await duplicateSession(sessionId);
 
@@ -376,6 +382,8 @@ function App() {
             otherChatsRunning={otherChatsRunning(sessions, activeSessionId)}
             contextLimit={model.overview?.contextTokens ?? null}
             compacting={activeSession?.compacting ?? false}
+            approvesUnasked={activeSession?.approvesUnasked ?? false}
+            onApprovesUnasked={onApprovesUnasked}
             voice={voice}
             locate={whereabouts.locate}
             opening={opening}

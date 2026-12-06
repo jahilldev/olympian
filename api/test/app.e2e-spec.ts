@@ -76,6 +76,7 @@ describe('Achilles API over a stub Hermes', () => {
     process.env.MODEL_KEY = API_KEY;
     process.env.MODEL_NAME = 'large-model';
     process.env.MODEL_SLOTS = '2';
+    process.env.MODEL_CONTEXT = '131072';
     process.env.HERMES_HOME = hermesHome;
     process.env.WORKSPACE_DIR = await mkdtemp(join(tmpdir(), 'achilles-workspace-'));
     await mkdir(join(process.env.WORKSPACE_DIR, 'reports'));
@@ -133,6 +134,7 @@ describe('Achilles API over a stub Hermes', () => {
         compacting: false,
         pinned: false,
         projectId: null,
+        approvesUnasked: false,
         tokens: 1500,
       },
     ]);
@@ -787,6 +789,41 @@ describe('Achilles API over a stub Hermes', () => {
       { type: 'approval-settled' },
       { type: 'delta', text: 'until noon.' },
     ]);
+  });
+
+  it('approves for the person in a chat that approves by itself, and asks again once it does not', async () => {
+    const unasked = await request(baseUrl)
+      .patch('/api/chat/sessions/api_1')
+      .send({ approvesUnasked: true })
+      .expect(200);
+
+    expect(unasked.body.approvesUnasked).toBe(true);
+
+    const approvalsBefore = hermes.requests.filter((sent) => sent.endsWith('/approval')).length;
+
+    hermes.asksApproval.value = true;
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/messages')
+      .send({ message: 'Clean up again' })
+      .expect(202);
+    hermes.asksApproval.value = false;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    expect(hermes.requests.filter((sent) => sent.endsWith('/approval')).length).toBe(
+      approvalsBefore + 1,
+    );
+    expect((await request(baseUrl).get('/api/activity').expect(200)).body.entries[0]).toMatchObject(
+      { sessionId: 'api_1', approval: 'once' },
+    );
+    hermes.finishStream();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const asking = await request(baseUrl)
+      .patch('/api/chat/sessions/api_1')
+      .send({ approvesUnasked: false })
+      .expect(200);
+
+    expect(asking.body.approvesUnasked).toBe(false);
   });
 
   it('finds messages in chats that still exist, with the match marked', async () => {

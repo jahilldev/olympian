@@ -691,10 +691,21 @@ export const RECORDING_SAMPLE_RATE = 16_000;
 export const MAX_RECORDING_MS = 120_000;
 
 /** The edges of the button a menu opens beside, as the browser measures them. */
+export type MenuEdge = 'left' | 'right';
+
 export interface MenuAnchor {
   top: number;
   bottom: number;
+  left: number;
   right: number;
+  /** The edge of the button the menu lines up with. */
+  edge: MenuEdge;
+}
+
+/** How much room a floating menu takes, once it has been drawn. */
+export interface MenuSize {
+  width: number;
+  height: number;
 }
 
 /** Where a floating menu is drawn: its top, and how far its right edge is from the screen's. */

@@ -40,9 +40,11 @@ export function listSessions() {
   return client.GET('/api/chat/sessions');
 }
 
-/** Starts a chat, in a project when one is named. */
-export function createSession(projectId: string | null) {
-  return client.POST('/api/chat/sessions', { body: projectId ? { projectId } : {} });
+/** Starts a chat, in a project when one is named, approving by itself when that was chosen. */
+export function createSession(projectId: string | null, approvesUnasked: boolean) {
+  return client.POST('/api/chat/sessions', {
+    body: { ...(projectId ? { projectId } : {}), approvesUnasked },
+  });
 }
 
 export function listProjects() {
