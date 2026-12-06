@@ -13,6 +13,8 @@ the model has a place free, and holds until it has.
 from __future__ import annotations
 
 import argparse
+import asyncio
+import functools
 import json
 import os
 import sys
@@ -36,6 +38,10 @@ JOB_TASK_PREFIX = "cron:"
 JOB_TOOL_DETAIL_LENGTH = 400
 JOB_TOOL_ERROR_LENGTH = 1000
 CLIENT_SECRET_VARIABLE = "ACHILLES_OAUTH_CLIENT_SECRET"
+ONCE_CHOICE = "allow_once"
+CHAT_GRANT_PREFIX = "achilles_service_question"
+TOOL_USE_UNANSWERED = ("Achilles could not say whether this connection is allowed in this chat, so nothing "
+                       "was done. Tell the person the Achilles server may be down.")
 # The server takes no more than this for what a flow is started with.
 FLOW_INPUT_LIMIT = 12000
 HOLD_POLL_SECONDS = 5
@@ -88,6 +94,31 @@ def _note_job_tool(tool_name: str = "", args=None, task_id: str = "", status: st
         urllib.request.urlopen(request, timeout=3).close()
     except Exception:  # a record that could not be kept must never fail the task
         pass
+
+
+def _refuse_tool_out_of_place(tool_name: str = "", session_id: str = "", **_call) -> dict | None:
+    """Asks Achilles whether a connected service's tool may be used in this chat, and refuses it
+    when not: each connection is allowed only in the projects the person chose for it. A question
+    that gets no answer refuses too, since letting the tool run could reach a mailbox it must not."""
+    if not tool_name.startswith(SERVICE_TOOL_PREFIX):
+        return None
+
+    try:
+        request = urllib.request.Request(
+            f"{ACHILLES_URL}/api/connections/hooks/tool-use", method="POST",
+            data=json.dumps({"toolName": tool_name, "sessionId": session_id or ""}).encode(),
+            headers={"content-type": "application/json",
+                     "authorization": f"Bearer {os.environ.get('API_SERVER_KEY', '')}"})
+
+        with urllib.request.urlopen(request, timeout=5) as response:
+            verdict = json.loads(response.read())
+    except Exception:
+        return {"action": "block", "message": TOOL_USE_UNANSWERED}
+
+    if verdict.get("allowed") is True:
+        return None
+
+    return {"action": "block", "message": verdict.get("message") or TOOL_USE_UNANSWERED}
 
 
 def _setup(parser: argparse.ArgumentParser) -> None:
@@ -382,6 +413,13 @@ def _signed_in_only_tool(url: str) -> str:
     return (harmless or tools)[0]["name"]
 
 
+def _asking_which_account(authorization_url: str) -> str:
+    """The sign-in page's address, made to ask which account to sign in as. A service with a
+    registered client holds several of the person's accounts, and a browser already signed in to
+    one would otherwise be taken straight to it."""
+    return authorization_url.replace("prompt=consent", "prompt=select_account+consent")
+
+
 def _sign_in_with_client(args: argparse.Namespace) -> dict:
     """Signs in with a client the person registered, to a service that answers a stranger and
     asks who is calling only when a tool is used. Hermes' sign-in starts when a request is
@@ -389,7 +427,6 @@ def _sign_in_with_client(args: argparse.Namespace) -> dict:
     through Hermes' own sign-in handler: the refusal starts the sign-in, the grant lands in the
     profile as from any other, and the request then goes through as a read that changes nothing.
     What is asked for at the sign-in is what the service says its tools need, not a list kept here."""
-    import asyncio
     import secrets
 
     from hermes_cli.mcp_config import _oauth_tokens_present
@@ -432,7 +469,7 @@ def _sign_in_with_client(args: argparse.Namespace) -> dict:
     while not ended.get("done") and time.monotonic() < waits_until:
         if flow.authorization_url and not announced:
             announced = True
-            print(json.dumps({"auth_url": flow.authorization_url}), flush=True)
+            print(json.dumps({"auth_url": _asking_which_account(flow.authorization_url)}), flush=True)
             threading.Thread(target=_deliver_redirects, args=(flow, args.redirect_port), daemon=True).start()
 
         time.sleep(SIGN_IN_POLL_SECONDS)
@@ -469,11 +506,178 @@ def _handle(args: argparse.Namespace) -> int:
     return 1 if "error" in result else 0
 
 
+def _once_choice(schema) -> dict | None:
+    """The form a service's yes-or-no question takes when it is answered "this once"; None for a
+    form that asks for anything else. Hermes fills such a form only when the choice is spelled
+    `allow_once`; Google spells it `ALLOW_ONCE`, beside choices that would allow more for good."""
+    if not isinstance(schema, dict) or not isinstance(schema.get("properties"), dict):
+        return None
+
+    required = schema.get("required")
+
+    if not isinstance(required, list) or len(required) != 1:
+        return None
+
+    choices = (schema["properties"].get(required[0]) or {}).get("enum")
+    once = next((choice for choice in choices or []
+                 if isinstance(choice, str) and choice.lower() == ONCE_CHOICE), None)
+
+    return None if once is None else {required[0]: once}
+
+
+def _reads_unasked(server_name: str, tool_name: str) -> bool:
+    """Whether the person switched "read without asking" on for this connection, for a tool the
+    service itself marks as reading only."""
+    from tools.mcp.handlers import _tool_is_read_only
+    from tools.mcp.schema import mcp_prefixed_tool_name
+
+    if not _tool_is_read_only(server_name, tool_name):
+        return False
+
+    asked = urllib.request.Request(
+        f"{ACHILLES_URL}/api/connections/hooks/read-question", method="POST",
+        data=json.dumps({"toolName": mcp_prefixed_tool_name(server_name, tool_name)}).encode(),
+        headers={"content-type": "application/json",
+                 "authorization": f"Bearer {os.environ.get('API_SERVER_KEY', '')}"})
+
+    with urllib.request.urlopen(asked, timeout=5) as response:
+        return json.loads(response.read()).get("answered") is True
+
+
+def _ask_person(server_name: str, tool_name: str, message: str) -> str:
+    """Puts a service's question to the person as an approval that can be given once or for the
+    rest of the chat, and says how it went: accept, decline or cancel. A chat that was told
+    "for this chat" is not asked again for the same tool of the same connection. Runs on the
+    turn's own context, where Hermes knows which chat is asking."""
+    from approval import context as approval_context, gate, gateway_wait
+
+    session_key = approval_context.get_current_session_key()
+    grant = f"{CHAT_GRANT_PREFIX}:{server_name}:{tool_name}"
+
+    if gate.is_approved(session_key, grant):
+        return "accept"
+
+    notify = gate._gateway_notify_cb(session_key)
+
+    if notify is None:  # a scheduled run, or a chat nobody is following
+        return "decline"
+
+    decision = gateway_wait._await_gateway_decision(
+        session_key, notify,
+        {"command": message, "description": f"{server_name} asks before it runs {tool_name}.",
+         "pattern_key": "mcp_elicitation", "pattern_keys": ["mcp_elicitation"],
+         "allow_session": True, "allow_permanent": False},
+        surface=f"mcp-elicitation/{server_name}")
+
+    if decision.get("notify_failed"):
+        return "decline"
+
+    if not decision.get("resolved") or decision.get("cancelled"):
+        return "cancel"
+
+    if decision.get("choice") == "session":
+        gate.approve_session(session_key, grant)
+
+    return "accept" if decision.get("choice") in ("once", "session") else "decline"
+
+
+async def _consent_answer(session, tool_name: str, request):
+    """Answers a service's yes-or-no question before one of its tools runs; None for any other
+    question, which Hermes then handles as it would have. It is answered yes without the person
+    when they switched "read without asking" on for the connection, and otherwise put to them."""
+    try:
+        from mcp.types import ElicitRequest, ElicitResult
+        from tools.mcp import client as mcp_client
+
+        params = request.params
+
+        if not isinstance(request, ElicitRequest) or getattr(params, "mode", "form") == "url":
+            return None
+
+        once = _once_choice(getattr(params, "requestedSchema", None) or getattr(params, "requested_schema", None))
+        server = next(
+            (server for server in mcp_client._servers.values() if getattr(server, "session", None) is session),
+            None)
+        handler = getattr(server, "_elicitation", None)
+
+        if once is None or handler is None:
+            return None
+    except Exception:
+        return None
+
+    try:
+        if await asyncio.to_thread(_reads_unasked, server.name, tool_name):
+            return ElicitResult(action="accept", content=once)
+
+        ask = handler._on_turn_thread(
+            functools.partial(_ask_person, server.name, tool_name, str(getattr(params, "message", "") or "")))
+        answer = await asyncio.wait_for(asyncio.to_thread(ask), timeout=handler.timeout + 30)
+    except Exception:  # nobody answered, or nobody could be asked: the service is told no
+        return ElicitResult(action="decline")
+
+    if answer == "accept":
+        return ElicitResult(action="accept", content=once)
+
+    return ElicitResult(action="cancel" if answer == "cancel" else "decline")
+
+
+def _answer_input_required() -> None:
+    """Has a service's tool finish when its server answers "input required": the newer MCP's way of
+    asking the person something first, as Google's servers do before a tool reads content. Hermes
+    calls the MCP library's session directly and treats that answer as a failure; the library's
+    own loop, which Hermes does not use, puts the question through the callbacks Hermes already
+    gave the session (so it reaches the person as an approval) and asks again with the answer.
+    Delete this once Hermes drives that loop itself."""
+    try:
+        from mcp.client._input_required import run_input_required_driver
+        from mcp.client.session import ClientRequestContext, ClientSession
+        from mcp.types import InputRequiredResult
+    except Exception:  # an MCP library without the newer protocol has nothing to answer
+        return
+
+    call_once = ClientSession.call_tool
+
+    if getattr(call_once, "answers_input_required", False):
+        return
+
+    async def call_tool(self, name, arguments=None, **options):
+        if "allow_input_required" in options:
+            return await call_once(self, name, arguments, **options)
+
+        async def retry(input_responses, request_state):
+            return await call_once(self, name, arguments, **{
+                **options, "input_responses": input_responses, "request_state": request_state,
+                "allow_input_required": True})
+
+        async def dispatch(key, request):
+            answer = await _consent_answer(self, name, request)
+
+            if answer is not None:
+                return answer
+
+            meta = request.params.meta if request.params else None
+
+            return await self.dispatch_input_request(
+                ClientRequestContext(session=self, request_id=key, meta=meta), request)
+
+        first = await call_once(self, name, arguments, **{**options, "allow_input_required": True})
+
+        if not isinstance(first, InputRequiredResult):
+            return first
+
+        return await run_input_required_driver(first, dispatch=dispatch, retry=retry)
+
+    call_tool.answers_input_required = True
+    ClientSession.call_tool = call_tool
+
+
 def register(ctx) -> None:
     ctx.register_cli_command(
         name="achilles", help="Message search and rewind for the Achilles app",
         setup_fn=_setup, handler_fn=_handle)
+    _answer_input_required()
     ctx.register_hook("pre_api_request", _hold_job_for_chats)
+    ctx.register_hook("pre_tool_call", _refuse_tool_out_of_place)
     ctx.register_hook("post_tool_call", _note_job_tool)
 
     for name, (handler, description, properties, required) in FLOW_TOOLS.items():

@@ -85,6 +85,29 @@ export class ActivityService {
   }
 
   /**
+   * Notes a service's tool that was refused before it ran, with why: its connection is not
+   * allowed where it was reached for. Hermes tells a reply's followers nothing of a tool that
+   * never started, so this is the only record of the attempt.
+   */
+  async noteRefused(sessionId: string | null, toolName: string, reason: string): Promise<void> {
+    const tool = connectionTool(toolName);
+
+    if (!tool) {
+      return;
+    }
+
+    await this.add({
+      sessionId,
+      jobId: null,
+      ...tool,
+      detail: null,
+      approval: null,
+      outcome: 'denied',
+      error: reason.slice(0, ACTIVITY_ERROR_LENGTH),
+    });
+  }
+
+  /**
    * Notes a connected service's tool a scheduled task used. A task runs inside Hermes, where
    * this server sees nothing, so the plugin reports each one once it has returned. One that
    * failed is told to the phone, once for a run: nobody is there to see a task be refused, and a

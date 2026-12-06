@@ -143,6 +143,14 @@ The assistant's character starts as `hermes/SOUL.md`; one written in the app is 
 `data/connections.json`, and which chats are in which project in `data/projects.json`; a
 project's files and its `NOTES.md` are in the workspace, under `projects/<name>/`. Its Hermes settings are `hermes/config.yaml`.
 
+A connected service can hold several accounts, such as a personal and a business mailbox:
+**Add account** on its card signs in to another. Each account is used only where you say, in
+the projects you pick or in chats outside any project, and a new one is used nowhere until you
+choose; **Everywhere** covers projects you make later too. **Read without asking** answers yes to a
+service's own question before it reads something, which Gmail asks for each message from
+outside. A chat that reaches for an account not allowed there is refused before anything is
+sent, and the attempt is listed under Activity.
+
 Editing a message, or asking for a reply again, removes that message and everything after it
 from the chat for good. Duplicate the chat first to keep the old thread.
 

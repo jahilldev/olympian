@@ -95,6 +95,8 @@ command -v hermes >/dev/null || fail "Hermes did not install to ~/.local/bin. Se
 step "Configuring the Hermes profile"
 [ -d "${PROFILE_DIR}" ] || hermes profile create "${PROFILE}"
 mkdir -p "${PROFILE_DIR}/plugins"
+export SPILLOVER_DIR="${PROFILE_DIR}/cache/spillover"
+mkdir -p "${SPILLOVER_DIR}"
 node "${REPO}/scripts/render-config.mjs" "${REPO}/hermes/config.yaml" > "${PROFILE_DIR}/config.yaml"
 # A character changed in the app is kept in data/ and wins over the one this repo ships.
 if [ -f "${REPO}/data/SOUL.md" ]; then

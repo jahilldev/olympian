@@ -72,6 +72,23 @@ export type ConnectionChange = components['schemas']['ConnectionUpdateDto'];
 
 export type ConnectionSuggestion = components['schemas']['ConnectionSuggestionDto'];
 
+/** A connected service as the page draws it: the accounts signed in to it, each its own connection. */
+export interface ConnectionService {
+  name: string;
+  url: string;
+  accounts: Connection[];
+}
+
+/** A new connection is used nowhere until the person says where. */
+export const USED_NOWHERE: Connection['usedIn'] = {
+  everywhere: false,
+  general: false,
+  projectIds: [],
+};
+
+/** The longest name the server takes for a connection. */
+export const CONNECTION_NAME_LENGTH = 31;
+
 export type SignIn = components['schemas']['SignInDto'];
 
 export type SignInInput = components['schemas']['SignInStartDto'];

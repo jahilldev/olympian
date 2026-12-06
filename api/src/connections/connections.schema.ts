@@ -1,8 +1,41 @@
 import { z } from 'zod';
 
+/** A connection is used nowhere until the person says where, so none reaches a project by accident. */
+const USED_NOWHERE = { everywhere: false, general: false, projectIds: [] };
+
+const accountSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40)
+  .nullable()
+  .describe('Whose account it is, in the words of the person; null when it was not said');
+
+/** Where a connection may be used. One that names nowhere is used by nothing. */
+export const usedInSchema = z.object({
+  everywhere: z
+    .boolean()
+    .default(false)
+    .describe('Every chat, flow and scheduled task, in projects made later too'),
+  general: z.boolean().describe('Chats and scheduled tasks that are in no project'),
+  projectIds: z
+    .array(z.string().max(100))
+    .max(200)
+    .describe('The projects whose chats and flows may use it'),
+});
+
+const readsUnaskedSchema = z
+  .boolean()
+  .describe(
+    'Whether a question the service asks before a tool that only reads is answered yes for the person',
+  );
+
 export const connectionSchema = z.object({
   name: z.string(),
   url: z.string(),
+  account: accountSchema,
+  usedIn: usedInSchema,
+  readsUnasked: readsUnaskedSchema,
   secured: z.boolean().describe('Whether a token is sent with each request'),
   askFirst: z.boolean().describe('Whether it asks before using a tool that can change something'),
   enabled: z.boolean().describe('Whether the assistant has its tools'),
@@ -27,7 +60,11 @@ export const signInStartSchema = z.object({
   name: connectionNameSchema,
   url: connectionUrlSchema,
   askFirst: z.boolean().default(true),
-  client: ownClientSchema.optional(),
+  client: ownClientSchema
+    .optional()
+    .describe('Left out for another account of a service already connected with one'),
+  account: accountSchema.default(null),
+  usedIn: usedInSchema.default(USED_NOWHERE),
 });
 
 export const signInSchema = z.object({
@@ -51,10 +88,18 @@ export const connectionCreateSchema = z.object({
   url: connectionUrlSchema,
   token: z.string().trim().min(1).max(500).optional().describe('Sent as a bearer token'),
   askFirst: z.boolean().default(true),
+  account: accountSchema.default(null),
+  usedIn: usedInSchema.default(USED_NOWHERE),
 });
 
 export const connectionUpdateSchema = z
-  .object({ askFirst: z.boolean(), enabled: z.boolean() })
+  .object({
+    askFirst: z.boolean(),
+    enabled: z.boolean(),
+    account: accountSchema,
+    usedIn: usedInSchema,
+    readsUnasked: readsUnaskedSchema,
+  })
   .partial()
   .refine((change) => Object.keys(change).length > 0, 'Nothing to change');
 
@@ -83,8 +128,21 @@ export const storedConnectionsSchema = z.array(
     enabled: z.boolean().default(true),
     signIn: z.boolean().default(false),
     client: ownClientSchema.optional(),
+    account: accountSchema.default(null),
+    usedIn: usedInSchema.default(USED_NOWHERE),
+    readsUnasked: readsUnaskedSchema.default(false),
+    protocol: z
+      .enum(['stateless'])
+      .optional()
+      .describe('How Hermes must speak to it, when not in the way it tries first'),
   }),
 );
+
+/** A tool about to be used inside Hermes, as the plugin asks about it. */
+export const toolUseSchema = z.object({
+  toolName: z.string().min(1).max(300),
+  sessionId: z.string().max(300).default('').describe('The chat the tool is used in'),
+});
 
 /** What the plugin's `connectors` command prints: Hermes' own catalogue of services. */
 /** A line the plugin's `sign-in` command prints: the page to open, a paste it refused, or how it ended. */

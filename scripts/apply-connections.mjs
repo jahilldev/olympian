@@ -64,6 +64,9 @@ const serverBlock = (connection) =>
           '      redirect_host: localhost',
         ]
       : []),
+    // Hermes tries the older handshake first and stays with it when a server answers; one that
+    // only confirms with a client of the newer protocol has to be asked that way from the start.
+    ...(connection.protocol ? [`    protocol: ${JSON.stringify(connection.protocol)}`] : []),
     ...(connection.token
       ? ['    headers:', `      Authorization: ${JSON.stringify(`Bearer ${connection.token}`)}`]
       : []),

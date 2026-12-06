@@ -900,7 +900,16 @@ describe('Achilles API over a stub Hermes', () => {
       .expect(201);
 
     expect(connected.body).toEqual([
-      { ...service, secured: true, askFirst: true, enabled: true, signIn: false },
+      {
+        ...service,
+        account: null,
+        usedIn: { everywhere: false, general: false, projectIds: [] },
+        readsUnasked: false,
+        secured: true,
+        askFirst: true,
+        enabled: true,
+        signIn: false,
+      },
     ]);
 
     const suggestions = await request(baseUrl).get('/api/connections/suggestions').expect(200);
@@ -934,6 +943,51 @@ describe('Achilles API over a stub Hermes', () => {
 
     expect(trusted.body[0]).toMatchObject({ askFirst: false, enabled: false });
     expect(await readFile(profileConfig, 'utf8')).toContain('    enabled: false\n    headers:');
+
+    const toolUse = { toolName: 'mcp__notes__read', sessionId: '' };
+    const asPlugin = { authorization: `Bearer ${API_KEY}` };
+
+    await request(baseUrl).post('/api/connections/hooks/tool-use').send(toolUse).expect(403);
+    expect(
+      (
+        await request(baseUrl)
+          .post('/api/connections/hooks/tool-use')
+          .set(asPlugin)
+          .send(toolUse)
+          .expect(200)
+      ).body,
+    ).toMatchObject({ allowed: false, message: expect.stringContaining('"notes" is not allowed') });
+    expect((await request(baseUrl).get('/api/activity').expect(200)).body.entries[0]).toMatchObject(
+      { service: 'notes', action: 'read', outcome: 'denied', sessionId: null },
+    );
+
+    const placed = await request(baseUrl)
+      .patch('/api/connections/notes')
+      .send({ account: 'Mine', usedIn: { general: true, projectIds: [] } })
+      .expect(200);
+
+    expect(placed.body[0]).toMatchObject({ account: 'Mine', usedIn: { general: true } });
+    await request(baseUrl)
+      .post('/api/connections/hooks/tool-use')
+      .set(asPlugin)
+      .send(toolUse)
+      .expect(200, { allowed: true, message: null });
+    await request(baseUrl)
+      .post('/api/connections/hooks/tool-use')
+      .set(asPlugin)
+      .send({ toolName: 'terminal' })
+      .expect(200, { allowed: true, message: null });
+    await request(baseUrl)
+      .post('/api/connections/hooks/read-question')
+      .set(asPlugin)
+      .send(toolUse)
+      .expect(200, { answered: false });
+    await request(baseUrl).patch('/api/connections/notes').send({ readsUnasked: true }).expect(200);
+    await request(baseUrl)
+      .post('/api/connections/hooks/read-question')
+      .set(asPlugin)
+      .send(toolUse)
+      .expect(200, { answered: true });
     await request(baseUrl).patch('/api/connections/notes').send({}).expect(400);
     await request(baseUrl).patch('/api/connections/absent').send({ enabled: true }).expect(404);
     await request(baseUrl)
@@ -988,7 +1042,16 @@ describe('Achilles API over a stub Hermes', () => {
       'approved',
     );
     expect((await request(baseUrl).get('/api/connections').expect(200)).body).toEqual([
-      { ...tasks, secured: false, askFirst: true, enabled: true, signIn: true },
+      {
+        ...tasks,
+        account: null,
+        usedIn: { everywhere: false, general: false, projectIds: [] },
+        readsUnasked: false,
+        secured: false,
+        askFirst: true,
+        enabled: true,
+        signIn: true,
+      },
     ]);
     expect(await readFile(join(process.env.HERMES_HOME!, 'config.yaml'), 'utf8')).toContain(
       '    trust: untrusted\n    auth: oauth\n',

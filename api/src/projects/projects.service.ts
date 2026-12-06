@@ -192,6 +192,19 @@ export class ProjectsService {
     );
   }
 
+  /**
+   * The project a session belongs to, whether a chat in it or one a flow of it runs in; null for
+   * a session that is in none.
+   */
+  async sessionProject(sessionId: string): Promise<string | null> {
+    const storedProjects = await this.read();
+    const storedProject = storedProjects.find((candidate) =>
+      [...candidate.sessionIds, ...candidate.workSessionIds].includes(sessionId),
+    );
+
+    return storedProject?.id ?? null;
+  }
+
   /** What a turn in this session is told about its project; null for a chat that is in none. */
   async instructionsFor(sessionId: string): Promise<string | null> {
     const storedProjects = await this.read();

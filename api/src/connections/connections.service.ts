@@ -9,7 +9,9 @@ import { execFile } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
+import { ActivityService } from '../activity/activity.service.js';
 import { ChatService } from '../chat/chat.service.js';
+import { ProjectsService } from '../projects/projects.service.js';
 import { parseSchema } from '../common/schema.utility.js';
 import { HermesConfig } from '../hermes/hermes.config.js';
 import { ConnectionsConfig } from './connections.config.js';
@@ -17,9 +19,11 @@ import {
   OWN_CLIENT_MISSING,
   OWN_CLIENT_SERVICES,
   PROBE_FAILURES,
+  RESTARTING_CHANGES,
   SIGN_IN_REDIRECT_PORT,
   PROFILE_CONFIG_FILE,
   SIGN_IN_QUIET_POLL_MS,
+  STATELESS_URLS,
   type Connection,
   TOKEN_SUGGESTIONS,
   type ConnectionCreateInput,
@@ -27,10 +31,20 @@ import {
   type ConnectionUpdateInput,
   type SignIn,
   type SignInStartInput,
+  type ReadQuestionVerdict,
   type StoredConnection,
+  type ToolUseInput,
+  type ToolUseVerdict,
 } from './connections.model.js';
 import { storedConnectionsSchema } from './connections.schema.js';
-import { needsOwnClient } from './connections.utility.js';
+import {
+  mayUse,
+  needsOwnClient,
+  refusalMessage,
+  sharedClient,
+  toolConnection,
+  withProtocols,
+} from './connections.utility.js';
 import { ConnectionCatalogueQuery } from './query/connection-catalogue.hermes.js';
 import { ConnectionSignInMutation, type SignInAttempt } from './query/connection-sign-in.hermes.js';
 import { ConnectionSignOutMutation } from './query/connection-sign-out.hermes.js';
@@ -55,18 +69,23 @@ export class ConnectionsService {
     private readonly connectionSignIn: ConnectionSignInMutation,
     private readonly connectionSignOut: ConnectionSignOutMutation,
     private readonly chat: ChatService,
+    private readonly projects: ProjectsService,
+    private readonly activity: ActivityService,
   ) {}
 
   async list(): Promise<Connection[]> {
     const storedConnections = await this.readConnections();
 
-    return storedConnections.map(({ name, url, token, askFirst, enabled, signIn }) => ({
-      name,
-      url,
-      secured: Boolean(token),
-      askFirst,
-      enabled,
-      signIn,
+    return storedConnections.map((stored) => ({
+      name: stored.name,
+      url: stored.url,
+      account: stored.account,
+      usedIn: stored.usedIn,
+      readsUnasked: stored.readsUnasked,
+      secured: Boolean(stored.token),
+      askFirst: stored.askFirst,
+      enabled: stored.enabled,
+      signIn: stored.signIn,
     }));
   }
 
@@ -104,7 +123,10 @@ export class ConnectionsService {
       throw new BadRequestException(PROBE_FAILURES[outcome]);
     }
 
-    await this.writeConnections([...storedConnections, { ...input, enabled: true, signIn: false }]);
+    await this.writeConnections([
+      ...storedConnections,
+      { ...input, enabled: true, signIn: false, readsUnasked: false },
+    ]);
 
     return this.list();
   }
@@ -127,13 +149,16 @@ export class ConnectionsService {
       throw new ConflictException('A connection already has that name');
     }
 
-    if (!input.client && needsOwnClient(input.url, OWN_CLIENT_SERVICES)) {
+    const client = input.client ?? sharedClient(input.url, storedConnections);
+    const service = { ...input, client };
+
+    if (!client && needsOwnClient(input.url, OWN_CLIENT_SERVICES)) {
       throw new BadRequestException(OWN_CLIENT_MISSING);
     }
 
     // A service that takes a registered client answers a stranger too, and asks who is calling
     // only when a tool is used: asking it first would find nothing to sign in to.
-    const probeOutcome = input.client ? 'refused' : await this.connectionProbe.reach(input.url);
+    const probeOutcome = client ? 'refused' : await this.connectionProbe.reach(input.url);
 
     if (probeOutcome === 'unreachable') {
       throw new BadRequestException(PROBE_FAILURES.unreachable);
@@ -143,7 +168,7 @@ export class ConnectionsService {
       this.refuseWhileBusy();
       await this.writeConnections([
         ...storedConnections,
-        { ...input, enabled: true, signIn: false },
+        { ...service, enabled: true, signIn: false, readsUnasked: false },
       ]);
 
       return { name: input.name, authUrl: null, status: 'approved', error: null };
@@ -154,7 +179,7 @@ export class ConnectionsService {
     const attempt = await this.connectionSignIn.begin(
       input.name,
       input.url,
-      input.client ? { ...input.client, redirectPort: SIGN_IN_REDIRECT_PORT } : null,
+      client ? { ...client, redirectPort: SIGN_IN_REDIRECT_PORT } : null,
     );
     const state: SignIn = {
       name: input.name,
@@ -175,7 +200,7 @@ export class ConnectionsService {
         return;
       }
 
-      await this.addSignedIn(input);
+      await this.addSignedIn(service);
       state.status = 'approved';
     });
 
@@ -231,12 +256,13 @@ export class ConnectionsService {
   }
 
   /**
-   * Switches a connection on or off, or changes whether it asks before a tool that can change
-   * something. Hermes does the asking: a server it is told not to trust has every such call
-   * approved first.
+   * Switches a connection on or off, changes whether it asks before a tool that can change
+   * something, names whose account it is, or says where it may be used. Hermes does the asking:
+   * a server it is told not to trust has every such call approved first. Whose it is and where
+   * it is used are this server's to know, so changing them restarts nothing.
    *
    * @throws NotFoundException when no connection has that name.
-   * @throws ConflictException when a reply is being written.
+   * @throws ConflictException when Hermes must restart and a reply is being written.
    */
   async update(name: string, change: ConnectionUpdateInput): Promise<Connection[]> {
     const storedConnections = await this.readConnections();
@@ -245,10 +271,16 @@ export class ConnectionsService {
       throw new NotFoundException('Connection not found');
     }
 
-    this.refuseWhileBusy();
-    await this.writeConnections(
-      storedConnections.map((stored) => (stored.name === name ? { ...stored, ...change } : stored)),
+    const changedConnections = storedConnections.map((stored) =>
+      stored.name === name ? { ...stored, ...change } : stored,
     );
+
+    if (RESTARTING_CHANGES.some((restartingChange) => restartingChange in change)) {
+      this.refuseWhileBusy();
+      await this.writeConnections(changedConnections);
+    } else {
+      await this.saveConnections(changedConnections);
+    }
 
     return this.list();
   }
@@ -275,6 +307,52 @@ export class ConnectionsService {
     return this.list();
   }
 
+  /**
+   * Says whether a tool may be used in the chat reaching for it. A connected service's tool is
+   * allowed only where its connection is: in the chat's project, or outside any project. One
+   * that is refused is noted in the activity log. The assistant's own tools are not this
+   * server's to refuse.
+   */
+  async toolUse(input: ToolUseInput): Promise<ToolUseVerdict> {
+    const storedConnections = await this.readConnections();
+    const connection = toolConnection(input.toolName, storedConnections);
+
+    if (!connection) {
+      return { allowed: true, message: null };
+    }
+
+    const projectId = await this.projects.sessionProject(input.sessionId);
+
+    if (mayUse(connection.usedIn, projectId)) {
+      return { allowed: true, message: null };
+    }
+
+    const allowedNames = storedConnections
+      .filter(
+        (stored) =>
+          stored.url === connection.url && stored.enabled && mayUse(stored.usedIn, projectId),
+      )
+      .map((stored) => stored.name);
+
+    const message = refusalMessage(connection.name, allowedNames);
+
+    await this.activity.noteRefused(input.sessionId || null, input.toolName, message);
+
+    return { allowed: false, message };
+  }
+
+  /**
+   * Says whether the question a service asks before one of its tools reads something is answered
+   * yes without the person: only for a connection they switched that on for. The plugin asks
+   * this for a tool the service itself marks as reading only, so a tool that changes something
+   * still waits for them.
+   */
+  async readQuestion(input: ToolUseInput): Promise<ReadQuestionVerdict> {
+    const connection = toolConnection(input.toolName, await this.readConnections());
+
+    return { answered: connection?.readsUnasked ?? false };
+  }
+
   private async addSignedIn(input: SignInStartInput): Promise<void> {
     while (this.chat.isBusy()) {
       await new Promise((resolve) => setTimeout(resolve, SIGN_IN_QUIET_POLL_MS));
@@ -284,7 +362,7 @@ export class ConnectionsService {
 
     await this.writeConnections([
       ...storedConnections.filter((stored) => stored.name !== input.name),
-      { ...input, enabled: true, signIn: true },
+      { ...input, enabled: true, signIn: true, readsUnasked: false },
     ]);
   }
 
@@ -302,11 +380,18 @@ export class ConnectionsService {
     return storedConnections ?? [];
   }
 
-  private async writeConnections(storedConnections: StoredConnection[]): Promise<void> {
+  private async saveConnections(storedConnections: StoredConnection[]): Promise<void> {
     await mkdir(dirname(this.config.connectionsFile), { recursive: true });
-    await writeFile(this.config.connectionsFile, JSON.stringify(storedConnections, null, 2), {
+    const kept = withProtocols(storedConnections, STATELESS_URLS);
+
+    await writeFile(this.config.connectionsFile, JSON.stringify(kept, null, 2), {
       mode: 0o600,
     });
+  }
+
+  /** Keeps the connections and has Hermes take them up, which restarts it. */
+  private async writeConnections(storedConnections: StoredConnection[]): Promise<void> {
+    await this.saveConnections(storedConnections);
     await promisify(execFile)(process.execPath, [
       this.config.applyScript,
       join(this.hermesConfig.home, PROFILE_CONFIG_FILE),

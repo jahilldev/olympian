@@ -45,6 +45,10 @@ terminal:
   docker_image: '${SANDBOX_IMAGE}'
   docker_volumes:
     - '${WORKSPACE_DIR}:/workspace'
+    # Hermes saves a tool result too long for the conversation, such as a page of mail, in a file
+    # on this machine and tells the assistant that path. Mounted at the same path, read-only, so
+    # the assistant can read it from inside the container.
+    - '${SPILLOVER_DIR}:${SPILLOVER_DIR}:ro'
 
 web:
   search_backend: '${SEARCH_BACKEND}'

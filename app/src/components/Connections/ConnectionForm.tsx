@@ -1,5 +1,10 @@
 import { useState } from 'preact/hooks';
-import type { ConnectionInput, ConnectionSuggestion, SignInInput } from '../../model';
+import {
+  USED_NOWHERE,
+  type ConnectionInput,
+  type ConnectionSuggestion,
+  type SignInInput,
+} from '../../model';
 import { OwnClientFields } from './OwnClientFields';
 
 interface ConnectionFormProps {
@@ -30,6 +35,7 @@ export function ConnectionForm({ working, suggestion, onAdd, onSignIn }: Connect
   const [name, setName] = useState(suggestion?.name ?? '');
   const [url, setUrl] = useState(suggestion?.url ?? '');
   const [token, setToken] = useState('');
+  const [account, setAccount] = useState('');
   const [askFirst, setAskFirst] = useState(true);
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
@@ -48,6 +54,8 @@ export function ConnectionForm({ working, suggestion, onAdd, onSignIn }: Connect
           name: name.trim(),
           url: url.trim(),
           askFirst,
+          account: account.trim() || null,
+          usedIn: USED_NOWHERE,
           ...(ownClient && { client: { id: clientId.trim(), secret: clientSecret.trim() } }),
         };
         const connected = token.trim()
@@ -58,6 +66,7 @@ export function ConnectionForm({ working, suggestion, onAdd, onSignIn }: Connect
           setName('');
           setUrl('');
           setToken('');
+          setAccount('');
           setClientSecret('');
         }
       }}
@@ -81,6 +90,14 @@ export function ConnectionForm({ working, suggestion, onAdd, onSignIn }: Connect
         required
         value={url}
         onInput={(event) => setUrl(event.currentTarget.value)}
+      />
+      <input
+        class={FIELD_CLASS}
+        placeholder="Whose account, such as Personal (optional)"
+        aria-label="Whose account"
+        maxLength={40}
+        value={account}
+        onInput={(event) => setAccount(event.currentTarget.value)}
       />
       {ownClient && (
         <OwnClientFields

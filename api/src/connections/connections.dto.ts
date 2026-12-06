@@ -7,6 +7,7 @@ import {
   signInRedirectSchema,
   signInSchema,
   signInStartSchema,
+  toolUseSchema,
 } from './connections.schema.js';
 
 export class ConnectionDto extends createZodDto(connectionSchema) {}
@@ -22,3 +23,5 @@ export class SignInStartDto extends createZodDto(signInStartSchema) {}
 export class SignInDto extends createZodDto(signInSchema) {}
 
 export class SignInRedirectDto extends createZodDto(signInRedirectSchema) {}
+
+export class ToolUseDto extends createZodDto(toolUseSchema) {}

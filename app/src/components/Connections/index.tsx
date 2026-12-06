@@ -1,10 +1,12 @@
 import { useState } from 'preact/hooks';
 import { useConnections } from '../../hooks/use-connections';
+import { useProjects } from '../../hooks/use-projects';
 import { useSignIn } from '../../hooks/use-sign-in';
-import type { ConnectionSuggestion } from '../../model';
+import { USED_NOWHERE, type ConnectionSuggestion } from '../../model';
+import { accountConnectionName, connectionServices } from '../../utility/connections';
 import { BackLink } from '../BackLink';
 import { ConnectionForm } from './ConnectionForm';
-import { ConnectionRow } from './ConnectionRow';
+import { ServiceCard } from './ServiceCard';
 import { SignInPanel } from './SignInPanel';
 import { Suggestions } from './Suggestions';
 
@@ -12,6 +14,7 @@ export function Connections() {
   const { connections, suggestions, error, working, add, change, remove, reload } =
     useConnections();
   const signIn = useSignIn(reload);
+  const { projects } = useProjects();
   const [suggestion, setSuggestion] = useState<ConnectionSuggestion | null>(null);
 
   return (
@@ -19,8 +22,10 @@ export function Connections() {
       <div class="mx-auto flex max-w-2xl flex-col gap-4 py-6">
         <BackLink href="/settings" label="Settings" />
         <p class="text-sm text-muted">
-          Services Achilles can use as tools, each an MCP server at an address. Connecting,
-          switching or removing one restarts the assistant, which takes a few seconds.
+          Services Achilles can use as tools, each an MCP server at an address. A service can hold
+          several accounts, and each account is used only where you say: in the projects you pick,
+          or in chats outside any project. Connecting, switching or removing one restarts the
+          assistant, which takes a few seconds.
         </p>
         {error && <p class="text-sm text-danger">{error}</p>}
         {signIn.error && <p class="text-sm text-danger">{signIn.error}</p>}
@@ -31,19 +36,31 @@ export function Connections() {
             onClose={() => void signIn.close()}
           />
         )}
-        {connections && connections.length > 0 && (
-          <ul class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-            {connections.map((connection) => (
-              <ConnectionRow
-                key={connection.name}
-                connection={connection}
-                working={working}
-                onChange={(connectionChange) => void change(connection.name, connectionChange)}
-                onRemove={() => void remove(connection.name)}
-              />
-            ))}
-          </ul>
-        )}
+        {connectionServices(connections ?? []).map((service) => (
+          <ServiceCard
+            key={service.url}
+            service={service}
+            projects={projects}
+            working={working || signIn.starting}
+            onChange={(name, connectionChange) => void change(name, connectionChange)}
+            onRemove={(name) => void remove(name)}
+            onAddAccount={({ account, token }) => {
+              const newAccount = {
+                name: accountConnectionName(
+                  service.name,
+                  account,
+                  (connections ?? []).map((connection) => connection.name),
+                ),
+                url: service.url,
+                account,
+                askFirst: true,
+                usedIn: USED_NOWHERE,
+              };
+
+              return token ? add({ ...newAccount, token }) : signIn.start(newAccount);
+            }}
+          />
+        ))}
         <ConnectionForm
           key={suggestion?.name ?? ''}
           working={working || signIn.starting}

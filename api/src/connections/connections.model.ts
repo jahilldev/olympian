@@ -7,6 +7,8 @@ import type {
   signInSchema,
   signInStartSchema,
   storedConnectionsSchema,
+  toolUseSchema,
+  usedInSchema,
 } from './connections.schema.js';
 
 export type Connection = z.infer<typeof connectionSchema>;
@@ -32,6 +34,24 @@ export type SignIn = z.infer<typeof signInSchema>;
 export type SignInOutcome = { approved: true } | { approved: false; error: string };
 
 export type StoredConnection = z.infer<typeof storedConnectionsSchema>[number];
+
+export type UsedIn = z.infer<typeof usedInSchema>;
+
+export type ToolUseInput = z.infer<typeof toolUseSchema>;
+
+/** Whether a tool may be used where it was reached for, and what the assistant is told when not. */
+export interface ToolUseVerdict {
+  allowed: boolean;
+  message: string | null;
+}
+
+/** Whether a question a service asked before a tool that only reads is answered for the person. */
+export interface ReadQuestionVerdict {
+  answered: boolean;
+}
+
+/** The changes to a connection that Hermes has to be restarted to learn of. */
+export const RESTARTING_CHANGES = ['askFirst', 'enabled'] as const;
 
 /** How a service answered when asked to start an MCP session. */
 export type ProbeOutcome = 'reachable' | 'refused' | 'unreachable';
@@ -117,6 +137,13 @@ export const OWN_CLIENT_SERVICES: ConnectionSuggestion[] = [
     client: GOOGLE_CLIENT,
   },
 ];
+
+/**
+ * The addresses Hermes must speak the newer, stateless MCP to. Google's servers answer the older
+ * handshake too, so Hermes settles on it, but they only ask for the confirmation their tools
+ * that read content need of a client that sends what it can do with every request.
+ */
+export const STATELESS_URLS = OWN_CLIENT_SERVICES.map((service) => service.url);
 
 /** The environment variable the plugin's `sign-in` command reads a client's secret from. */
 export const CLIENT_SECRET_VARIABLE = 'ACHILLES_OAUTH_CLIENT_SECRET';

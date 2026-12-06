@@ -4875,6 +4875,44 @@
           "url": {
             "type": "string"
           },
+          "account": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "Whose account it is, in the words of the person; null when it was not said",
+            "nullable": true
+          },
+          "usedIn": {
+            "type": "object",
+            "properties": {
+              "everywhere": {
+                "default": false,
+                "description": "Every chat, flow and scheduled task, in projects made later too",
+                "type": "boolean"
+              },
+              "general": {
+                "type": "boolean",
+                "description": "Chats and scheduled tasks that are in no project"
+              },
+              "projectIds": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "description": "The projects whose chats and flows may use it"
+              }
+            },
+            "required": [
+              "general",
+              "projectIds"
+            ]
+          },
+          "readsUnasked": {
+            "type": "boolean",
+            "description": "Whether a question the service asks before a tool that only reads is answered yes for the person"
+          },
           "secured": {
             "type": "boolean",
             "description": "Whether a token is sent with each request"
@@ -4895,6 +4933,9 @@
         "required": [
           "name",
           "url",
+          "account",
+          "usedIn",
+          "readsUnasked",
           "secured",
           "askFirst",
           "enabled",
@@ -4969,6 +5010,7 @@
             "type": "boolean"
           },
           "client": {
+            "description": "Left out for another account of a service already connected with one",
             "type": "object",
             "properties": {
               "id": {
@@ -4985,6 +5027,46 @@
             "required": [
               "id",
               "secret"
+            ]
+          },
+          "account": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "default": null,
+            "description": "Whose account it is, in the words of the person; null when it was not said",
+            "nullable": true
+          },
+          "usedIn": {
+            "default": {
+              "everywhere": false,
+              "general": false,
+              "projectIds": []
+            },
+            "type": "object",
+            "properties": {
+              "everywhere": {
+                "default": false,
+                "description": "Every chat, flow and scheduled task, in projects made later too",
+                "type": "boolean"
+              },
+              "general": {
+                "type": "boolean",
+                "description": "Chats and scheduled tasks that are in no project"
+              },
+              "projectIds": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "description": "The projects whose chats and flows may use it"
+              }
+            },
+            "required": [
+              "general",
+              "projectIds"
             ]
           }
         },
@@ -5060,6 +5142,46 @@
           "askFirst": {
             "default": true,
             "type": "boolean"
+          },
+          "account": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "default": null,
+            "description": "Whose account it is, in the words of the person; null when it was not said",
+            "nullable": true
+          },
+          "usedIn": {
+            "default": {
+              "everywhere": false,
+              "general": false,
+              "projectIds": []
+            },
+            "type": "object",
+            "properties": {
+              "everywhere": {
+                "default": false,
+                "description": "Every chat, flow and scheduled task, in projects made later too",
+                "type": "boolean"
+              },
+              "general": {
+                "type": "boolean",
+                "description": "Chats and scheduled tasks that are in no project"
+              },
+              "projectIds": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "description": "The projects whose chats and flows may use it"
+              }
+            },
+            "required": [
+              "general",
+              "projectIds"
+            ]
           }
         },
         "required": [
@@ -5075,6 +5197,44 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "account": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "Whose account it is, in the words of the person; null when it was not said",
+            "nullable": true
+          },
+          "usedIn": {
+            "type": "object",
+            "properties": {
+              "everywhere": {
+                "default": false,
+                "description": "Every chat, flow and scheduled task, in projects made later too",
+                "type": "boolean"
+              },
+              "general": {
+                "type": "boolean",
+                "description": "Chats and scheduled tasks that are in no project"
+              },
+              "projectIds": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "description": "The projects whose chats and flows may use it"
+              }
+            },
+            "required": [
+              "general",
+              "projectIds"
+            ]
+          },
+          "readsUnasked": {
+            "type": "boolean",
+            "description": "Whether a question the service asks before a tool that only reads is answered yes for the person"
           }
         }
       },
