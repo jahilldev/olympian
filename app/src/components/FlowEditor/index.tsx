@@ -1,5 +1,6 @@
 import { useFlowDraft } from '../../hooks/use-flow-draft';
 import { useFlowRuns } from '../../hooks/use-flow-runs';
+import { useStepDrag } from '../../hooks/use-step-drag';
 import {
   FLOW_STEP_LIMIT,
   type Flow,
@@ -47,6 +48,7 @@ export function FlowEditor(props: FlowEditorProps) {
   const { flow, projects, jobs, error } = props;
   const editor = useFlowDraft(flow, props.projectId);
   const history = useFlowRuns(flow);
+  const stepDrag = useStepDrag(editor.placeStep);
   const { draft } = editor;
   const { shownRun } = history;
   const running = isUnfinished(flow?.latestRun ?? null);
@@ -99,19 +101,25 @@ export function FlowEditor(props: FlowEditorProps) {
           <StepJoin onAdd={canAddStep ? () => editor.addStep(-1) : undefined} />
           {draft.steps.map((step, stepIndex) => (
             <div key={step.id} class="flex flex-col">
-              <StepCard
-                step={step}
-                overview={props.overview}
-                position={stepIndex + 1}
-                open={editor.openStepId === step.id}
-                runStep={runStep(shownRun, step.id)}
-                canMove={{ earlier: stepIndex > 0, later: stepIndex < draft.steps.length - 1 }}
-                canRemove={draft.steps.length > 1}
-                onToggle={() => editor.toggleStep(step.id)}
-                onChange={(changes) => editor.changeStep(step.id, changes)}
-                onMove={(move) => editor.moveStep(step.id, move)}
-                onRemove={() => editor.removeStep(step.id)}
-              />
+              <div
+                class={`rounded-2xl ${stepDrag.overStepId === step.id ? 'ring-2 ring-accent/60' : ''}`}
+                draggable={draft.steps.length > 1 && editor.openStepId !== step.id}
+                {...stepDrag.handlers(step.id)}
+              >
+                <StepCard
+                  step={step}
+                  overview={props.overview}
+                  position={stepIndex + 1}
+                  open={editor.openStepId === step.id}
+                  runStep={runStep(shownRun, step.id)}
+                  canMove={{ earlier: stepIndex > 0, later: stepIndex < draft.steps.length - 1 }}
+                  canRemove={draft.steps.length > 1}
+                  onToggle={() => editor.toggleStep(step.id)}
+                  onChange={(changes) => editor.changeStep(step.id, changes)}
+                  onMove={(move) => editor.moveStep(step.id, move)}
+                  onRemove={() => editor.removeStep(step.id)}
+                />
+              </div>
               <StepJoin onAdd={canAddStep ? () => editor.addStep(stepIndex) : undefined} />
             </div>
           ))}
@@ -169,6 +177,8 @@ export function FlowEditor(props: FlowEditorProps) {
         {flow && history.runs && (
           <RunHistory
             runs={history.runs}
+            runCosts={flow?.runCosts ?? {}}
+            monthCost={flow?.monthCost ?? null}
             shownRunId={shownRun?.id ?? null}
             onShow={history.showRun}
           />

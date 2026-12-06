@@ -53,6 +53,22 @@ export const flowStepSchema = z.object({
     .describe(
       'The model that does the step, local or from the cloud shortlist; null for the default',
     ),
+  fallbackModel: z
+    .string()
+    .min(1)
+    .max(200)
+    .nullable()
+    .default(null)
+    .describe('The model the step is tried with once more when it fails; null to let it fail'),
+  continueIf: z
+    .string()
+    .trim()
+    .max(500)
+    .nullable()
+    .default(null)
+    .describe(
+      'What must hold after the step for the flow to go on, in plain words; null to always go on',
+    ),
 });
 
 export const flowEndingSchema = z.discriminatedUnion('type', [
@@ -107,6 +123,7 @@ export const flowRunStepSchema = z.object({
   startedAt: z.string().nullable(),
   finishedAt: z.string().nullable(),
   output: z.string().nullable().describe('What the step replied, once it has'),
+  fellBack: z.boolean().default(false).describe('Whether it failed and was tried again'),
 });
 
 export const flowHandoverSchema = z.object({
@@ -127,6 +144,11 @@ export const flowRunSchema = z.object({
   finishedAt: z.string().nullable(),
   sessionId: z.string().nullable().describe('The chat the run is written in, to watch it live'),
   error: z.string().nullable(),
+  endedEarly: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe('Why it ended before its last step, when a condition did not hold'),
   steps: z.array(flowRunStepSchema),
   files: z.array(z.string()).describe('Workspace paths of files the run kept'),
   depth: z.number().int().default(0).describe('How many flows in a row led to this run'),
@@ -141,4 +163,15 @@ export const flowRunsSchema = z.array(flowRunSchema);
 export const flowSchema = storedFlowSchema.extend({
   latestRun: flowRunSchema.nullable(),
   sessionIds: z.array(z.string()).describe('The chats of its runs, which no list of chats shows'),
+  runCosts: z
+    .record(z.string(), z.number())
+    .describe(
+      'About what cloud models charged for each run that is kept, in US dollars, by run; a run that only used a local model is absent',
+    ),
+  monthCost: z
+    .number()
+    .nullable()
+    .describe(
+      'What its kept runs that began this month were charged in all; null when none was charged',
+    ),
 });

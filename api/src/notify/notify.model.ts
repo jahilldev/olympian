@@ -12,6 +12,8 @@ export interface PushNotification {
   stopSessionId?: string;
   /** Set when a reply waits to be allowed something: the notification then offers to allow or deny it. */
   approvalSessionId?: string;
+  /** Set when a flow waits for a go-ahead: the notification then offers to give it or skip it. */
+  handover?: { flowId: string; runId: string; targetFlowId: string };
 }
 
 export const SUBSCRIPTIONS_FILE = 'push-subscriptions.json';

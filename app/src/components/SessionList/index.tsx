@@ -1,11 +1,13 @@
 import { useSessionList } from '../../hooks/use-session-list';
-import type { Session, SessionChanges } from '../../model';
+import type { Project, Session, SessionChanges } from '../../model';
 import { Icon } from '../Icon';
 import { SearchHitRow } from './SearchHitRow';
 import { SessionRow } from './SessionRow';
 
 interface SessionListProps {
   sessions: Session[];
+  /** The projects a chat can be moved into. */
+  projects: Project[];
   activeSessionId: string | null;
   onUpdate: (sessionId: string, changes: SessionChanges) => void;
   onDuplicate: (sessionId: string) => void;
@@ -41,6 +43,7 @@ export function SessionList(props: SessionListProps) {
           <SessionRow
             key={session.id}
             session={session}
+            projects={props.projects}
             active={session.id === activeSessionId}
             actionsOpen={list.openSessionId === session.id}
             renaming={list.renamingSessionId === session.id}
@@ -60,6 +63,10 @@ export function SessionList(props: SessionListProps) {
             onDuplicate={() => {
               list.closeActions();
               onDuplicate(session.id);
+            }}
+            onMove={(projectId) => {
+              list.closeActions();
+              onUpdate(session.id, { projectId });
             }}
             onDelete={() => onDelete(session.id)}
           />

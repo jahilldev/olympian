@@ -1,3 +1,4 @@
+import { Activity } from './components/Activity';
 import { render } from 'preact';
 import { useCallback, useMemo } from 'preact/hooks';
 import { Route, Switch, useLocation as useAddress, useRoute, useSearch } from 'wouter-preact';
@@ -7,6 +8,7 @@ import { Conversation } from './components/Conversation';
 import { Files } from './components/Files';
 import { FlowEditor } from './components/FlowEditor';
 import { Flows } from './components/Flows';
+import { Inbox } from './components/Inbox';
 import { JobEditor } from './components/JobEditor';
 import { Memory } from './components/Memory';
 import { Models } from './components/Models';
@@ -19,6 +21,7 @@ import { System } from './components/System';
 import { Usage } from './components/Usage';
 import { WatchEditor } from './components/WatchEditor';
 import { useFlows } from './hooks/use-flows';
+import { useInbox } from './hooks/use-inbox';
 import { useHealth } from './hooks/use-health';
 import { useJobs } from './hooks/use-jobs';
 import { useLocation } from './hooks/use-location';
@@ -31,6 +34,7 @@ import { useTheme } from './hooks/use-theme';
 import { useVoice } from './hooks/use-voice';
 import { sharedOpening } from './utility/files';
 import { flowAddress, withoutFlowRuns } from './utility/flows';
+import { waitingCount } from './utility/inbox';
 import { modelSummary, waitingLabel } from './utility/model';
 import {
   looseSessions,
@@ -53,7 +57,9 @@ const PAGE_TITLES: Record<string, string> = {
   '/settings/system': 'System',
   '/settings/character': 'Character',
   '/settings/connections': 'Connections',
+  '/settings/activity': 'Activity',
   '/files': 'Files',
+  '/inbox': 'Waiting on you',
   '/flows': 'Flows',
   '/flows/new': 'New flow',
 };
@@ -75,6 +81,7 @@ function App() {
   } = useSessions();
   const jobs = useJobs();
   const flows = useFlows();
+  const inbox = useInbox();
   const sessions = useMemo(
     () => withoutFlowRuns(allSessions, flows.flows ?? []),
     [allSessions, flows.flows],
@@ -179,6 +186,7 @@ function App() {
         }
       }}
       reachable={reachable}
+      waitingCount={waitingCount(inbox.items)}
       theme={theme}
       onToggleTheme={toggleTheme}
       onUpdateSession={onUpdateSession}
@@ -305,6 +313,7 @@ function App() {
               projectId={params.projectId}
               activeTab={projectTab(params.tab)}
               sessions={sessions}
+              projects={projects}
               flows={flows.flows}
               jobs={jobs.jobs ?? []}
               flowsError={flows.error}
@@ -315,6 +324,13 @@ function App() {
               onDeleteSession={onDeleteSession}
             />
           )}
+        </Route>
+        <Route path="/inbox">
+          <Inbox
+            items={inbox.items}
+            onApproval={(sessionId, choice) => void inbox.answerApproval(sessionId, choice)}
+            onHandover={(item, start) => void inbox.answerHandover(item, start)}
+          />
         </Route>
         <Route path="/settings/memory">
           <Memory />
@@ -333,6 +349,9 @@ function App() {
         </Route>
         <Route path="/settings/connections">
           <Connections />
+        </Route>
+        <Route path="/settings/activity">
+          <Activity />
         </Route>
         <Route path="/settings/usage">
           <Usage sessions={sessions} />

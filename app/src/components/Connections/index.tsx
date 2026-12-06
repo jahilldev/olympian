@@ -1,13 +1,17 @@
 import { useState } from 'preact/hooks';
 import { useConnections } from '../../hooks/use-connections';
+import { useSignIn } from '../../hooks/use-sign-in';
 import type { ConnectionSuggestion } from '../../model';
 import { BackLink } from '../BackLink';
 import { ConnectionForm } from './ConnectionForm';
 import { ConnectionRow } from './ConnectionRow';
+import { SignInPanel } from './SignInPanel';
 import { Suggestions } from './Suggestions';
 
 export function Connections() {
-  const { connections, suggestions, error, working, add, change, remove } = useConnections();
+  const { connections, suggestions, error, working, add, change, remove, reload } =
+    useConnections();
+  const signIn = useSignIn(reload);
   const [suggestion, setSuggestion] = useState<ConnectionSuggestion | null>(null);
 
   return (
@@ -19,6 +23,14 @@ export function Connections() {
           switching or removing one restarts the assistant, which takes a few seconds.
         </p>
         {error && <p class="text-sm text-danger">{error}</p>}
+        {signIn.error && <p class="text-sm text-danger">{signIn.error}</p>}
+        {signIn.signIn && (
+          <SignInPanel
+            signIn={signIn.signIn}
+            onRedirect={(url) => void signIn.sendRedirect(url)}
+            onClose={() => void signIn.close()}
+          />
+        )}
         {connections && connections.length > 0 && (
           <ul class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
             {connections.map((connection) => (
@@ -34,8 +46,17 @@ export function Connections() {
         )}
         <ConnectionForm
           key={suggestion?.name ?? ''}
-          working={working}
+          working={working || signIn.starting}
           suggestion={suggestion}
+          onSignIn={async (service) => {
+            const began = await signIn.start(service);
+
+            if (began) {
+              setSuggestion(null);
+            }
+
+            return began;
+          }}
           onAdd={async (connection) => {
             const connected = await add(connection);
 

@@ -10,6 +10,7 @@ import {
 import { createReadStream } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { extname, join } from 'node:path';
+import { ActivityService } from '../activity/activity.service.js';
 import { FilesService } from '../files/files.service.js';
 import { isInside } from '../files/files.utility.js';
 import { HermesConfig } from '../hermes/hermes.config.js';
@@ -52,6 +53,7 @@ import {
   SESSION_DELETE_ATTEMPTS,
   SESSION_DELETE_RETRY_MS,
   type ChatChange,
+  type WaitingApproval,
   type CompactInput,
   REPLY_REASONING,
   RESEARCH_DIRECTORY,
@@ -99,6 +101,7 @@ export class ChatService {
     private readonly sessionCompact: SessionCompactMutation,
     private readonly runApproval: RunApprovalMutation,
     private readonly runPendingApproval: RunPendingApprovalQuery,
+    private readonly activity: ActivityService,
     private readonly notify: NotifyService,
     private readonly model: ModelService,
     private readonly usage: UsageService,
@@ -238,8 +241,23 @@ export class ChatService {
     return this.storedSession(sessionId);
   }
 
+  /**
+   * Renames or pins a chat, or moves it to another project. Hermes keeps the title and the pin;
+   * which project a chat is in is kept by the projects, so a move never reaches Hermes.
+   *
+   * @throws NotFoundException when the project it is moved into does not exist.
+   */
   async updateSession(sessionId: string, input: SessionUpdateInput): Promise<Session> {
-    await this.sessionWrite.update(sessionId, input);
+    const { projectId, ...hermesChanges } = input;
+
+    if (projectId !== undefined) {
+      await this.projects.moveSession(sessionId, projectId);
+    }
+
+    if (Object.keys(hermesChanges).length > 0) {
+      await this.sessionWrite.update(sessionId, hermesChanges);
+    }
+
     this.changes.next({ type: 'sessions' });
 
     return this.storedSession(sessionId);
@@ -367,6 +385,19 @@ export class ChatService {
   }
 
   /** Whether any reply is being written, which a restart of Hermes would end. */
+  /** Every approval a reply is stopped at just now, across all chats. */
+  waitingApprovals(): WaitingApproval[] {
+    return [...this.activeRuns].flatMap(([sessionId, run]) =>
+      run.approval
+        ? {
+            sessionId,
+            detail: run.approval.command ?? run.approval.description,
+            choices: run.approval.choices,
+          }
+        : [],
+    );
+  }
+
   isBusy(): boolean {
     return this.activeRuns.size > 0;
   }
@@ -416,11 +447,14 @@ export class ChatService {
       throw new ConflictException('Nothing is waiting for an answer in this session');
     }
 
+    const asked = run.approval;
+
     await this.runApproval.answer(
       run.runId,
       input.choice,
       await this.runPendingApproval.forRun(run.runId),
     );
+    await this.activity.noteAnswer(sessionId, asked, input.choice);
   }
 
   /**
@@ -484,12 +518,18 @@ export class ChatService {
           continue;
         }
 
+        if (event.type === 'tool') {
+          void this.activity.noteTool(sessionId, event);
+        }
+
         if (event.type === 'approval') {
           run.approval = event;
+          this.changes.next({ type: 'session', sessionId, running: true });
           void this.notifyApproval(sessionId, run);
         } else if (run.approval) {
           // Hermes says nothing when an approval is answered or times out; the run moving on is the sign.
           run.approval = null;
+          this.changes.next({ type: 'session', sessionId, running: true });
           run.events.next({ type: 'approval-settled' });
         }
 

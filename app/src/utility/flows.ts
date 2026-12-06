@@ -34,6 +34,8 @@ export function newStep(): FlowStep {
     prompt: '',
     mode: 'thorough',
     model: null,
+    fallbackModel: null,
+    continueIf: null,
   };
 }
 
@@ -228,12 +230,23 @@ export function runLine(run: FlowRun): string {
   }
 
   if (run.status === 'done') {
-    return awaitsGoAhead(run) ? 'Waiting for your go-ahead' : `Ran ${dateTime(run.finishedAt)}`;
+    return doneLine(run);
   }
 
   return run.status === 'stopped'
     ? `Stopped ${dateTime(run.finishedAt)}`
     : `Failed ${dateTime(run.finishedAt)}`;
+}
+
+/** A finished run in a line: waiting for a go-ahead, ended at a condition, or simply run. */
+function doneLine(run: FlowRun): string {
+  if (awaitsGoAhead(run)) {
+    return 'Waiting for your go-ahead';
+  }
+
+  return run.endedEarly
+    ? `Ended early ${dateTime(run.finishedAt)}`
+    : `Ran ${dateTime(run.finishedAt)}`;
 }
 
 /** A flow's latest activity, for its card: paused, never run, or its latest run in a line. */
@@ -285,4 +298,27 @@ export function withoutFlowRuns(sessions: Session[], flows: Flow[]): Session[] {
 
 export function projectFlows(flows: Flow[], projectId: string): Flow[] {
   return flows.filter((flow) => flow.projectId === projectId);
+}
+
+/**
+ * The steps with one dropped onto another: it takes that step's place, and the steps between
+ * the two shift towards where it came from. Unchanged when either is not among them.
+ */
+export function withStepPlaced(
+  steps: FlowStep[],
+  stepId: string,
+  targetStepId: string,
+): FlowStep[] {
+  const fromIndex = steps.findIndex((step) => step.id === stepId);
+  const toIndex = steps.findIndex((step) => step.id === targetStepId);
+
+  if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) {
+    return steps;
+  }
+
+  const placedSteps = steps.filter((step) => step.id !== stepId);
+
+  placedSteps.splice(toIndex, 0, steps[fromIndex]);
+
+  return placedSteps;
 }

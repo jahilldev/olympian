@@ -1,0 +1,137 @@
+import { Injectable } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import type { ApprovalChoice } from '../chat/chat.model.js';
+import { parseSchema } from '../common/schema.utility.js';
+import { ActivityConfig } from './activity.config.js';
+import {
+  ACTIVITY_DETAIL_LENGTH,
+  COMMAND_ACTION,
+  type Activity,
+  type ActivityEntry,
+  type ToolUse,
+} from './activity.model.js';
+import { storedActivitySchema } from './activity.schema.js';
+import { answeredOutcome, connectionTool, withEntry } from './activity.utility.js';
+
+/**
+ * A record of what was done outside the sandbox: each use of a connected service, and each
+ * command the assistant had to ask about, with how it was answered. Hermes keeps the messages
+ * but not who allowed what, so the record is kept here, in the data folder.
+ */
+@Injectable()
+export class ActivityService {
+  private entries: Promise<ActivityEntry[]> | null = null;
+
+  /** The use each chat's reply is in the middle of, by chat: the entry an answer belongs to. */
+  private readonly openEntryIds = new Map<string, string>();
+
+  constructor(private readonly config: ActivityConfig) {}
+
+  async read(): Promise<Activity> {
+    return { entries: (await this.readEntries()).toReversed() };
+  }
+
+  /** Notes a tool a reply used, when a connected service provides it: its start, then its end. */
+  async noteTool(sessionId: string, toolUse: ToolUse): Promise<void> {
+    const tool = connectionTool(toolUse.name);
+
+    if (!tool) {
+      return;
+    }
+
+    if (toolUse.status === 'started') {
+      const entry = await this.add({
+        sessionId,
+        ...tool,
+        detail: toolUse.preview,
+        approval: null,
+        outcome: 'started',
+      });
+
+      this.openEntryIds.set(sessionId, entry.id);
+
+      return;
+    }
+
+    const openEntryId = this.openEntryIds.get(sessionId);
+
+    this.openEntryIds.delete(sessionId);
+
+    if (openEntryId) {
+      await this.change(openEntryId, (entry) => ({
+        outcome: entry.outcome === 'denied' ? 'denied' : toolUse.status,
+      }));
+    }
+  }
+
+  /**
+   * Notes how an approval was answered. The answer belongs to the service's tool the reply is
+   * in the middle of; when there is none it was a command that asked, which is listed by itself.
+   */
+  async noteAnswer(
+    sessionId: string,
+    asked: { command: string | null; description: string },
+    choice: ApprovalChoice,
+  ): Promise<void> {
+    const openEntryId = this.openEntryIds.get(sessionId);
+
+    if (openEntryId) {
+      await this.change(openEntryId, (entry) => ({
+        approval: choice,
+        outcome: answeredOutcome(choice, entry.outcome),
+      }));
+
+      return;
+    }
+
+    await this.add({
+      sessionId,
+      service: null,
+      action: COMMAND_ACTION,
+      detail: asked.command ?? asked.description,
+      approval: choice,
+      outcome: answeredOutcome(choice, 'completed'),
+    });
+  }
+
+  private async add(entry: Omit<ActivityEntry, 'id' | 'at'>): Promise<ActivityEntry> {
+    const added: ActivityEntry = {
+      ...entry,
+      detail: entry.detail?.slice(0, ACTIVITY_DETAIL_LENGTH) ?? null,
+      id: randomBytes(6).toString('hex'),
+      at: new Date().toISOString(),
+    };
+
+    await this.writeEntries(withEntry(await this.readEntries(), added));
+
+    return added;
+  }
+
+  private async change(
+    entryId: string,
+    changes: (entry: ActivityEntry) => Partial<ActivityEntry>,
+  ): Promise<void> {
+    await this.writeEntries(
+      (await this.readEntries()).map((entry) =>
+        entry.id === entryId ? { ...entry, ...changes(entry) } : entry,
+      ),
+    );
+  }
+
+  /** Read from the file once, then held: this server is the only writer. */
+  private readEntries(): Promise<ActivityEntry[]> {
+    this.entries ??= readFile(this.config.activityFile, 'utf8')
+      .then((fileText) => parseSchema(storedActivitySchema, JSON.parse(fileText))[0] ?? [])
+      .catch(() => []);
+
+    return this.entries;
+  }
+
+  private async writeEntries(entries: ActivityEntry[]): Promise<void> {
+    this.entries = Promise.resolve(entries);
+    await mkdir(dirname(this.config.activityFile), { recursive: true });
+    await writeFile(this.config.activityFile, JSON.stringify(entries, null, 2), 'utf8');
+  }
+}

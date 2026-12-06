@@ -6,6 +6,7 @@ import { ServeStaticModule } from '@nestjs/serve-static';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { fileURLToPath } from 'node:url';
 import { AccessModule } from './access/access.module.js';
+import { ActivityModule } from './activity/activity.module.js';
 import { ENV_FILES, PWA_DIRECTORY } from './app.model.js';
 import { CharacterModule } from './character/character.module.js';
 import { ChatModule } from './chat/chat.module.js';
@@ -14,6 +15,7 @@ import { FilesModule } from './files/files.module.js';
 import { FlowsModule } from './flows/flows.module.js';
 import { HealthModule } from './health/health.module.js';
 import { HermesModule } from './hermes/hermes.module.js';
+import { InboxModule } from './inbox/inbox.module.js';
 import { MemoryModule } from './memory/memory.module.js';
 import { ModelModule } from './model/model.module.js';
 import { NotifyModule } from './notify/notify.module.js';
@@ -39,6 +41,8 @@ import { VoiceModule } from './voice/voice.module.js';
     HealthModule,
     FilesModule,
     ProjectsModule,
+    ActivityModule,
+    InboxModule,
     MemoryModule,
     ModelModule,
     SkillsModule,

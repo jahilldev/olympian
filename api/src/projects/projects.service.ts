@@ -18,6 +18,7 @@ import {
   projectId,
   projectInstructions,
   projectNotesFile,
+  withSessionMoved,
 } from './projects.utility.js';
 
 /**
@@ -123,6 +124,21 @@ export class ProjectsService {
           : candidate,
       ),
     );
+  }
+
+  /**
+   * Moves a chat into a project, out of whichever held it; null takes it out of every project.
+   * From its next message it is told what its new project's chats are told. Its files stay
+   * where they were written.
+   *
+   * @throws NotFoundException when there is no such project.
+   */
+  async moveSession(sessionId: string, id: string | null): Promise<void> {
+    if (id !== null) {
+      await this.stored(id);
+    }
+
+    await this.write(withSessionMoved(await this.read(), sessionId, id));
   }
 
   /**

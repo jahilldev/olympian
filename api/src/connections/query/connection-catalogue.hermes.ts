@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { parseSchema } from '../../common/schema.utility.js';
 import { HermesService } from '../../hermes/hermes.service.js';
-import { CATALOGUE_NO_SIGN_IN } from '../connections.model.js';
+import { CATALOGUE_NO_SIGN_IN, CATALOGUE_SIGN_IN } from '../connections.model.js';
 import { hermesCatalogueSchema } from '../connections.schema.js';
 
 @Injectable()
@@ -10,8 +10,8 @@ export class ConnectionCatalogueQuery {
 
   constructor(private readonly hermes: HermesService) {}
 
-  /** The services in Hermes' catalogue that connect with an address alone. */
-  async withoutSignIn() {
+  /** The services in Hermes' catalogue that connect with an address alone or a browser sign-in. */
+  async connectable() {
     return this.normaliseResponse(await this.hermes.command(['connectors']));
   }
 
@@ -23,7 +23,13 @@ export class ConnectionCatalogueQuery {
     }
 
     return (catalogue?.entries ?? [])
-      .filter((entry) => entry.auth === CATALOGUE_NO_SIGN_IN)
-      .map(({ name, description, url }) => ({ name, description, url, tokenHint: null }));
+      .filter((entry) => [CATALOGUE_NO_SIGN_IN, CATALOGUE_SIGN_IN].includes(entry.auth))
+      .map(({ name, description, url, auth }) => ({
+        name,
+        description,
+        url,
+        tokenHint: null,
+        signIn: auth === CATALOGUE_SIGN_IN,
+      }));
   }
 }

@@ -10,6 +10,11 @@ export const sessionUpdateSchema = z
   .object({
     title: z.string().trim().min(1).max(120),
     pinned: z.boolean(),
+    projectId: z
+      .string()
+      .min(1)
+      .nullable()
+      .describe('The project the chat is moved into; null to take it out of its project'),
   })
   .partial();
 

@@ -5,6 +5,7 @@ import { parseSchema } from '../common/schema.utility.js';
 import { UsageConfig } from './usage.config.js';
 import type { ReplyStats, StoredStats } from './usage.model.js';
 import { storedStatsSchema } from './usage.schema.js';
+import { sessionCosts } from './usage.utility.js';
 
 /**
  * How each reply went: how fast it was written, how many tokens it took and how long. Hermes
@@ -22,6 +23,14 @@ export class UsageService {
     const stats = await this.read();
 
     return stats[sessionId] ?? {};
+  }
+
+  /**
+   * What cloud models charged for each chat's replies, by chat. A chat that was only ever
+   * answered by a local model is absent: nothing was charged for it.
+   */
+  async sessionCosts(): Promise<Record<string, number>> {
+    return sessionCosts(await this.read());
   }
 
   async record(reply: { sessionId: string; messageId: string; stats: ReplyStats }): Promise<void> {

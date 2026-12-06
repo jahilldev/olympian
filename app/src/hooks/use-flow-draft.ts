@@ -17,6 +17,7 @@ import {
   withHandover,
   withStepAdded,
   withStepMoved,
+  withStepPlaced,
 } from '../utility/flows';
 
 /**
@@ -51,6 +52,7 @@ export function useFlowDraft(flow: Flow | null, projectId: string | null) {
         ...step,
         name: step.name.trim(),
         prompt: step.prompt.trim(),
+        continueIf: step.continueIf?.trim() || null,
       })),
     }),
     markSaved: () => setSaved(draft),
@@ -72,6 +74,8 @@ export function useFlowDraft(flow: Flow | null, projectId: string | null) {
       ),
     moveStep: (stepId: string, move: StepMove) =>
       changeSteps((steps) => withStepMoved(steps, stepId, move)),
+    placeStep: (stepId: string, targetStepId: string) =>
+      changeSteps((steps) => withStepPlaced(steps, stepId, targetStepId)),
     removeStep: (stepId: string) =>
       changeSteps((steps) => steps.filter((step) => step.id !== stepId)),
     setHandover: (handover: FlowHandoverEnding | null) =>

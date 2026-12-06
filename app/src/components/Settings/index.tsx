@@ -65,6 +65,12 @@ export function Settings(props: SettingsProps) {
           description="Services it can use as tools"
         />
         <SettingsLink
+          href="/settings/activity"
+          icon="shield"
+          title="Activity"
+          description="What it did with your services, and what you allowed"
+        />
+        <SettingsLink
           href="/settings/usage"
           icon="chart"
           title="Usage"

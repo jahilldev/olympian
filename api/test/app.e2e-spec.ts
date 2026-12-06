@@ -21,7 +21,19 @@ case "$4" in
     if [ "$6" = "1" ]; then echo '{"removed":2}'; else echo '{"error":"That is not one of your messages"}'; fi
     ;;
   connectors)
-    echo '{"entries":[{"name":"docs","description":"Library docs.","url":"https://docs.example/mcp","auth":"none"},{"name":"tasks","description":"Tasks.","url":"https://tasks.example/mcp","auth":"oauth"}]}'
+    echo '{"entries":[{"name":"docs","description":"Library docs.","url":"https://docs.example/mcp","auth":"none"},{"name":"tasks","description":"Tasks.","url":"https://tasks.example/mcp","auth":"oauth"},{"name":"bank","description":"Money.","url":"https://bank.example/mcp","auth":"setup"}]}'
+    ;;
+  sign-in)
+    echo '{"auth_url":"https://tasks.example/authorize?state=s1"}'
+    while read redirect; do
+      case "$redirect" in
+        *state=s1*) echo '{"status":"approved"}'; exit 0 ;;
+        *) echo '{"refused":"OAuth callback state mismatch"}' ;;
+      esac
+    done
+    ;;
+  sign-out)
+    echo '{"removed":true}'
     ;;
 esac
 `;
@@ -571,6 +583,17 @@ describe('Achilles API over a stub Hermes', () => {
     expect(asking.handovers).toEqual([
       { flowId: secondId, name: 'Second', status: 'asking', runId: null, note: null },
     ]);
+    expect((await request(baseUrl).get('/api/inbox').expect(200)).body.items).toEqual([
+      {
+        kind: 'handover',
+        flowId: firstId,
+        runId: asking.id,
+        targetFlowId: secondId,
+        flowName: 'First',
+        targetName: 'Second',
+        detail: 'Rain until noon.',
+      },
+    ]);
     expect((await request(baseUrl).get(`/api/flows/${secondId}/runs`).expect(200)).body).toEqual(
       [],
     );
@@ -581,6 +604,7 @@ describe('Achilles API over a stub Hermes', () => {
       .expect(200);
 
     expect(answered.body.handovers[0]).toMatchObject({ status: 'started', note: null });
+    expect((await request(baseUrl).get('/api/inbox').expect(200)).body.items).toEqual([]);
     await new Promise((resolve) => setTimeout(resolve, 100));
 
     const [handedOn] = (await request(baseUrl).get(`/api/flows/${secondId}/runs`).expect(200)).body;
@@ -659,6 +683,46 @@ describe('Achilles API over a stub Hermes', () => {
     await request(baseUrl).delete(`/api/flows/${releasedId}`).expect(204);
   });
 
+  it('asks whether a step left its condition true, and fails the run when it cannot tell', async () => {
+    const guarded = await request(baseUrl)
+      .post('/api/flows')
+      .send({
+        name: 'Guarded',
+        projectId: null,
+        trigger: { type: 'manual' },
+        steps: [
+          { id: 'look', name: 'Look', prompt: 'Look.', mode: 'quick', continueIf: 'it rained' },
+          { id: 'tell', name: 'Tell', prompt: 'Tell.', mode: 'quick' },
+        ],
+        endings: [],
+      })
+      .expect(201);
+    const guardedId = guarded.body.id as string;
+
+    expect(guarded.body.steps[1].continueIf).toBeNull();
+    await request(baseUrl).post(`/api/flows/${guardedId}/run`).send({}).expect(201);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    hermes.finishStream();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(hermes.lastChatBody().message).toContain('decide whether this holds');
+    expect(hermes.lastChatBody().message).toContain('\n\nit rained\n\n');
+    hermes.finishStream();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const [unclear] = (await request(baseUrl).get(`/api/flows/${guardedId}/runs`).expect(200)).body;
+
+    expect(unclear).toMatchObject({
+      status: 'failed',
+      error: 'Look: it could not be told whether the flow should go on',
+      endedEarly: null,
+    });
+    expect(unclear.steps.map((step: { status: string }) => step.status)).toEqual([
+      'done',
+      'waiting',
+    ]);
+    await request(baseUrl).delete(`/api/flows/${guardedId}`).expect(204);
+  });
+
   it('refuses a job id that is not one of Hermes ids', async () => {
     await request(baseUrl).get('/api/schedule/jobs/..%2F..%2Fetc/runs').expect(404);
   });
@@ -684,10 +748,28 @@ describe('Achilles API over a stub Hermes', () => {
       .post('/api/chat/sessions/api_1/approval')
       .send({ choice: 'always-and-forever' })
       .expect(400);
+    expect((await request(baseUrl).get('/api/inbox').expect(200)).body.items).toEqual([
+      {
+        kind: 'approval',
+        sessionId: 'api_1',
+        detail: 'rm -rf build',
+        choices: ['once', 'session', 'deny'],
+      },
+    ]);
     await request(baseUrl)
       .post('/api/chat/sessions/api_1/approval')
       .send({ choice: 'once' })
       .expect(204);
+    expect((await request(baseUrl).get('/api/activity').expect(200)).body.entries[0]).toMatchObject(
+      {
+        sessionId: 'api_1',
+        service: null,
+        action: 'command',
+        detail: 'rm -rf build',
+        approval: 'once',
+        outcome: 'completed',
+      },
+    );
     expect(hermes.requests).toContain('POST /v1/runs/run_1/approval');
     await request(baseUrl)
       .post('/api/chat/sessions/api_1/rewind')
@@ -817,14 +899,18 @@ describe('Achilles API over a stub Hermes', () => {
       .send({ ...service, token: API_KEY })
       .expect(201);
 
-    expect(connected.body).toEqual([{ ...service, secured: true, askFirst: true, enabled: true }]);
+    expect(connected.body).toEqual([
+      { ...service, secured: true, askFirst: true, enabled: true, signIn: false },
+    ]);
 
     const suggestions = await request(baseUrl).get('/api/connections/suggestions').expect(200);
 
     expect(suggestions.body.map((suggestion: { name: string }) => suggestion.name)).toEqual([
       'github',
       'docs',
+      'tasks',
     ]);
+    expect(suggestions.body[2]).toMatchObject({ signIn: true, tokenHint: null });
 
     const profileConfig = join(process.env.HERMES_HOME!, 'config.yaml');
     const written = await readFile(profileConfig, 'utf8');
@@ -859,6 +945,50 @@ describe('Achilles API over a stub Hermes', () => {
       'model:\n  default: large-model\n\ngateway:\n  mode: x\n',
     );
     await request(baseUrl).delete('/api/connections/notes').expect(404);
+  });
+
+  it('connects a service by signing in, taking the address a phone was sent back to', async () => {
+    const tasks = { name: 'tasks', url: `${hermes.url}/mcp` };
+
+    await request(baseUrl)
+      .post('/api/connections/sign-ins')
+      .send({ name: 'nowhere', url: 'http://127.0.0.1:9/mcp' })
+      .expect(400);
+
+    const signIn = await request(baseUrl).post('/api/connections/sign-ins').send(tasks).expect(201);
+
+    expect(signIn.body).toEqual({
+      name: 'tasks',
+      authUrl: 'https://tasks.example/authorize?state=s1',
+      status: 'pending',
+      error: null,
+    });
+    await request(baseUrl).get('/api/connections/sign-ins/absent').expect(404);
+    await request(baseUrl)
+      .post('/api/connections/sign-ins/tasks/redirect')
+      .send({ url: 'http://127.0.0.1:1/callback?code=c&state=other' })
+      .expect(200);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect((await request(baseUrl).get('/api/connections/sign-ins/tasks')).body.status).toBe(
+      'pending',
+    );
+    await request(baseUrl)
+      .post('/api/connections/sign-ins/tasks/redirect')
+      .send({ url: 'http://127.0.0.1:1/callback?code=c&state=s1' })
+      .expect(200);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect((await request(baseUrl).get('/api/connections/sign-ins/tasks')).body.status).toBe(
+      'approved',
+    );
+    expect((await request(baseUrl).get('/api/connections').expect(200)).body).toEqual([
+      { ...tasks, secured: false, askFirst: true, enabled: true, signIn: true },
+    ]);
+    expect(await readFile(join(process.env.HERMES_HOME!, 'config.yaml'), 'utf8')).toContain(
+      '    trust: untrusted\n    auth: oauth\n',
+    );
+    await request(baseUrl).post('/api/connections/sign-ins').send(tasks).expect(409);
+    await request(baseUrl).delete('/api/connections/sign-ins/tasks').expect(204);
+    await request(baseUrl).delete('/api/connections/tasks').expect(200, []);
   });
 
   it('transcribes a recording and reads text aloud on the model server', async () => {
@@ -951,6 +1081,16 @@ describe('Achilles API over a stub Hermes', () => {
       .expect(201);
 
     expect(session.body.projectId).toBe('kitchen-refit');
+
+    const sessionAddress = `/api/chat/sessions/${session.body.id as string}`;
+    const movedOut = await request(baseUrl).patch(sessionAddress).send({ projectId: null });
+
+    expect(movedOut.body.projectId).toBeNull();
+    await request(baseUrl).patch(sessionAddress).send({ projectId: 'no-such-project' }).expect(404);
+    expect(
+      (await request(baseUrl).patch(sessionAddress).send({ projectId: 'kitchen-refit' })).body
+        .projectId,
+    ).toBe('kitchen-refit');
 
     const listed = await request(baseUrl).get('/api/projects').expect(200);
 

@@ -9,6 +9,7 @@ import {
   handoverLine,
   hookAddress,
   isCompleteFlow,
+  runLine,
   runProgress,
   runStanding,
   triggerOfType,
@@ -16,12 +17,29 @@ import {
   withHandover,
   withStepAdded,
   withStepMoved,
+  withStepPlaced,
   withoutFlowRuns,
 } from './flows';
 
 const steps: FlowStep[] = [
-  { id: 'a', name: 'Score', prompt: 'Score each listing.', mode: 'thorough', model: null },
-  { id: 'b', name: 'Shortlist', prompt: 'Pick three.', mode: 'quick', model: null },
+  {
+    id: 'a',
+    name: 'Score',
+    prompt: 'Score each listing.',
+    mode: 'thorough',
+    model: null,
+    fallbackModel: null,
+    continueIf: null,
+  },
+  {
+    id: 'b',
+    name: 'Shortlist',
+    prompt: 'Pick three.',
+    mode: 'quick',
+    model: null,
+    fallbackModel: null,
+    continueIf: null,
+  },
 ];
 
 function run(overrides: Partial<FlowRun> = {}): FlowRun {
@@ -35,6 +53,7 @@ function run(overrides: Partial<FlowRun> = {}): FlowRun {
     finishedAt: null,
     sessionId: 'api_1',
     error: null,
+    endedEarly: null,
     steps: [
       {
         stepId: 'a',
@@ -43,6 +62,7 @@ function run(overrides: Partial<FlowRun> = {}): FlowRun {
         startedAt: null,
         finishedAt: null,
         output: 'x',
+        fellBack: false,
       },
       {
         stepId: 'b',
@@ -51,6 +71,7 @@ function run(overrides: Partial<FlowRun> = {}): FlowRun {
         startedAt: null,
         finishedAt: null,
         output: null,
+        fellBack: false,
       },
     ],
     files: [],
@@ -70,6 +91,8 @@ function flow(overrides: Partial<Flow> = {}): Flow {
     createdAt: '2026-12-06T08:00:00.000Z',
     latestRun: null,
     sessionIds: [],
+    runCosts: {},
+    monthCost: null,
     ...overrides,
   };
 }
@@ -104,7 +127,15 @@ describe('isCompleteFlow', () => {
 });
 
 describe('withStepAdded and withStepMoved', () => {
-  const added: FlowStep = { id: 'c', name: '', prompt: '', mode: 'thorough', model: null };
+  const added: FlowStep = {
+    id: 'c',
+    name: '',
+    prompt: '',
+    mode: 'thorough',
+    model: null,
+    fallbackModel: null,
+    continueIf: null,
+  };
 
   it('adds a step after a place, or first', () => {
     expect(withStepAdded(steps, 0, added).map((step) => step.id)).toEqual(['a', 'c', 'b']);
@@ -170,6 +201,15 @@ describe('a flow that is ready to save', () => {
 });
 
 describe('a run in words', () => {
+  it('says when a condition ended it before its last step', () => {
+    const ended = run({ status: 'done', finishedAt: '2026-12-06T09:05:00.000Z' });
+
+    expect(runLine(ended)).toMatch(/^Ran /);
+    expect(runLine({ ...ended, endedEarly: 'Ended after “Look”: nothing changed.' })).toMatch(
+      /^Ended early /,
+    );
+  });
+
   it('names the step it is on', () => {
     expect(runProgress(run())).toBe('Step 2 of 2 · Shortlist');
   });
@@ -257,5 +297,20 @@ describe('handing on to another flow', () => {
     expect(handoverLine({ ...handover, status: 'failed', note: 'That flow is paused' })).toBe(
       '“Digest” was not started. That flow is paused',
     );
+  });
+});
+
+describe('withStepPlaced', () => {
+  const named = ['a', 'b', 'c', 'd'].map((id) => ({ ...emptyFlow(null).steps[0], id }));
+  const order = (placed: { id: string }[]) => placed.map((step) => step.id).join('');
+
+  it('puts a step in the place of the one it is dropped on, either way', () => {
+    expect(order(withStepPlaced(named, 'a', 'c'))).toBe('bcad');
+    expect(order(withStepPlaced(named, 'd', 'b'))).toBe('adbc');
+  });
+
+  it('changes nothing for a step dropped on itself or on nothing', () => {
+    expect(withStepPlaced(named, 'b', 'b')).toBe(named);
+    expect(withStepPlaced(named, 'b', 'gone')).toBe(named);
   });
 });

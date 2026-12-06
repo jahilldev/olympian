@@ -18,9 +18,11 @@ import { notificationBody } from '../notify/notify.utility.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import type { FinishedRun } from '../schedule/schedule.model.js';
 import { ScheduleService } from '../schedule/schedule.service.js';
+import { UsageService } from '../usage/usage.service.js';
 import { FlowsConfig } from './flows.config.js';
 import {
   CHAT_START,
+  CONDITION_UNCLEAR_ERROR,
   FLOW_ID_BYTES,
   FLOW_RESULTS_DIRECTORY,
   HANDOVER_DECLINED_NOTE,
@@ -30,6 +32,7 @@ import {
   STOPPED_ERROR,
   type Flow,
   type FlowCreateInput,
+  type FlowFailure,
   type FlowHandover,
   type FlowHandoverEnding,
   type FlowRun,
@@ -39,22 +42,30 @@ import {
   type FlowUpdateInput,
   type StepOutcome,
   type StoredFlow,
+  type WaitingHandover,
 } from './flows.model.js';
 import { flowRunsSchema, seenReleasesSchema, storedFlowsSchema } from './flows.schema.js';
 import {
+  conditionMessage,
+  conditionVerdict,
   flowRuns,
   handoverRefusal,
   hookReport,
   isUnfinished,
+  latestFailures,
   leadsBackToItself,
+  monthCost,
   queuedRun,
   releaseReport,
   releaseRepository,
   resultFileName,
+  retryMessage,
   runChatTitle,
+  runCosts,
   runResult,
   runsPastLimit,
   stepMessage,
+  waitingHandovers,
   withInterruptedRunsFailed,
   withoutHandoversTo,
 } from './flows.utility.js';
@@ -86,6 +97,7 @@ export class FlowsService implements OnModuleInit, OnModuleDestroy {
     private readonly files: FilesService,
     private readonly notify: NotifyService,
     private readonly latestRelease: LatestReleaseQuery,
+    private readonly usage: UsageService,
   ) {}
 
   onModuleInit(): void {
@@ -104,9 +116,13 @@ export class FlowsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async list(): Promise<Flow[]> {
-    const [storedFlows, runs] = await Promise.all([this.readFlows(), this.readRuns()]);
+    const [storedFlows, runs, sessionCosts] = await Promise.all([
+      this.readFlows(),
+      this.readRuns(),
+      this.usage.sessionCosts(),
+    ]);
 
-    return storedFlows.map((storedFlow) => this.flow(storedFlow, runs));
+    return storedFlows.map((storedFlow) => this.flow(storedFlow, runs, sessionCosts));
   }
 
   async create(input: FlowCreateInput): Promise<Flow> {
@@ -119,7 +135,7 @@ export class FlowsService implements OnModuleInit, OnModuleDestroy {
 
     await this.writeFlows([...(await this.readFlows()), storedFlow]);
 
-    return this.flow(storedFlow, await this.readRuns());
+    return this.flow(storedFlow, await this.readRuns(), await this.usage.sessionCosts());
   }
 
   /**
@@ -140,7 +156,7 @@ export class FlowsService implements OnModuleInit, OnModuleDestroy {
       storedFlows.map((candidate) => (candidate.id === flowId ? changedFlow : candidate)),
     );
 
-    return this.flow(changedFlow, await this.readRuns());
+    return this.flow(changedFlow, await this.readRuns(), await this.usage.sessionCosts());
   }
 
   /**
@@ -163,6 +179,16 @@ export class FlowsService implements OnModuleInit, OnModuleDestroy {
     );
     await this.writeRuns(runs.filter((run) => run.flowId !== flowId));
     await Promise.all(ownRuns.map((run) => this.deleteRunChat(run)));
+  }
+
+  /** Every handover that waits for a go-ahead, across all flows. */
+  async waitingHandovers(): Promise<WaitingHandover[]> {
+    return waitingHandovers(await this.readFlows(), await this.readRuns());
+  }
+
+  /** The flows whose newest run failed. */
+  async latestFailures(): Promise<FlowFailure[]> {
+    return latestFailures(await this.readFlows(), await this.readRuns());
   }
 
   /** A flow's runs, newest first. */
@@ -379,7 +405,7 @@ export class FlowsService implements OnModuleInit, OnModuleDestroy {
         startedAt: new Date().toISOString(),
       });
 
-      const outcome = await this.doStep(runId, {
+      const asked = {
         sessionId,
         stepId: step.id,
         flowName: storedFlow.name,
@@ -392,7 +418,18 @@ export class FlowsService implements OnModuleInit, OnModuleDestroy {
         }),
         mode: step.mode,
         model: step.model,
-      });
+      };
+      let outcome = await this.doStep(runId, asked);
+
+      if ('failure' in outcome && step.fallbackModel && !(await this.isStopped(runId))) {
+        await this.changeStep(runId, step.id, { fellBack: true });
+        outcome = await this.doStep(runId, {
+          ...asked,
+          message: retryMessage(asked.message),
+          model: step.fallbackModel,
+        });
+      }
+
       const stopped = await this.isStopped(runId);
       const failure = 'failure' in outcome ? outcome.failure : null;
 
@@ -413,9 +450,56 @@ export class FlowsService implements OnModuleInit, OnModuleDestroy {
       }
 
       result = 'reply' in outcome ? outcome.reply : '';
+
+      if (!step.continueIf) {
+        continue;
+      }
+
+      const check = await this.doStep(runId, {
+        sessionId,
+        stepId: step.id,
+        flowName: storedFlow.name,
+        message: conditionMessage(step.continueIf),
+        mode: 'quick',
+        model: step.model,
+      });
+
+      if (await this.isStopped(runId)) {
+        return;
+      }
+
+      const { verdict, reason } =
+        'reply' in check
+          ? conditionVerdict(check.reply)
+          : { verdict: 'unclear' as const, reason: check.failure };
+
+      if (verdict === 'unclear') {
+        await this.fail(runId, storedFlow, `${step.name}: ${CONDITION_UNCLEAR_ERROR}`);
+
+        return;
+      }
+
+      if (verdict === 'fails') {
+        await this.endEarly(runId, storedFlow, `Ended after “${step.name}”: ${reason}`);
+
+        return;
+      }
     }
 
     await this.finish(runId, storedFlow, result);
+  }
+
+  /**
+   * Ends a run at a step whose condition did not hold. Nothing is sent on: the endings are for
+   * a result, and a flow that had nothing to do has none.
+   */
+  private async endEarly(runId: string, storedFlow: StoredFlow, endedEarly: string): Promise<void> {
+    await this.changeRun(runId, () => ({
+      status: 'done',
+      endedEarly,
+      finishedAt: new Date().toISOString(),
+    }));
+    await this.letOldRunsGo(storedFlow.id);
   }
 
   /** The chat a run is written in: in the flow's project when that is still there. */
@@ -564,6 +648,7 @@ export class FlowsService implements OnModuleInit, OnModuleDestroy {
       title: `${storedFlow.name} is ready to start ${waiting.name}`,
       body: notificationBody(runResult(run)),
       path: `/flows/${storedFlow.id}`,
+      handover: { flowId: storedFlow.id, runId: run.id, targetFlowId: waiting.flowId },
     });
 
     return waiting;
@@ -713,13 +798,20 @@ export class FlowsService implements OnModuleInit, OnModuleDestroy {
     return storedFlow;
   }
 
-  private flow(storedFlow: StoredFlow, runs: FlowRun[]): Flow {
+  private flow(
+    storedFlow: StoredFlow,
+    runs: FlowRun[],
+    sessionCosts: Record<string, number>,
+  ): Flow {
     const ownRuns = flowRuns(runs, storedFlow.id);
+    const costs = runCosts(ownRuns, sessionCosts);
 
     return {
       ...storedFlow,
       latestRun: ownRuns[0] ?? null,
       sessionIds: ownRuns.flatMap((run) => run.sessionId ?? []),
+      runCosts: costs,
+      monthCost: monthCost(ownRuns, costs, new Date()),
     };
   }
 

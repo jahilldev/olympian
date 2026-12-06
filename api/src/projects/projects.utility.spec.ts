@@ -5,6 +5,7 @@ import {
   projectId,
   projectInstructions,
   projectNotesFile,
+  withSessionMoved,
 } from './projects.utility.js';
 
 function briefing(overrides: Partial<ProjectBriefing> = {}): ProjectBriefing {
@@ -80,5 +81,31 @@ describe('projectInstructions', () => {
 
     expect(instructions).not.toContain('n'.repeat(PROJECT_NOTES_TURN_LIMIT + 1));
     expect(instructions).toContain('read the file for the rest');
+  });
+});
+
+describe('withSessionMoved', () => {
+  const stored = (id: string, sessionIds: string[]) => ({
+    id,
+    name: id,
+    instructions: '',
+    sessionIds,
+    workSessionIds: [],
+    createdAt: '2026-12-06T09:00:00.000Z',
+  });
+  const projects = [stored('house', ['api_1', 'api_2']), stored('garden', [])];
+
+  it('puts the chat in the project named and takes it out of the one that held it', () => {
+    expect(
+      withSessionMoved(projects, 'api_1', 'garden').map((project) => project.sessionIds),
+    ).toEqual([['api_2'], ['api_1']]);
+  });
+
+  it('holds it once when it is moved to where it is, and nowhere when no project is named', () => {
+    expect(withSessionMoved(projects, 'api_1', 'house')[0].sessionIds).toEqual(['api_2', 'api_1']);
+    expect(withSessionMoved(projects, 'api_1', null).map((project) => project.sessionIds)).toEqual([
+      ['api_2'],
+      [],
+    ]);
   });
 });

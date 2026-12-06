@@ -1,6 +1,13 @@
 import { Link, useLocation } from 'wouter-preact';
 import { useProject } from '../../hooks/use-project';
-import type { Flow, Job, ProjectTab, Session, SessionChanges } from '../../model';
+import type {
+  Flow,
+  Job,
+  Project as ProjectSummary,
+  ProjectTab,
+  Session,
+  SessionChanges,
+} from '../../model';
 import { projectFlows } from '../../utility/flows';
 import { newChatAddress, projectAddress, projectSessions } from '../../utility/projects';
 import { FileBrowser } from '../FileBrowser';
@@ -15,6 +22,8 @@ interface ProjectProps {
   projectId: string;
   activeTab: ProjectTab;
   sessions: Session[];
+  /** Every project, for moving a chat to another. */
+  projects: ProjectSummary[];
   /** Every flow, null while the first load is out; the page shows the project's own. */
   flows: Flow[] | null;
   jobs: Job[];
@@ -65,6 +74,7 @@ export function Project(props: ProjectProps) {
             {activeTab === 'chats' && (
               <ProjectChats
                 sessions={projectSessions(sessions, project.id)}
+                projects={props.projects}
                 onUpdate={props.onUpdateSession}
                 onDuplicate={props.onDuplicateSession}
                 onDelete={props.onDeleteSession}

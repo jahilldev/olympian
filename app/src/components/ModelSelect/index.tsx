@@ -7,6 +7,9 @@ interface ModelSelectProps {
   /** The model chosen; null for the default. */
   modelId: string | null;
   onChange: (modelId: string | null) => void;
+  /** What choosing no model means here, when it is not the default model. */
+  noneLabel?: string;
+  label?: string;
 }
 
 /**
@@ -14,7 +17,8 @@ interface ModelSelectProps {
  * on this machine, and the cloud shortlist. A model chosen earlier that is no longer offered
  * stays in the list, so opening the form does not change it.
  */
-export function ModelSelect({ overview, modelId, onChange }: ModelSelectProps) {
+export function ModelSelect(props: ModelSelectProps) {
+  const { overview, modelId, onChange, noneLabel, label = 'Model' } = props;
   const localIds = (overview?.models ?? []).map((model) => model.id);
   const cloudModels = cloudChoices(overview);
   const offered =
@@ -25,11 +29,11 @@ export function ModelSelect({ overview, modelId, onChange }: ModelSelectProps) {
   return (
     <select
       class="focus-ring w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[15px]"
-      aria-label="Model"
+      aria-label={label}
       value={modelId ?? ''}
       onChange={(event) => onChange(event.currentTarget.value || null)}
     >
-      <option value="">Default{overview ? ` · ${overview.default}` : ''}</option>
+      <option value="">{noneLabel ?? `Default${overview ? ` · ${overview.default}` : ''}`}</option>
       {!offered && modelId && <option value={modelId}>{modelId} · no longer offered</option>}
       <optgroup label={LOCAL_MODELS_LABEL}>
         {localIds.map((localId) => (

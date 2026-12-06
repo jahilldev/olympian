@@ -10,16 +10,23 @@ import {
   type StoredFlow,
 } from './flows.model.js';
 import {
+  conditionMessage,
+  conditionVerdict,
   flowRuns,
   handoverRefusal,
   hookReport,
+  latestFailures,
   leadsBackToItself,
+  monthCost,
   queuedRun,
   releaseReport,
   resultFileName,
+  retryMessage,
+  runCosts,
   runResult,
   runsPastLimit,
   stepMessage,
+  waitingHandovers,
   withInterruptedRunsFailed,
   withoutHandoversTo,
 } from './flows.utility.js';
@@ -30,13 +37,23 @@ const flow: StoredFlow = {
   projectId: null,
   trigger: { type: 'manual' },
   steps: [
-    { id: 'score', name: 'Score', prompt: 'Score each listing.', mode: 'thorough', model: null },
+    {
+      id: 'score',
+      name: 'Score',
+      prompt: 'Score each listing.',
+      mode: 'thorough',
+      model: null,
+      continueIf: null,
+      fallbackModel: null,
+    },
     {
       id: 'shortlist',
       name: 'Shortlist',
       prompt: 'Pick the best three.',
       mode: 'quick',
       model: null,
+      continueIf: null,
+      fallbackModel: null,
     },
   ],
   endings: [{ type: 'notify' }],
@@ -205,5 +222,106 @@ describe('what an outside start passes on', () => {
     expect(releaseReport('acme/tool', { ...release, notes: ' Faster. ' })).toContain(
       'v2\n\nFaster.',
     );
+  });
+});
+
+describe('what the inbox lists', () => {
+  it('lists a handover that waits for a go-ahead, with the flow it belongs to', () => {
+    const asking = run({
+      id: 'asked',
+      status: 'done',
+      handovers: [
+        { flowId: 'flow-2', name: 'Write up', status: 'asking', runId: null, note: null },
+        { flowId: 'flow-3', name: 'File', status: 'started', runId: 'r', note: null },
+      ],
+    });
+
+    expect(
+      waitingHandovers([flow], [asking, run({ flowId: 'gone', handovers: asking.handovers })]),
+    ).toEqual([
+      {
+        flowId: 'flow-1',
+        runId: 'asked',
+        targetFlowId: 'flow-2',
+        flowName: 'Property shortlist',
+        targetName: 'Write up',
+        result: '',
+      },
+    ]);
+  });
+
+  it('lists a flow only while its newest run is the one that failed', () => {
+    const failed = run({
+      id: 'old',
+      status: 'failed',
+      error: 'The model stopped',
+      queuedAt: '2026-12-06T09:00:00.000Z',
+      finishedAt: '2026-12-06T09:01:00.000Z',
+    });
+    const rerun = run({ id: 'new', status: 'done', queuedAt: '2026-12-06T10:00:00.000Z' });
+
+    expect(latestFailures([flow], [failed])).toEqual([
+      {
+        flowId: 'flow-1',
+        flowName: 'Property shortlist',
+        error: 'The model stopped',
+        failedAt: '2026-12-06T09:01:00.000Z',
+      },
+    ]);
+    expect(latestFailures([flow], [failed, rerun])).toEqual([]);
+  });
+});
+
+describe('a condition on a step', () => {
+  it('is asked for as one word and a reason', () => {
+    expect(conditionMessage('the price fell')).toContain('\n\nthe price fell\n\n');
+  });
+
+  it('holds for a yes, fails for a no, and is unclear for anything else', () => {
+    expect(conditionVerdict('YES. The price fell to £850.')).toEqual({
+      verdict: 'holds',
+      reason: 'The price fell to £850.',
+    });
+    expect(conditionVerdict('**No** — nothing changed.')).toEqual({
+      verdict: 'fails',
+      reason: 'nothing changed.',
+    });
+    expect(conditionVerdict('Not sure, the page did not load.').verdict).toBe('unclear');
+    expect(conditionVerdict('').verdict).toBe('unclear');
+  });
+});
+
+describe('retryMessage', () => {
+  it('asks for the step again, whole', () => {
+    expect(retryMessage('Step 1 of 2: Look.')).toMatch(/failed.*\n\nStep 1 of 2: Look\.$/s);
+  });
+});
+
+describe('what a flow cost', () => {
+  const queued = {
+    id: 'run',
+    flow,
+    startedBy: 'By hand',
+    queuedAt: new Date('2026-12-06T09:00:00'),
+    depth: 0,
+  };
+  const charged = { ...queuedRun(queued), id: 'r1', sessionId: 'api_1' };
+  const local = { ...queuedRun(queued), id: 'r2', sessionId: 'api_2' };
+  const lastMonth = {
+    ...queuedRun({ ...queued, queuedAt: new Date('2026-11-30T09:00:00') }),
+    id: 'r3',
+    sessionId: 'api_3',
+  };
+  const costs = runCosts([charged, local, lastMonth], { api_1: 0.4, api_3: 2 });
+
+  it('reads each run from its chat, and leaves out a run that was charged nothing', () => {
+    expect(costs).toEqual({ r1: 0.4, r3: 2 });
+  });
+
+  it('adds up the runs of the month, and is nothing when none was charged', () => {
+    const now = new Date('2026-12-06T12:00:00');
+
+    expect(monthCost([charged, local, lastMonth], costs, now)).toBe(0.4);
+    expect(monthCost([local], costs, now)).toBeNull();
   });
 });

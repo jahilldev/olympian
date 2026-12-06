@@ -23,6 +23,8 @@ interface ShellProps {
   activeProjectId: string | null;
   onCreateProject: (name: string) => void;
   reachable: boolean | null;
+  /** How many things are waiting to be answered. */
+  waitingCount: number;
   theme: Theme;
   onToggleTheme: () => void;
   onUpdateSession: (sessionId: string, changes: SessionChanges) => void;
@@ -65,6 +67,13 @@ export function Shell(props: ShellProps) {
         <nav class="flex flex-col gap-0.5 px-2">
           <NavLink href="/" icon="plus" label="New chat" active={false} />
           <NavLink
+            href="/inbox"
+            icon="bell"
+            label="Waiting on you"
+            active={location === '/inbox'}
+            count={props.waitingCount}
+          />
+          <NavLink
             href="/schedule"
             icon="clock"
             label="Schedule"
@@ -97,6 +106,7 @@ export function Shell(props: ShellProps) {
           )}
           <SessionList
             sessions={sessions}
+            projects={props.projects}
             activeSessionId={activeSessionId}
             onUpdate={props.onUpdateSession}
             onDuplicate={props.onDuplicateSession}
@@ -116,11 +126,14 @@ export function Shell(props: ShellProps) {
         <header class="flex h-14 shrink-0 items-center gap-1 border-b border-line px-2 md:px-4">
           <button
             type="button"
-            class="focus-ring rounded-lg p-2 text-muted hover:text-ink md:hidden"
+            class="focus-ring relative rounded-lg p-2 text-muted hover:text-ink md:hidden"
             aria-label="Open menu"
             onClick={() => setMenuOpen(true)}
           >
             <Icon name="menu" />
+            {props.waitingCount > 0 && (
+              <span class="absolute top-1.5 right-1.5 size-2 rounded-full bg-accent" />
+            )}
           </button>
           <div class="flex min-w-0 flex-1 items-center gap-1 px-1 text-[15px]">
             <Icon

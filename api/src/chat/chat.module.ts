@@ -1,3 +1,4 @@
+import { ActivityModule } from '../activity/activity.module.js';
 import { Module } from '@nestjs/common';
 import { FilesModule } from '../files/files.module.js';
 import { ModelModule } from '../model/model.module.js';
@@ -22,7 +23,15 @@ import { SessionReadQuery } from './query/session-read.hermes.js';
 import { SessionWriteMutation } from './query/session-write.hermes.js';
 
 @Module({
-  imports: [NotifyModule, FilesModule, ModelModule, UsageModule, ProjectsModule, ScheduleModule],
+  imports: [
+    ActivityModule,
+    NotifyModule,
+    FilesModule,
+    ModelModule,
+    UsageModule,
+    ProjectsModule,
+    ScheduleModule,
+  ],
   controllers: [ChatAppController],
   providers: [
     ChatService,

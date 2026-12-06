@@ -1,5 +1,5 @@
 import { Link } from 'wouter-preact';
-import type { Session } from '../../model';
+import type { Project, Session } from '../../model';
 import { sessionName } from '../../utility/sessions';
 import { shortAge } from '../../utility/time';
 import { Icon } from '../Icon';
@@ -7,6 +7,7 @@ import { SessionActions } from './SessionActions';
 
 interface SessionRowProps {
   session: Session;
+  projects: Project[];
   active: boolean;
   actionsOpen: boolean;
   renaming: boolean;
@@ -16,6 +17,7 @@ interface SessionRowProps {
   onRename: (title: string) => void;
   onPin: () => void;
   onDuplicate: () => void;
+  onMove: (projectId: string | null) => void;
   onDelete: () => void;
 }
 
@@ -80,6 +82,8 @@ export function SessionRow(props: SessionRowProps) {
       {actionsOpen && (
         <SessionActions
           session={session}
+          projects={props.projects}
+          onMove={props.onMove}
           onRename={props.onStartRenaming}
           onPin={props.onPin}
           onDuplicate={props.onDuplicate}

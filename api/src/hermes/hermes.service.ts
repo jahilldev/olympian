@@ -4,7 +4,7 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { execFile } from 'node:child_process';
+import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { promisify } from 'node:util';
 import { HermesConfig } from './hermes.config.js';
 import {
@@ -70,6 +70,14 @@ export class HermesService {
     }
 
     throw new BadGatewayException(message);
+  }
+
+  /**
+   * Starts one of the plugin's commands that goes on for a while and is spoken to as it runs: it
+   * prints a line of JSON for each thing it has to say, and reads lines typed to it.
+   */
+  spawnCommand(commandArguments: string[]): ChildProcessWithoutNullStreams {
+    return spawn(this.config.command, ['-p', HERMES_PROFILE, PLUGIN_COMMAND, ...commandArguments]);
   }
 
   /**

@@ -42,6 +42,25 @@ export interface FlowStart {
   depth: number;
 }
 
+/** A handover that waits for a go-ahead, as the inbox lists it. */
+export interface WaitingHandover {
+  flowId: string;
+  runId: string;
+  targetFlowId: string;
+  flowName: string;
+  targetName: string;
+  /** The result the waiting flow would be given. */
+  result: string;
+}
+
+/** A flow whose newest run failed, as the inbox lists it. */
+export interface FlowFailure {
+  flowId: string;
+  flowName: string;
+  error: string;
+  failedAt: string;
+}
+
 /** One step as the assistant is asked to do it. */
 export interface StepBriefing {
   flowName: string;
@@ -50,6 +69,14 @@ export interface StepBriefing {
   position: number;
   stepCount: number;
   start: FlowStart;
+}
+
+/** Whether what a step must leave true does hold, as the assistant judged it. */
+export interface ConditionVerdict {
+  /** Unclear when the answer began with neither yes nor no. */
+  verdict: 'holds' | 'fails' | 'unclear';
+  /** The sentence it gave for its answer. */
+  reason: string;
 }
 
 /** How one step ended: with a reply, or with why it has none. */
@@ -103,6 +130,8 @@ export const HANDOVER_DECLINED_NOTE = 'You chose not to start it';
 export const INTERRUPTED_ERROR = 'The server restarted while this was running';
 
 export const STOPPED_ERROR = 'Stopped';
+
+export const CONDITION_UNCLEAR_ERROR = 'it could not be told whether the flow should go on';
 
 /** The folder, in a project's folder or the workspace, that results kept as files go in. */
 export const FLOW_RESULTS_DIRECTORY = 'flows';

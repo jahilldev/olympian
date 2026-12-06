@@ -4,6 +4,8 @@ import type {
   connectionSchema,
   connectionSuggestionSchema,
   connectionUpdateSchema,
+  signInSchema,
+  signInStartSchema,
   storedConnectionsSchema,
 } from './connections.schema.js';
 
@@ -14,6 +16,13 @@ export type ConnectionCreateInput = z.infer<typeof connectionCreateSchema>;
 export type ConnectionUpdateInput = z.infer<typeof connectionUpdateSchema>;
 
 export type ConnectionSuggestion = z.infer<typeof connectionSuggestionSchema>;
+
+export type SignInStartInput = z.infer<typeof signInStartSchema>;
+
+export type SignIn = z.infer<typeof signInSchema>;
+
+/** How a sign-in ended: allowed, or why not. */
+export type SignInOutcome = { approved: true } | { approved: false; error: string };
 
 export type StoredConnection = z.infer<typeof storedConnectionsSchema>[number];
 
@@ -35,8 +44,18 @@ export const MCP_PROTOCOL_VERSION = '2025-06-18';
 
 export const REFUSED_STATUSES = [401, 403];
 
-/** The catalogue entries that connect with an address alone; the rest sign in through a browser. */
+/**
+ * How Hermes' catalogue says a service is connected. One that wants a client or keys entered at
+ * a terminal first is neither of these, and is not suggested.
+ */
 export const CATALOGUE_NO_SIGN_IN = 'none';
+
+export const CATALOGUE_SIGN_IN = 'oauth';
+
+export const SIGN_IN_FAILED = 'The sign-in ended without an answer';
+
+/** How often a finished sign-in looks again for a moment when no reply is being written. */
+export const SIGN_IN_QUIET_POLL_MS = 3000;
 
 /**
  * Services Hermes' catalogue leaves out that connect with a token. Hermes omits GitHub because
@@ -48,6 +67,7 @@ export const TOKEN_SUGGESTIONS: ConnectionSuggestion[] = [
     description: 'Repositories, issues, pull requests and releases.',
     url: 'https://api.githubcopilot.com/mcp/',
     tokenHint: 'A personal access token, from GitHub → Settings → Developer settings',
+    signIn: false,
   },
 ];
 

@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import type { ConnectionInput, ConnectionSuggestion } from '../../model';
+import type { ConnectionInput, ConnectionSuggestion, SignInInput } from '../../model';
 
 interface ConnectionFormProps {
   working: boolean;
@@ -7,16 +7,31 @@ interface ConnectionFormProps {
   suggestion: ConnectionSuggestion | null;
   /** Resolves true when the service was connected, which clears the form. */
   onAdd: (connection: ConnectionInput) => Promise<boolean>;
+  /**
+   * Connects a service no token was given for: at once when it needs nothing, else by its
+   * sign-in page. Resolves true when that began, which clears the form.
+   */
+  onSignIn: (signIn: SignInInput) => Promise<boolean>;
 }
 
 const FIELD_CLASS =
   'focus-ring w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[15px] placeholder:text-muted';
 
-export function ConnectionForm({ working, suggestion, onAdd }: ConnectionFormProps) {
+function connectLabel(working: boolean, bySignIn: boolean): string {
+  if (working) {
+    return 'Connecting';
+  }
+
+  return bySignIn ? 'Sign in' : 'Connect';
+}
+
+export function ConnectionForm({ working, suggestion, onAdd, onSignIn }: ConnectionFormProps) {
   const [name, setName] = useState(suggestion?.name ?? '');
   const [url, setUrl] = useState(suggestion?.url ?? '');
   const [token, setToken] = useState('');
   const [askFirst, setAskFirst] = useState(true);
+  const bySignIn = suggestion?.signIn ?? false;
+  const tokenMissing = Boolean(suggestion?.tokenHint) && !token.trim();
 
   return (
     <form
@@ -24,12 +39,10 @@ export function ConnectionForm({ working, suggestion, onAdd }: ConnectionFormPro
       onSubmit={async (event) => {
         event.preventDefault();
 
-        const connected = await onAdd({
-          name: name.trim(),
-          url: url.trim(),
-          askFirst,
-          ...(token.trim() && { token: token.trim() }),
-        });
+        const service = { name: name.trim(), url: url.trim(), askFirst };
+        const connected = token.trim()
+          ? await onAdd({ ...service, token: token.trim() })
+          : await onSignIn(service);
 
         if (connected) {
           setName('');
@@ -58,15 +71,23 @@ export function ConnectionForm({ working, suggestion, onAdd }: ConnectionFormPro
         value={url}
         onInput={(event) => setUrl(event.currentTarget.value)}
       />
-      <input
-        class={FIELD_CLASS}
-        type="password"
-        placeholder={suggestion?.tokenHint ?? 'Token, if it needs one'}
-        aria-label="Token"
-        autoComplete="off"
-        value={token}
-        onInput={(event) => setToken(event.currentTarget.value)}
-      />
+      {bySignIn ? (
+        <p class="text-sm text-muted">Its own sign-in page opens next.</p>
+      ) : (
+        <label class="flex flex-col gap-1.5 text-xs text-muted">
+          <input
+            class={FIELD_CLASS}
+            type="password"
+            placeholder={suggestion?.tokenHint ?? 'Token, if you were given one'}
+            aria-label="Token"
+            autoComplete="off"
+            value={token}
+            onInput={(event) => setToken(event.currentTarget.value)}
+          />
+          {!suggestion?.tokenHint &&
+            'Leave it empty otherwise: if the service wants you to sign in, its sign-in page opens next.'}
+        </label>
+      )}
       <label class="flex items-start gap-2.5 text-sm">
         <input
           type="checkbox"
@@ -84,9 +105,9 @@ export function ConnectionForm({ working, suggestion, onAdd }: ConnectionFormPro
       <button
         type="submit"
         class="focus-ring self-start rounded-full bg-accent px-5 py-2 text-sm font-medium text-white transition-opacity disabled:opacity-40"
-        disabled={working || !name.trim() || !url.trim()}
+        disabled={working || !name.trim() || !url.trim() || tokenMissing}
       >
-        {working ? 'Connecting' : 'Connect'}
+        {connectLabel(working, bySignIn)}
       </button>
     </form>
   );

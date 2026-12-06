@@ -1,4 +1,4 @@
-const CACHE = 'achilles-v3';
+const CACHE = 'achilles-v4';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.add('/')));
@@ -64,11 +64,12 @@ self.addEventListener('push', (event) => {
       // A reply still being written can be stopped, and one waiting for permission answered,
       // from the notification itself.
       actions: notificationActions(notification),
-      requireInteraction: Boolean(notification.approvalSessionId),
+      requireInteraction: Boolean(notification.approvalSessionId || notification.handover),
       data: {
         path: notification.path ?? '/',
         stopSessionId: notification.stopSessionId,
         approvalSessionId: notification.approvalSessionId,
+        handover: notification.handover,
       },
     }),
   );
@@ -79,6 +80,13 @@ function notificationActions(notification) {
     return [
       { action: 'allow', title: 'Allow once' },
       { action: 'deny', title: 'Deny' },
+    ];
+  }
+
+  if (notification.handover) {
+    return [
+      { action: 'go', title: 'Go ahead' },
+      { action: 'skip', title: 'Skip' },
     ];
   }
 
@@ -99,6 +107,26 @@ self.addEventListener('notificationclick', (event) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ choice: event.action === 'allow' ? 'once' : 'deny' }),
       }),
+    );
+
+    return;
+  }
+
+  const handover = event.notification.data?.handover;
+
+  if ((event.action === 'go' || event.action === 'skip') && handover) {
+    event.waitUntil(
+      fetch(
+        `/api/flows/${encodeURIComponent(handover.flowId)}/runs/${encodeURIComponent(handover.runId)}/handover`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetFlowId: handover.targetFlowId,
+            start: event.action === 'go',
+          }),
+        },
+      ),
     );
 
     return;

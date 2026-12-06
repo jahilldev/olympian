@@ -62,7 +62,21 @@ In the app you can:
 - connect services as tools, each an MCP server at an address: pick one of the suggestions, which
   come from Hermes' catalogue, or give an address and a token. A service asks you before it uses
   a tool that can change something unless you tell it not to, and can be switched off without
-  being removed
+  being removed. A service that signs you in through a
+  browser is connected from the same page: the app opens its sign-in page, and when the sign-in
+  ends on an address that does not load, which it does on a phone, you paste that address back
+- see what is waiting on you in one place: a reply stopped until you allow something, a flow
+  waiting for your go-ahead, and a flow whose last run failed. The menu shows how many there
+  are, and a go-ahead can be given or skipped from its notification
+- give a flow's step a condition in plain words, such as "the price has dropped": the flow ends
+  there, without sending anything on, when it does not hold. A step can also name a second
+  model to try once more with when it fails, so a step can start on the local model and fall
+  back to a cloud one
+- see about what each run of a flow cost, and what its runs have cost this month, when a cloud
+  model did the work. Only the twenty runs that are kept are counted
+- move a chat into a project or out of one, and drag a flow's steps into another order
+- read a record of what it did outside its sandbox: each use of a connected service, and each
+  command it asked about, with how you answered
 - watch the machine's memory and graphics card live, see whether each service is running, and
   what was last logged as wrong
 

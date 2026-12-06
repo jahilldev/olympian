@@ -1,11 +1,24 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse } from '@nestjs/swagger';
 import { AccessGuard } from '../../access/access.guard.js';
 import {
   ConnectionCreateDto,
   ConnectionDto,
   ConnectionSuggestionDto,
   ConnectionUpdateDto,
+  SignInDto,
+  SignInRedirectDto,
+  SignInStartDto,
 } from '../connections.dto.js';
 import { ConnectionsService } from '../connections.service.js';
 
@@ -24,6 +37,32 @@ export class ConnectionsAppController {
   @ApiOkResponse({ type: ConnectionSuggestionDto, isArray: true })
   suggestions(): Promise<ConnectionSuggestionDto[]> {
     return this.connections.suggestions();
+  }
+
+  @Post('sign-ins')
+  @ApiCreatedResponse({ type: SignInDto })
+  startSignIn(@Body() body: SignInStartDto): Promise<SignInDto> {
+    return this.connections.startSignIn(body);
+  }
+
+  @Get('sign-ins/:name')
+  @ApiOkResponse({ type: SignInDto })
+  signIn(@Param('name') name: string): SignInDto {
+    return this.connections.signIn(name);
+  }
+
+  @Post('sign-ins/:name/redirect')
+  @HttpCode(200)
+  @ApiOkResponse({ type: SignInDto })
+  sendSignInRedirect(@Param('name') name: string, @Body() body: SignInRedirectDto): SignInDto {
+    return this.connections.sendSignInRedirect(name, body.url);
+  }
+
+  @Delete('sign-ins/:name')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  cancelSignIn(@Param('name') name: string): void {
+    this.connections.cancelSignIn(name);
   }
 
   @Post()

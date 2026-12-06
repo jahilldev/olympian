@@ -6,9 +6,12 @@ import {
   HANDOVER_PAUSED_NOTE,
   INTERRUPTED_ERROR,
   START_REPORT_LIMIT,
+  type ConditionVerdict,
+  type FlowFailure,
   type FlowRun,
   type StepBriefing,
   type StoredFlow,
+  type WaitingHandover,
 } from './flows.model.js';
 
 /**
@@ -80,6 +83,42 @@ export function releaseRepository(storedFlow: StoredFlow): string | null {
   return storedFlow.trigger.type === 'release' ? storedFlow.trigger.repository : null;
 }
 
+/** A step asked for a second time, of another model, after the first try at it failed. */
+export function retryMessage(message: string): string {
+  return `The last try at this step failed before it gave a result. Do it again from the start.\n\n${message}`;
+}
+
+/**
+ * What the assistant is asked once a step with a condition has replied. It answers in the run's
+ * chat, where the step's work is, so it judges from what it found and not from the reply alone.
+ */
+export function conditionMessage(condition: string): string {
+  return [
+    'Before the flow goes on, decide whether this holds, going by what you found in this step:',
+    condition,
+    'Answer YES or NO as the first word, then one sentence saying why. Do nothing else.',
+  ].join('\n\n');
+}
+
+/**
+ * Reads the answer to a condition: holds for a yes, fails for a no, and unclear for anything
+ * else, so that a reply that wandered off never passes for either.
+ */
+export function conditionVerdict(reply: string): ConditionVerdict {
+  const answer = reply.trim().replace(/^[^A-Za-z]+/, '');
+  const firstWord = /^[A-Za-z]+/.exec(answer)?.[0].toLowerCase() ?? '';
+  const reason = answer
+    .slice(firstWord.length)
+    .replace(/^[^A-Za-z0-9]+/, '')
+    .trim();
+
+  if (firstWord === 'yes') {
+    return { verdict: 'holds', reason };
+  }
+
+  return { verdict: firstWord === 'no' ? 'fails' : 'unclear', reason };
+}
+
 /** A run that has yet to begin, with every step of the flow waiting. */
 export function queuedRun(run: {
   id: string;
@@ -98,6 +137,7 @@ export function queuedRun(run: {
     finishedAt: null,
     sessionId: null,
     error: null,
+    endedEarly: null,
     steps: run.flow.steps.map((step) => ({
       stepId: step.id,
       name: step.name,
@@ -105,6 +145,7 @@ export function queuedRun(run: {
       startedAt: null,
       finishedAt: null,
       output: null,
+      fellBack: false,
     })),
     files: [],
     depth: run.depth,
@@ -200,6 +241,44 @@ export function flowRuns(runs: FlowRun[], flowId: string): FlowRun[] {
     .sort((earlier, later) => later.queuedAt.localeCompare(earlier.queuedAt));
 }
 
+/** What each run was charged, by run, read from what its chat was charged. */
+export function runCosts(
+  runs: FlowRun[],
+  sessionCosts: Record<string, number>,
+): Record<string, number> {
+  const costs: Record<string, number> = {};
+
+  for (const run of runs) {
+    const charged = run.sessionId === null ? undefined : sessionCosts[run.sessionId];
+
+    if (charged !== undefined) {
+      costs[run.id] = charged;
+    }
+  }
+
+  return costs;
+}
+
+/**
+ * What the runs that began in the month of `now` were charged in all; null when none was. Only
+ * the runs that are kept count, so a flow that runs more often than that shows less than it spent.
+ */
+export function monthCost(
+  runs: FlowRun[],
+  costs: Record<string, number>,
+  now: Date,
+): number | null {
+  const charges = runs.flatMap((run) => {
+    const queuedAt = new Date(run.queuedAt);
+    const sameMonth =
+      queuedAt.getFullYear() === now.getFullYear() && queuedAt.getMonth() === now.getMonth();
+
+    return sameMonth ? (costs[run.id] ?? []) : [];
+  });
+
+  return charges.length > 0 ? charges.reduce((total, charge) => total + charge, 0) : null;
+}
+
 /** A flow's finished runs past the number that is kept, oldest ones, which are let go. */
 export function runsPastLimit(runs: FlowRun[], flowId: string): FlowRun[] {
   return flowRuns(runs, flowId)
@@ -233,4 +312,47 @@ export function resultFileName(flowName: string, finishedAt: Date): string {
   const minute = `${twoDigits(finishedAt.getHours())}${twoDigits(finishedAt.getMinutes())}`;
 
   return `${slug}-${day}-${minute}.md`;
+}
+
+/** Every handover that waits for a go-ahead, of flows that are still there. */
+export function waitingHandovers(storedFlows: StoredFlow[], runs: FlowRun[]): WaitingHandover[] {
+  return runs.flatMap((run) => {
+    const storedFlow = storedFlows.find((candidate) => candidate.id === run.flowId);
+
+    if (!storedFlow) {
+      return [];
+    }
+
+    return run.handovers
+      .filter((handover) => handover.status === 'asking')
+      .map((handover) => ({
+        flowId: storedFlow.id,
+        runId: run.id,
+        targetFlowId: handover.flowId,
+        flowName: storedFlow.name,
+        targetName: handover.name,
+        result: runResult(run),
+      }));
+  });
+}
+
+/**
+ * The flows whose newest run failed. A flow that has run again since is not among them, whatever
+ * came before: the failure that matters is the one nothing has yet put right.
+ */
+export function latestFailures(storedFlows: StoredFlow[], runs: FlowRun[]): FlowFailure[] {
+  return storedFlows.flatMap((storedFlow) => {
+    const newestRun = flowRuns(runs, storedFlow.id).at(0);
+
+    if (newestRun?.status !== 'failed') {
+      return [];
+    }
+
+    return {
+      flowId: storedFlow.id,
+      flowName: storedFlow.name,
+      error: newestRun.error ?? '',
+      failedAt: newestRun.finishedAt ?? newestRun.queuedAt,
+    };
+  });
 }

@@ -84,6 +84,15 @@ export function StepCard(props: StepCardProps) {
             aria-label="What to do"
             onInput={(event) => onChange({ prompt: event.currentTarget.value })}
           />
+          <label class="flex flex-col gap-1.5 text-sm font-medium">
+            Only go on if
+            <input
+              class={FIELD_CLASS}
+              value={step.continueIf ?? ''}
+              placeholder="Always goes on. Or: the price has dropped"
+              onInput={(event) => onChange({ continueIf: event.currentTarget.value })}
+            />
+          </label>
           <div class="flex flex-wrap gap-1.5" role="group" aria-label="How much thought">
             {FLOW_STEP_MODES.map(({ mode, label }) => (
               <button
@@ -106,6 +115,16 @@ export function StepCard(props: StepCardProps) {
             modelId={step.model}
             onChange={(model) => onChange({ model })}
           />
+          <label class="flex flex-col gap-1.5 text-sm font-medium">
+            If it fails, try once more with
+            <ModelSelect
+              overview={props.overview}
+              modelId={step.fallbackModel}
+              label="The model it is tried again with"
+              noneLabel="Nothing: the run fails"
+              onChange={(fallbackModel) => onChange({ fallbackModel })}
+            />
+          </label>
           <div class="-mx-1 flex flex-wrap items-center">
             <button
               type="button"
@@ -136,6 +155,11 @@ export function StepCard(props: StepCardProps) {
             </button>
           </div>
         </div>
+      )}
+      {runStep?.fellBack && (
+        <p class="border-t border-line px-4 py-2 text-xs text-muted">
+          It failed the first time and was tried again with the other model.
+        </p>
       )}
       {runStep?.output && (
         <details class="border-t border-line">

@@ -484,6 +484,27 @@
         ]
       }
     },
+    "/api/activity": {
+      "get": {
+        "operationId": "ActivityAppController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ActivityApp"
+        ]
+      }
+    },
     "/api/files": {
       "get": {
         "operationId": "FilesAppController_list",
@@ -1575,6 +1596,27 @@
         ]
       }
     },
+    "/api/inbox": {
+      "get": {
+        "operationId": "InboxAppController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "InboxApp"
+        ]
+      }
+    },
     "/api/memory": {
       "get": {
         "operationId": "MemoryAppController_read",
@@ -1788,6 +1830,128 @@
                   "items": {
                     "$ref": "#/components/schemas/ConnectionSuggestionDto"
                   }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ConnectionsApp"
+        ]
+      }
+    },
+    "/api/connections/sign-ins": {
+      "post": {
+        "operationId": "ConnectionsAppController_startSignIn",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInStartDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ConnectionsApp"
+        ]
+      }
+    },
+    "/api/connections/sign-ins/{name}": {
+      "get": {
+        "operationId": "ConnectionsAppController_signIn",
+        "parameters": [
+          {
+            "name": "name",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ConnectionsApp"
+        ]
+      },
+      "delete": {
+        "operationId": "ConnectionsAppController_cancelSignIn",
+        "parameters": [
+          {
+            "name": "name",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ConnectionsApp"
+        ]
+      }
+    },
+    "/api/connections/sign-ins/{name}/redirect": {
+      "post": {
+        "operationId": "ConnectionsAppController_sendSignInRedirect",
+        "parameters": [
+          {
+            "name": "name",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInRedirectDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInDto"
                 }
               }
             }
@@ -2296,6 +2460,12 @@
           },
           "pinned": {
             "type": "boolean"
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The project the chat is moved into; null to take it out of its project",
+            "nullable": true
           }
         }
       },
@@ -2418,6 +2588,78 @@
         },
         "required": [
           "message"
+        ]
+      },
+      "ActivityDto": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "sessionId": {
+                  "type": "string",
+                  "description": "The chat it happened in"
+                },
+                "service": {
+                  "description": "The connected service that was used; null for a command on this machine",
+                  "type": "string",
+                  "nullable": true
+                },
+                "action": {
+                  "type": "string",
+                  "description": "The service's tool, or `command`"
+                },
+                "detail": {
+                  "description": "What it was given, or the command itself",
+                  "type": "string",
+                  "nullable": true
+                },
+                "approval": {
+                  "type": "string",
+                  "enum": [
+                    "once",
+                    "session",
+                    "always",
+                    "deny",
+                    null
+                  ],
+                  "description": "How it was answered, when it asked first",
+                  "nullable": true
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "started",
+                    "completed",
+                    "failed",
+                    "denied"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "at",
+                "sessionId",
+                "service",
+                "action",
+                "detail",
+                "approval",
+                "outcome"
+              ]
+            },
+            "description": "Newest first"
+          }
+        },
+        "required": [
+          "entries"
         ]
       },
       "FileListingDto": {
@@ -3137,6 +3379,21 @@
                   "default": null,
                   "description": "The model that does the step, local or from the cloud shortlist; null for the default",
                   "nullable": true
+                },
+                "fallbackModel": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "default": null,
+                  "description": "The model the step is tried with once more when it fails; null to let it fail",
+                  "nullable": true
+                },
+                "continueIf": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "default": null,
+                  "description": "What must hold after the step for the flow to go on, in plain words; null to always go on",
+                  "nullable": true
                 }
               },
               "required": [
@@ -3262,6 +3519,12 @@
                 "type": "string",
                 "nullable": true
               },
+              "endedEarly": {
+                "default": null,
+                "description": "Why it ended before its last step, when a condition did not hold",
+                "type": "string",
+                "nullable": true
+              },
               "steps": {
                 "type": "array",
                 "items": {
@@ -3295,6 +3558,11 @@
                       "description": "What the step replied, once it has",
                       "type": "string",
                       "nullable": true
+                    },
+                    "fellBack": {
+                      "default": false,
+                      "description": "Whether it failed and was tried again",
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -3386,6 +3654,18 @@
               "type": "string"
             },
             "description": "The chats of its runs, which no list of chats shows"
+          },
+          "runCosts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "About what cloud models charged for each run that is kept, in US dollars, by run; a run that only used a local model is absent"
+          },
+          "monthCost": {
+            "description": "What its kept runs that began this month were charged in all; null when none was charged",
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [
@@ -3398,7 +3678,9 @@
           "paused",
           "createdAt",
           "latestRun",
-          "sessionIds"
+          "sessionIds",
+          "runCosts",
+          "monthCost"
         ]
       },
       "FlowCreateDto": {
@@ -3532,6 +3814,21 @@
                   "maxLength": 200,
                   "default": null,
                   "description": "The model that does the step, local or from the cloud shortlist; null for the default",
+                  "nullable": true
+                },
+                "fallbackModel": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "default": null,
+                  "description": "The model the step is tried with once more when it fails; null to let it fail",
+                  "nullable": true
+                },
+                "continueIf": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "default": null,
+                  "description": "What must hold after the step for the flow to go on, in plain words; null to always go on",
                   "nullable": true
                 }
               },
@@ -3747,6 +4044,21 @@
                   "default": null,
                   "description": "The model that does the step, local or from the cloud shortlist; null for the default",
                   "nullable": true
+                },
+                "fallbackModel": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "default": null,
+                  "description": "The model the step is tried with once more when it fails; null to let it fail",
+                  "nullable": true
+                },
+                "continueIf": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "default": null,
+                  "description": "What must hold after the step for the flow to go on, in plain words; null to always go on",
+                  "nullable": true
                 }
               },
               "required": [
@@ -3868,6 +4180,12 @@
             "type": "string",
             "nullable": true
           },
+          "endedEarly": {
+            "default": null,
+            "description": "Why it ended before its last step, when a condition did not hold",
+            "type": "string",
+            "nullable": true
+          },
           "steps": {
             "type": "array",
             "items": {
@@ -3901,6 +4219,11 @@
                   "description": "What the step replied, once it has",
                   "type": "string",
                   "nullable": true
+                },
+                "fellBack": {
+                  "default": false,
+                  "description": "Whether it failed and was tried again",
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -4267,6 +4590,131 @@
           "problems"
         ]
       },
+      "InboxDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "approval"
+                      ]
+                    },
+                    "sessionId": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "The command it wants to run, or what it wants to do"
+                    },
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "once",
+                          "session",
+                          "always",
+                          "deny"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "sessionId",
+                    "detail",
+                    "choices"
+                  ],
+                  "description": "A reply stopped until it is allowed something"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "handover"
+                      ]
+                    },
+                    "flowId": {
+                      "type": "string"
+                    },
+                    "runId": {
+                      "type": "string"
+                    },
+                    "targetFlowId": {
+                      "type": "string"
+                    },
+                    "flowName": {
+                      "type": "string"
+                    },
+                    "targetName": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "The start of the result the waiting flow would be given"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "flowId",
+                    "runId",
+                    "targetFlowId",
+                    "flowName",
+                    "targetName",
+                    "detail"
+                  ],
+                  "description": "A flow that finished and waits for a go-ahead to start the next"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "failure"
+                      ]
+                    },
+                    "flowId": {
+                      "type": "string"
+                    },
+                    "flowName": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "Why it failed"
+                    },
+                    "failedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "flowId",
+                    "flowName",
+                    "detail",
+                    "failedAt"
+                  ],
+                  "description": "A flow whose newest run failed"
+                }
+              ]
+            },
+            "description": "What waits on the person, the most pressing first"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "MemoryDto": {
         "type": "object",
         "properties": {
@@ -4425,6 +4873,10 @@
           "enabled": {
             "type": "boolean",
             "description": "Whether the assistant has its tools"
+          },
+          "signIn": {
+            "type": "boolean",
+            "description": "Whether it was connected by signing in through a browser"
           }
         },
         "required": [
@@ -4432,7 +4884,8 @@
           "url",
           "secured",
           "askFirst",
-          "enabled"
+          "enabled",
+          "signIn"
         ]
       },
       "ConnectionSuggestionDto": {
@@ -4451,13 +4904,86 @@
             "description": "Where its token comes from; null when it needs none",
             "type": "string",
             "nullable": true
+          },
+          "signIn": {
+            "type": "boolean",
+            "description": "Whether it is connected by signing in through a browser"
           }
         },
         "required": [
           "name",
           "description",
           "url",
-          "tokenHint"
+          "tokenHint",
+          "signIn"
+        ]
+      },
+      "SignInStartDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,30}$",
+            "description": "What the assistant knows the service as"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "format": "uri"
+          },
+          "askFirst": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ]
+      },
+      "SignInDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "authUrl": {
+            "description": "The page to sign in on; null when none is needed",
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "failed"
+            ]
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "authUrl",
+          "status",
+          "error"
+        ]
+      },
+      "SignInRedirectDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "The address the browser was sent back to, when it could not reach this machine"
+          }
+        },
+        "required": [
+          "url"
         ]
       },
       "ConnectionCreateDto": {

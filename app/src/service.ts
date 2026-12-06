@@ -3,6 +3,7 @@ import type {
   ApprovalChoice,
   ConnectionChange,
   ConnectionInput,
+  SignInInput,
   FileEntry,
   FlowChanges,
   FlowInput,
@@ -300,6 +301,14 @@ export function resetCharacter() {
   return client.DELETE('/api/character');
 }
 
+export function getActivity() {
+  return client.GET('/api/activity');
+}
+
+export function getInbox() {
+  return client.GET('/api/inbox');
+}
+
 export function listConnections() {
   return client.GET('/api/connections');
 }
@@ -314,6 +323,25 @@ export function listConnectionSuggestions() {
 
 export function changeConnection(name: string, change: ConnectionChange) {
   return client.PATCH('/api/connections/{name}', { params: { path: { name } }, body: change });
+}
+
+export function startSignIn(signIn: SignInInput) {
+  return client.POST('/api/connections/sign-ins', { body: signIn });
+}
+
+export function getSignIn(name: string) {
+  return client.GET('/api/connections/sign-ins/{name}', { params: { path: { name } } });
+}
+
+export function sendSignInRedirect(name: string, url: string) {
+  return client.POST('/api/connections/sign-ins/{name}/redirect', {
+    params: { path: { name } },
+    body: { url },
+  });
+}
+
+export function cancelSignIn(name: string) {
+  return client.DELETE('/api/connections/sign-ins/{name}', { params: { path: { name } } });
 }
 
 export function removeConnection(name: string) {

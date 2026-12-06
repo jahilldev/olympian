@@ -49,6 +49,8 @@ const serverBlock = (connection) =>
     `    enabled: ${connection.enabled !== false}`,
     // Hermes asks before a server it is told not to trust uses a tool that can change something.
     ...(connection.askFirst === false ? [] : ['    trust: untrusted']),
+    // Signed in to through Hermes, which keeps the grant in the profile and renews it.
+    ...(connection.signIn ? ['    auth: oauth'] : []),
     ...(connection.token
       ? ['    headers:', `      Authorization: ${JSON.stringify(`Bearer ${connection.token}`)}`]
       : []),

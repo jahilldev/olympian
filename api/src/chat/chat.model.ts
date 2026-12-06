@@ -233,3 +233,11 @@ export const IMAGE_CONTENT_TYPES: Record<string, string> = {
 
 /** Where Hermes keeps what a message attached, beneath its home. */
 export const HERMES_CACHE_DIRECTORY = 'cache';
+
+/** An approval a reply is stopped at, as the inbox lists it. */
+export interface WaitingApproval {
+  sessionId: string;
+  /** The command it wants to run, or what it wants to do in words. */
+  detail: string;
+  choices: ApprovalChoice[];
+}

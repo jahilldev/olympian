@@ -16,15 +16,20 @@ import { ConnectionsConfig } from './connections.config.js';
 import {
   PROBE_FAILURES,
   PROFILE_CONFIG_FILE,
+  SIGN_IN_QUIET_POLL_MS,
   type Connection,
   TOKEN_SUGGESTIONS,
   type ConnectionCreateInput,
   type ConnectionSuggestion,
   type ConnectionUpdateInput,
+  type SignIn,
+  type SignInStartInput,
   type StoredConnection,
 } from './connections.model.js';
 import { storedConnectionsSchema } from './connections.schema.js';
 import { ConnectionCatalogueQuery } from './query/connection-catalogue.hermes.js';
+import { ConnectionSignInMutation, type SignInAttempt } from './query/connection-sign-in.hermes.js';
+import { ConnectionSignOutMutation } from './query/connection-sign-out.hermes.js';
 import { ConnectionProbeQuery } from './query/connection-probe.mcp.js';
 
 /**
@@ -35,31 +40,37 @@ import { ConnectionProbeQuery } from './query/connection-probe.mcp.js';
 export class ConnectionsService {
   private readonly logger = new Logger(ConnectionsService.name);
 
+  /** Sign-ins begun and not yet looked at since they ended, by the name of the connection. */
+  private readonly signIns = new Map<string, { attempt: SignInAttempt; state: SignIn }>();
+
   constructor(
     private readonly config: ConnectionsConfig,
     private readonly hermesConfig: HermesConfig,
     private readonly connectionProbe: ConnectionProbeQuery,
     private readonly connectionCatalogue: ConnectionCatalogueQuery,
+    private readonly connectionSignIn: ConnectionSignInMutation,
+    private readonly connectionSignOut: ConnectionSignOutMutation,
     private readonly chat: ChatService,
   ) {}
 
   async list(): Promise<Connection[]> {
     const storedConnections = await this.readConnections();
 
-    return storedConnections.map(({ name, url, token, askFirst, enabled }) => ({
+    return storedConnections.map(({ name, url, token, askFirst, enabled, signIn }) => ({
       name,
       url,
       secured: Boolean(token),
       askFirst,
       enabled,
+      signIn,
     }));
   }
 
-  /** Services that connect with an address or a token and are not connected yet. */
+  /** Services that connect with an address, a token or a sign-in and are not connected yet. */
   async suggestions(): Promise<ConnectionSuggestion[]> {
     const [storedConnections, catalogueEntries] = await Promise.all([
       this.readConnections(),
-      this.connectionCatalogue.withoutSignIn(),
+      this.connectionCatalogue.connectable(),
     ]);
     const connectedUrls = new Set(storedConnections.map((stored) => stored.url));
 
@@ -89,9 +100,106 @@ export class ConnectionsService {
       throw new BadRequestException(PROBE_FAILURES[outcome]);
     }
 
-    await this.writeConnections([...storedConnections, { ...input, enabled: true }]);
+    await this.writeConnections([...storedConnections, { ...input, enabled: true, signIn: false }]);
 
     return this.list();
+  }
+
+  /**
+   * Connects a service no token was given for. The service itself says what it needs: one that
+   * answers is connected at once, and one that refuses is signed in to through a browser. Hermes
+   * runs the sign-in and keeps the grant; the connection is added when the service has allowed
+   * it, at the first moment no reply is being written, since adding it restarts Hermes.
+   *
+   * @throws ConflictException when the name is taken, or the service needs nothing and a reply
+   *   is being written.
+   * @throws BadRequestException when nothing answers at the address.
+   */
+  async startSignIn(input: SignInStartInput): Promise<SignIn> {
+    const storedConnections = await this.readConnections();
+
+    if (storedConnections.some((stored) => stored.name === input.name)) {
+      throw new ConflictException('A connection already has that name');
+    }
+
+    const probeOutcome = await this.connectionProbe.reach(input.url);
+
+    if (probeOutcome === 'unreachable') {
+      throw new BadRequestException(PROBE_FAILURES.unreachable);
+    }
+
+    if (probeOutcome === 'reachable') {
+      this.refuseWhileBusy();
+      await this.writeConnections([
+        ...storedConnections,
+        { ...input, enabled: true, signIn: false },
+      ]);
+
+      return { name: input.name, authUrl: null, status: 'approved', error: null };
+    }
+
+    this.signIns.get(input.name)?.attempt.cancel();
+
+    const attempt = await this.connectionSignIn.begin(input.name, input.url);
+    const state: SignIn = {
+      name: input.name,
+      authUrl: attempt.authUrl,
+      status: 'pending',
+      error: null,
+    };
+
+    this.signIns.set(input.name, { attempt, state });
+    void attempt.outcome.then(async (outcome) => {
+      if (this.signIns.get(input.name)?.attempt !== attempt) {
+        return;
+      }
+
+      if (!outcome.approved) {
+        Object.assign(state, { status: 'failed', error: outcome.error });
+
+        return;
+      }
+
+      await this.addSignedIn(input);
+      state.status = 'approved';
+    });
+
+    return state;
+  }
+
+  /** @throws NotFoundException when no sign-in was begun under that name. */
+  signIn(name: string): SignIn {
+    const signIn = this.signIns.get(name);
+
+    if (!signIn) {
+      throw new NotFoundException('Sign-in not found');
+    }
+
+    return signIn.state;
+  }
+
+  /**
+   * Passes on the address the browser was sent back to. The service sends it to this machine,
+   * which a browser on a phone cannot reach, so the person copies it across instead.
+   *
+   * @throws NotFoundException when no sign-in was begun under that name.
+   */
+  sendSignInRedirect(name: string, url: string): SignIn {
+    const signIn = this.signIns.get(name);
+
+    if (!signIn) {
+      throw new NotFoundException('Sign-in not found');
+    }
+
+    signIn.attempt.sendRedirect(url);
+
+    return signIn.state;
+  }
+
+  /** Gives up a sign-in, or clears one that has ended. One that never began is left alone. */
+  cancelSignIn(name: string): void {
+    this.signIns.get(name)?.attempt.cancel();
+    this.signIns.delete(name);
   }
 
   /**
@@ -129,9 +237,27 @@ export class ConnectionsService {
     }
 
     this.refuseWhileBusy();
+
+    if (storedConnections.some((stored) => stored.name === name && stored.signIn)) {
+      await this.connectionSignOut.forget(name);
+    }
+
     await this.writeConnections(storedConnections.filter((stored) => stored.name !== name));
 
     return this.list();
+  }
+
+  private async addSignedIn(input: SignInStartInput): Promise<void> {
+    while (this.chat.isBusy()) {
+      await new Promise((resolve) => setTimeout(resolve, SIGN_IN_QUIET_POLL_MS));
+    }
+
+    const storedConnections = await this.readConnections();
+
+    await this.writeConnections([
+      ...storedConnections.filter((stored) => stored.name !== input.name),
+      { ...input, enabled: true, signIn: true },
+    ]);
   }
 
   /** Hermes connects to its services when it starts, and a restart ends any reply in progress. */

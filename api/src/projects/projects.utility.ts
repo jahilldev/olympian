@@ -1,3 +1,4 @@
+import type { StoredProject } from './projects.model.js';
 import {
   FALLBACK_PROJECT_ID,
   PROJECTS_DIRECTORY,
@@ -79,4 +80,21 @@ function folderContents(folderEntries: string[]): string {
   return unnamedCount > 0
     ? `The folder holds: ${namedEntries}, and ${unnamedCount} more.`
     : `The folder holds: ${namedEntries}.`;
+}
+
+/** The projects with a chat in the one named and in no other; in none when no project is named. */
+export function withSessionMoved(
+  storedProjects: StoredProject[],
+  sessionId: string,
+  projectId: string | null,
+): StoredProject[] {
+  return storedProjects.map((storedProject) => {
+    const otherSessionIds = storedProject.sessionIds.filter((heldId) => heldId !== sessionId);
+
+    return {
+      ...storedProject,
+      sessionIds:
+        storedProject.id === projectId ? [...otherSessionIds, sessionId] : otherSessionIds,
+    };
+  });
 }

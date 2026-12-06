@@ -36,6 +36,7 @@ export function RunBanner({ run, onStop, onAnswerHandover }: RunBannerProps) {
         </p>
       </div>
       {run.error && run.status === 'failed' && <p class="text-sm text-danger">{run.error}</p>}
+      {run.endedEarly && <p class="text-sm text-muted">{run.endedEarly}</p>}
       <FileChips files={run.files} />
       {run.handovers.map((handover) => (
         <HandoverRow

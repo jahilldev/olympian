@@ -7,9 +7,11 @@ interface NavLinkProps {
   icon: IconName;
   label: string;
   active: boolean;
+  /** How many things behind the link want attention; none is shown as nothing. */
+  count?: number;
 }
 
-export function NavLink({ href, icon, label, active }: NavLinkProps) {
+export function NavLink({ href, icon, label, active, count = 0 }: NavLinkProps) {
   return (
     <Link
       href={href}
@@ -19,6 +21,11 @@ export function NavLink({ href, icon, label, active }: NavLinkProps) {
     >
       <Icon name={icon} class="size-[18px] text-muted" />
       {label}
+      {count > 0 && (
+        <span class="ml-auto rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-white">
+          {count}
+        </span>
+      )}
     </Link>
   );
 }

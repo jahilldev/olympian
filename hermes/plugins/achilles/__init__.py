@@ -15,6 +15,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -32,6 +34,9 @@ FLOW_TOOLSET = "achilles"
 # The server takes no more than this for what a flow is started with.
 FLOW_INPUT_LIMIT = 12000
 HOLD_POLL_SECONDS = 5
+# How long a sign-in waits for the person to allow it in their browser before it is given up.
+SIGN_IN_LIMIT_SECONDS = 600
+SIGN_IN_POLL_SECONDS = 0.5
 # Kept under HERMES_CRON_TIMEOUT, which setup raises to match: Hermes fails a job that has done
 # nothing for that long, and a job that is holding does nothing.
 HOLD_LIMIT_SECONDS = 1800
@@ -76,6 +81,11 @@ def _setup(parser: argparse.ArgumentParser) -> None:
     job_model.add_argument("--provider")
     job_model.add_argument("--model")
     commands.add_parser("connectors", help="List the services in Hermes' catalogue")
+    sign_in = commands.add_parser("sign-in", help="Sign in to a service that asks for it in a browser")
+    sign_in.add_argument("name")
+    sign_in.add_argument("url")
+    sign_out = commands.add_parser("sign-out", help="Forget a service's sign-in")
+    sign_out.add_argument("name")
 
 
 def _search(args: argparse.Namespace) -> dict:
@@ -252,18 +262,74 @@ FLOW_TOOLS = {
 }
 
 
+def _catalogue_auth(entry) -> str:
+    """How a catalogue service is connected: "none", "oauth" for a sign-in that needs nothing but
+    a browser, or "setup" for one that first wants a client or keys entered at a terminal."""
+    if entry.auth.type == "oauth" and (entry.auth.env or entry.auth.oauth or entry.auth.provider):
+        return "setup"
+
+    return entry.auth.type if entry.auth.type in ("none", "oauth") else "setup"
+
+
 def _connectors(_args: argparse.Namespace) -> dict:
     """Hermes' catalogue of services that are reached at an address."""
     from hermes_cli.mcp_catalog import list_catalog
 
     return {"entries": [
         {"name": entry.name, "description": entry.description,
-         "url": entry.transport.url, "auth": entry.auth.type}
+         "url": entry.transport.url, "auth": _catalogue_auth(entry)}
         for entry in list_catalog() if entry.transport.type == "http" and entry.transport.url]}
 
 
+def _deliver_redirects(flow) -> None:
+    """Hands the sign-in each address typed on stdin: the page the browser was sent back to,
+    pasted by a person whose browser is on another device and so could not reach this machine."""
+    from tools.mcp.oauth import _parse_redirect_query
+
+    for line in sys.stdin:
+        try:
+            flow.deliver_callback(**_parse_redirect_query(line.strip().partition("?")[2]))
+        except Exception as error:
+            print(json.dumps({"refused": str(error) or type(error).__name__}), flush=True)
+
+
+def _sign_in(args: argparse.Namespace) -> dict:
+    """Signs in to a service through Hermes' own flow, which keeps the grant in the profile. The
+    address to open is printed first, as a line of its own, and the outcome when it is known."""
+    from tools.connectors.mcp_oauth import cancel_attempt, start
+
+    attempt = start(args.name, cfg={"url": args.url})
+
+    if attempt.auth_url:
+        print(json.dumps({"auth_url": attempt.auth_url}), flush=True)
+        threading.Thread(target=_deliver_redirects, args=(attempt.flow,), daemon=True).start()
+
+    waits_until = time.monotonic() + SIGN_IN_LIMIT_SECONDS
+    outcome = attempt.poll()
+
+    while outcome["status"] == "pending" and time.monotonic() < waits_until:
+        time.sleep(SIGN_IN_POLL_SECONDS)
+        outcome = attempt.poll()
+
+    if outcome["status"] == "approved":
+        return {"status": "approved"}
+
+    cancel_attempt(attempt.flow)
+
+    return {"error": outcome["error"] or "Nobody finished signing in"}
+
+
+def _sign_out(args: argparse.Namespace) -> dict:
+    """Forgets a service's grant, so removing a connection leaves no way back in to it."""
+    from tools.mcp.oauth import remove_oauth_tokens
+
+    remove_oauth_tokens(args.name)
+
+    return {"removed": True}
+
+
 COMMANDS = {"search": _search, "rewind": _rewind, "compact": _compact, "job-model": _job_model,
-            "connectors": _connectors}
+            "connectors": _connectors, "sign-in": _sign_in, "sign-out": _sign_out}
 
 
 def _handle(args: argparse.Namespace) -> int:

@@ -33,9 +33,9 @@ export function useConnections() {
     return false;
   }, []);
 
-  useEffect(() => {
-    void listConnections().then(take);
-  }, [take]);
+  const reload = useCallback(() => void listConnections().then(take), [take]);
+
+  useEffect(reload, [reload]);
 
   /** Resolves true when the service answered and was connected. */
   const add = useCallback(
@@ -63,5 +63,5 @@ export function useConnections() {
     [take],
   );
 
-  return { connections, suggestions, error, working, add, change, remove };
+  return { connections, suggestions, error, working, add, change, remove, reload };
 }

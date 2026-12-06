@@ -19,7 +19,7 @@ export class SessionWriteMutation {
   }
 
   /** Changes the session's title or whether it is pinned. */
-  async update(sessionId: string, changes: SessionUpdateInput) {
+  async update(sessionId: string, changes: Pick<SessionUpdateInput, 'title' | 'pinned'>) {
     const body = await this.hermes.json(`/api/sessions/${encodeURIComponent(sessionId)}`, {
       method: 'PATCH',
       body: changes,

@@ -57,6 +57,13 @@ export type Load = components['schemas']['LoadDto'];
 
 export type Character = components['schemas']['CharacterDto'];
 
+export type ActivityEntry = components['schemas']['ActivityDto']['entries'][number];
+
+export type InboxItem = components['schemas']['InboxDto']['items'][number];
+
+/** How often the inbox is read again, for what no announcement tells of: a flow that failed. */
+export const INBOX_POLL_MS = 20_000;
+
 export type Connection = components['schemas']['ConnectionDto'];
 
 export type ConnectionInput = components['schemas']['ConnectionCreateDto'];
@@ -64,6 +71,16 @@ export type ConnectionInput = components['schemas']['ConnectionCreateDto'];
 export type ConnectionChange = components['schemas']['ConnectionUpdateDto'];
 
 export type ConnectionSuggestion = components['schemas']['ConnectionSuggestionDto'];
+
+export type SignIn = components['schemas']['SignInDto'];
+
+export type SignInInput = components['schemas']['SignInStartDto'];
+
+/** How often a sign-in under way is asked whether the service has allowed it. */
+export const SIGN_IN_POLL_MS = 2000;
+
+/** How many suggested services are shown before any are searched for. */
+export const SUGGESTIONS_SHOWN = 6;
 
 /** Which of listening and speaking the model server does; the phone's own speech does the rest. */
 export type Voice = components['schemas']['VoiceDto'];
