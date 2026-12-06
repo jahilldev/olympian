@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { APPROVAL_LABELS, type ActivityEntry } from '../model';
-import { activityStanding, activityTitle } from './activity';
+import { activityLink, activityStanding, activityTitle } from './activity';
 
 function entry(overrides: Partial<ActivityEntry>): ActivityEntry {
   return {
     id: 'a',
     at: '2026-12-06T09:00:00.000Z',
     sessionId: 'api_1',
+    jobId: null,
     service: 'notebook',
     action: 'add_note',
     detail: 'buy milk',
@@ -30,5 +31,11 @@ describe('an activity entry', () => {
     expect(activityStanding(entry({ approval: 'deny', outcome: 'denied' }))).toBe('Denied');
     expect(activityStanding(entry({ outcome: 'failed' }))).toBe('Failed');
     expect(activityStanding(entry({ outcome: 'started' }))).toBe('Under way');
+  });
+
+  it('leads to its chat, or to the scheduled task whose run did it', () => {
+    expect(activityLink(entry({}))?.href).toBe('/chat/api_1');
+    expect(activityLink(entry({ sessionId: null, jobId: 'job-1' }))?.href).toBe('/schedule/job-1');
+    expect(activityLink(entry({ sessionId: null }))).toBeNull();
   });
 });

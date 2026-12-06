@@ -6,6 +6,7 @@ const entry: ActivityEntry = {
   id: 'a',
   at: '2026-12-06T09:00:00.000Z',
   sessionId: 'api_1',
+  jobId: null,
   service: 'notebook',
   action: 'add_note',
   detail: 'buy milk',

@@ -4,7 +4,12 @@ import { approvalChoiceSchema } from '../chat/chat.schema.js';
 export const activityEntrySchema = z.object({
   id: z.string(),
   at: z.string(),
-  sessionId: z.string().describe('The chat it happened in'),
+  sessionId: z.string().nullable().describe('The chat it happened in; null for a scheduled task'),
+  jobId: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe('The scheduled task whose run did it; null when a chat did'),
   service: z
     .string()
     .nullable()
@@ -21,3 +26,11 @@ export const activitySchema = z.object({
 
 /** As kept in `data/activity.json`, oldest first. */
 export const storedActivitySchema = z.array(activityEntrySchema);
+
+/** A tool a scheduled run used, as the plugin reports it once the tool has returned. */
+export const jobToolSchema = z.object({
+  jobId: z.string().min(1).max(200),
+  toolName: z.string().min(1).max(300),
+  detail: z.string().max(4000).nullable().describe('What the tool was given'),
+  failed: z.boolean(),
+});

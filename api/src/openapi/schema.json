@@ -2605,8 +2605,15 @@
                   "type": "string"
                 },
                 "sessionId": {
+                  "description": "The chat it happened in; null for a scheduled task",
                   "type": "string",
-                  "description": "The chat it happened in"
+                  "nullable": true
+                },
+                "jobId": {
+                  "default": null,
+                  "description": "The scheduled task whose run did it; null when a chat did",
+                  "type": "string",
+                  "nullable": true
                 },
                 "service": {
                   "description": "The connected service that was used; null for a command on this machine",

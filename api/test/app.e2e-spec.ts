@@ -991,6 +991,40 @@ describe('Achilles API over a stub Hermes', () => {
     await request(baseUrl).delete('/api/connections/tasks').expect(200, []);
   });
 
+  it('lists what a scheduled task did with a connected service, as the plugin reports it', async () => {
+    const used = { jobId: 'job-1', toolName: 'mcp__notes__add_note', detail: '{"text":"milk"}' };
+
+    await request(baseUrl)
+      .post('/api/activity/hooks/job-tool')
+      .send({ ...used, failed: false })
+      .expect(403);
+    await request(baseUrl)
+      .post('/api/activity/hooks/job-tool')
+      .set('Authorization', `Bearer ${API_KEY}`)
+      .send({ ...used, toolName: 'terminal', failed: false })
+      .expect(204);
+    await request(baseUrl)
+      .post('/api/activity/hooks/job-tool')
+      .set('Authorization', `Bearer ${API_KEY}`)
+      .send({ ...used, failed: true })
+      .expect(204);
+
+    const { entries } = (await request(baseUrl).get('/api/activity').expect(200)).body;
+    const jobEntries = entries.filter((entry: { jobId: string | null }) => entry.jobId !== null);
+
+    expect(jobEntries).toMatchObject([
+      {
+        sessionId: null,
+        jobId: 'job-1',
+        service: 'notes',
+        action: 'add_note',
+        detail: '{"text":"milk"}',
+        approval: null,
+        outcome: 'failed',
+      },
+    ]);
+  });
+
   it('transcribes a recording and reads text aloud on the model server', async () => {
     await request(baseUrl).get('/api/voice').expect(200, { transcription: true, speech: true });
 

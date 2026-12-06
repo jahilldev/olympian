@@ -31,6 +31,9 @@ COMPACT_KEEPS_LAST = 4
 ACHILLES_URL = os.environ.get("ACHILLES_URL", "http://127.0.0.1:3040")
 JOB_PLATFORM = "cron"
 FLOW_TOOLSET = "achilles"
+SERVICE_TOOL_PREFIX = "mcp__"
+JOB_TASK_PREFIX = "cron:"
+JOB_TOOL_DETAIL_LENGTH = 400
 # The server takes no more than this for what a flow is started with.
 FLOW_INPUT_LIMIT = 12000
 HOLD_POLL_SECONDS = 5
@@ -60,6 +63,27 @@ def _hold_job_for_chats(platform: str = "", **_request) -> None:
 
     while time.monotonic() < held_until and _model_is_full():
         time.sleep(HOLD_POLL_SECONDS)
+
+
+def _note_job_tool(tool_name: str = "", args=None, task_id: str = "", status: str = "", **_call) -> None:
+    """Tells Achilles what a scheduled run did with a connected service. Hermes gives a run's
+    tools the task id `cron:<job>:<execution>`, whatever its session is called; a chat's tools
+    reach Achilles through the reply it is following."""
+    if not (tool_name.startswith(SERVICE_TOOL_PREFIX) and task_id.startswith(JOB_TASK_PREFIX)):
+        return
+
+    try:
+        request = urllib.request.Request(
+            f"{ACHILLES_URL}/api/activity/hooks/job-tool", method="POST",
+            data=json.dumps({
+                "jobId": task_id.split(":")[1], "toolName": tool_name,
+                "detail": json.dumps(args or {}, default=str)[:JOB_TOOL_DETAIL_LENGTH],
+                "failed": status == "error"}).encode(),
+            headers={"content-type": "application/json",
+                     "authorization": f"Bearer {os.environ.get('API_SERVER_KEY', '')}"})
+        urllib.request.urlopen(request, timeout=3).close()
+    except Exception:  # a record that could not be kept must never fail the task
+        pass
 
 
 def _setup(parser: argparse.ArgumentParser) -> None:
@@ -348,6 +372,7 @@ def register(ctx) -> None:
         name="achilles", help="Message search and rewind for the Achilles app",
         setup_fn=_setup, handler_fn=_handle)
     ctx.register_hook("pre_api_request", _hold_job_for_chats)
+    ctx.register_hook("post_tool_call", _note_job_tool)
 
     for name, (handler, description, properties, required) in FLOW_TOOLS.items():
         ctx.register_tool(

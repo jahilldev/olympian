@@ -26,3 +26,14 @@ export function activityStanding(entry: ActivityEntry): string {
 
   return entry.approval ? APPROVAL_LABELS[entry.approval] : 'Done without asking';
 }
+
+/** Where an entry leads: the chat it happened in, or the scheduled task whose run did it. */
+export function activityLink(entry: ActivityEntry): { href: string; label: string } | null {
+  if (entry.sessionId !== null) {
+    return { href: `/chat/${entry.sessionId}`, label: 'Open the chat' };
+  }
+
+  return entry.jobId === null
+    ? null
+    : { href: `/schedule/${entry.jobId}`, label: 'Open the scheduled task' };
+}

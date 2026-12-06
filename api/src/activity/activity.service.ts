@@ -10,14 +10,15 @@ import {
   COMMAND_ACTION,
   type Activity,
   type ActivityEntry,
+  type JobToolInput,
   type ToolUse,
 } from './activity.model.js';
 import { storedActivitySchema } from './activity.schema.js';
 import { answeredOutcome, connectionTool, withEntry } from './activity.utility.js';
 
 /**
- * A record of what was done outside the sandbox: each use of a connected service, and each
- * command the assistant had to ask about, with how it was answered. Hermes keeps the messages
+ * A record of what was done outside the sandbox: each use of a connected service, by a chat or
+ * by a scheduled task, and each command the assistant had to ask about, with how it was answered. Hermes keeps the messages
  * but not who allowed what, so the record is kept here, in the data folder.
  */
 @Injectable()
@@ -44,6 +45,7 @@ export class ActivityService {
     if (toolUse.status === 'started') {
       const entry = await this.add({
         sessionId,
+        jobId: null,
         ...tool,
         detail: toolUse.preview,
         approval: null,
@@ -64,6 +66,27 @@ export class ActivityService {
         outcome: entry.outcome === 'denied' ? 'denied' : toolUse.status,
       }));
     }
+  }
+
+  /**
+   * Notes a connected service's tool a scheduled task used. A task runs inside Hermes, where
+   * this server sees nothing, so the plugin reports each one once it has returned.
+   */
+  async noteJobTool(input: JobToolInput): Promise<void> {
+    const tool = connectionTool(input.toolName);
+
+    if (!tool) {
+      return;
+    }
+
+    await this.add({
+      sessionId: null,
+      jobId: input.jobId,
+      ...tool,
+      detail: input.detail,
+      approval: null,
+      outcome: input.failed ? 'failed' : 'completed',
+    });
   }
 
   /**
@@ -88,6 +111,7 @@ export class ActivityService {
 
     await this.add({
       sessionId,
+      jobId: null,
       service: null,
       action: COMMAND_ACTION,
       detail: asked.command ?? asked.description,

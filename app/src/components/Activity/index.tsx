@@ -1,8 +1,8 @@
-import { Link } from 'wouter-preact';
 import { useActivity } from '../../hooks/use-activity';
 import { activityStanding, activityTitle } from '../../utility/activity';
 import { dateTime } from '../../utility/time';
 import { BackLink } from '../BackLink';
+import { ActivityLink } from './ActivityLink';
 
 export function Activity() {
   const { entries, error } = useActivity();
@@ -12,8 +12,8 @@ export function Activity() {
       <div class="mx-auto flex max-w-2xl flex-col gap-4 py-6">
         <BackLink href="/settings" label="Settings" />
         <p class="text-sm text-muted">
-          What Achilles did outside its sandbox: each use of a connected service, and each command
-          it had to ask about, with how you answered. Scheduled tasks are not listed here.
+          What Achilles did outside its sandbox: each use of a connected service, by a chat or by a
+          scheduled task, and each command it had to ask about, with how you answered.
         </p>
         {error && <p class="text-sm text-danger">{error}</p>}
         {entries?.length === 0 && (
@@ -40,9 +40,7 @@ export function Activity() {
                   <span class={entry.outcome === 'completed' ? 'text-muted' : 'text-danger'}>
                     {activityStanding(entry)}
                   </span>
-                  <Link href={`/chat/${entry.sessionId}`} class="text-accent">
-                    Open the chat
-                  </Link>
+                  <ActivityLink entry={entry} />
                 </p>
               </li>
             ))}

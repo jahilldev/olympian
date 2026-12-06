@@ -1,9 +1,11 @@
 import type { z } from 'zod';
-import type { activityEntrySchema, activitySchema } from './activity.schema.js';
+import type { activityEntrySchema, activitySchema, jobToolSchema } from './activity.schema.js';
 
 export type ActivityEntry = z.infer<typeof activityEntrySchema>;
 
 export type Activity = z.infer<typeof activitySchema>;
+
+export type JobToolInput = z.infer<typeof jobToolSchema>;
 
 /** A tool a reply used, as its run reports it. */
 export interface ToolUse {

@@ -75,8 +75,8 @@ In the app you can:
 - see about what each run of a flow cost, and what its runs have cost this month, when a cloud
   model did the work. Only the twenty runs that are kept are counted
 - move a chat into a project or out of one, and drag a flow's steps into another order
-- read a record of what it did outside its sandbox: each use of a connected service, and each
-  command it asked about, with how you answered
+- read a record of what it did outside its sandbox: each use of a connected service, by a chat
+  or by a scheduled task, and each command it asked about, with how you answered
 - watch the machine's memory and graphics card live, see whether each service is running, and
   what was last logged as wrong
 
