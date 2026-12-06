@@ -72,9 +72,15 @@ export function Conversation(props: ConversationProps) {
       : null;
 
     if (empty) {
-      // A chat with nothing in it shows its welcome from the top, on a screen too short for it too.
+      // A chat with nothing in it shows its welcome from the top, on a screen too short for it
+      // too. It is not yet opened: a stored chat is empty for a moment before its messages
+      // arrive, and must still open at its end when they do.
       stick.toStart();
-    } else if (found) {
+
+      return;
+    }
+
+    if (found) {
       stick.letGo();
       found.scrollIntoView({ block: 'center' });
       // Taken once: later messages in this chat scroll to the end as usual.
