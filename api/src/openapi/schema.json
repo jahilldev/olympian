@@ -1774,7 +1774,72 @@
         ]
       }
     },
+    "/api/connections/suggestions": {
+      "get": {
+        "operationId": "ConnectionsAppController_suggestions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectionSuggestionDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ConnectionsApp"
+        ]
+      }
+    },
     "/api/connections/{name}": {
+      "patch": {
+        "operationId": "ConnectionsAppController_update",
+        "parameters": [
+          {
+            "name": "name",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectionDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ConnectionsApp"
+        ]
+      },
       "delete": {
         "operationId": "ConnectionsAppController_remove",
         "parameters": [
@@ -2990,6 +3055,47 @@
                   "jobId"
                 ],
                 "description": "Started when a scheduled task finishes, or a watch reports a change"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "release"
+                    ]
+                  },
+                  "repository": {
+                    "type": "string",
+                    "maxLength": 140,
+                    "pattern": "^[\\w.-]+\\/[\\w.-]+$"
+                  }
+                },
+                "required": [
+                  "type",
+                  "repository"
+                ],
+                "description": "Started when a public GitHub repository publishes a release"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "hook"
+                    ]
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{32}$"
+                  }
+                },
+                "required": [
+                  "type",
+                  "key"
+                ],
+                "description": "Started by a request to its own address, which the key makes unguessable"
               }
             ]
           },
@@ -3345,6 +3451,47 @@
                   "jobId"
                 ],
                 "description": "Started when a scheduled task finishes, or a watch reports a change"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "release"
+                    ]
+                  },
+                  "repository": {
+                    "type": "string",
+                    "maxLength": 140,
+                    "pattern": "^[\\w.-]+\\/[\\w.-]+$"
+                  }
+                },
+                "required": [
+                  "type",
+                  "repository"
+                ],
+                "description": "Started when a public GitHub repository publishes a release"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "hook"
+                    ]
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{32}$"
+                  }
+                },
+                "required": [
+                  "type",
+                  "key"
+                ],
+                "description": "Started by a request to its own address, which the key makes unguessable"
               }
             ]
           },
@@ -3518,6 +3665,47 @@
                   "jobId"
                 ],
                 "description": "Started when a scheduled task finishes, or a watch reports a change"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "release"
+                    ]
+                  },
+                  "repository": {
+                    "type": "string",
+                    "maxLength": 140,
+                    "pattern": "^[\\w.-]+\\/[\\w.-]+$"
+                  }
+                },
+                "required": [
+                  "type",
+                  "repository"
+                ],
+                "description": "Started when a public GitHub repository publishes a release"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "hook"
+                    ]
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{32}$"
+                  }
+                },
+                "required": [
+                  "type",
+                  "key"
+                ],
+                "description": "Started by a request to its own address, which the key makes unguessable"
               }
             ]
           },
@@ -4229,12 +4417,47 @@
           "secured": {
             "type": "boolean",
             "description": "Whether a token is sent with each request"
+          },
+          "askFirst": {
+            "type": "boolean",
+            "description": "Whether it asks before using a tool that can change something"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the assistant has its tools"
           }
         },
         "required": [
           "name",
           "url",
-          "secured"
+          "secured",
+          "askFirst",
+          "enabled"
+        ]
+      },
+      "ConnectionSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "tokenHint": {
+            "description": "Where its token comes from; null when it needs none",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "url",
+          "tokenHint"
         ]
       },
       "ConnectionCreateDto": {
@@ -4255,12 +4478,27 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 500
+          },
+          "askFirst": {
+            "default": true,
+            "type": "boolean"
           }
         },
         "required": [
           "name",
           "url"
         ]
+      },
+      "ConnectionUpdateDto": {
+        "type": "object",
+        "properties": {
+          "askFirst": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
       },
       "VoiceDto": {
         "type": "object",

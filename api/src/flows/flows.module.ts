@@ -5,12 +5,14 @@ import { NotifyModule } from '../notify/notify.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { ScheduleModule } from '../schedule/schedule.module.js';
 import { FlowsAppController } from './controllers/app.controller.js';
+import { FlowsHookController } from './controllers/hook.controller.js';
 import { FlowsConfig } from './flows.config.js';
 import { FlowsService } from './flows.service.js';
+import { LatestReleaseQuery } from './query/latest-release.github.js';
 
 @Module({
   imports: [ChatModule, ScheduleModule, ProjectsModule, FilesModule, NotifyModule],
-  controllers: [FlowsAppController],
-  providers: [FlowsService, FlowsConfig],
+  controllers: [FlowsAppController, FlowsHookController],
+  providers: [FlowsService, FlowsConfig, LatestReleaseQuery],
 })
 export class FlowsModule {}

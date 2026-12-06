@@ -90,7 +90,12 @@ export function FlowEditor(props: FlowEditorProps) {
           />
         )}
         <div class="flex flex-col">
-          <TriggerCard trigger={draft.trigger} jobs={jobs} onChange={editor.setTrigger} />
+          <TriggerCard
+            trigger={draft.trigger}
+            jobs={jobs}
+            hookKey={editor.hookKey}
+            onChange={editor.setTrigger}
+          />
           <StepJoin onAdd={canAddStep ? () => editor.addStep(-1) : undefined} />
           {draft.steps.map((step, stepIndex) => (
             <div key={step.id} class="flex flex-col">

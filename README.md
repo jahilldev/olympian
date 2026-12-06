@@ -31,7 +31,8 @@ In the app you can:
   three times the wait, thoroughly. A chat that is six tenths full when a reply ends is made
   shorter by itself, and a message sent meanwhile is answered as soon as that is done
 - build flows: a few steps the assistant works through one after another, started by hand, by
-  asking for it in a chat, by a task or watch, or by another flow, with the result sent to your
+  asking for it in a chat, by a task or watch, by a new release of a public GitHub repository, by
+  another program calling the flow's own address, or by another flow, with the result sent to your
   phone, kept as a file or handed to the next flow, at once or after your go-ahead. A flow cannot
   be saved to lead back to itself, and no more than five run in a row. A flow is a stack
   of cards to edit, and the same stack shows a run live, step by step, with a way into its
@@ -58,7 +59,10 @@ In the app you can:
 - stop a long reply from its notification
 - read and edit what it remembers between chats, and see the skills it has
 - rewrite its character: how it is told to be
-- connect services of your own as tools, each an MCP server at an address
+- connect services as tools, each an MCP server at an address: pick one of the suggestions, which
+  come from Hermes' catalogue, or give an address and a token. A service asks you before it uses
+  a tool that can change something unless you tell it not to, and can be switched off without
+  being removed
 - watch the machine's memory and graphics card live, see whether each service is running, and
   what was last logged as wrong
 
@@ -108,6 +112,8 @@ Everything is in `.env`; run `./setup.sh` after changing it.
 | `SANDBOX_IMAGE`                                                         | The image the sandbox container runs. Setup downloads it, so the first command does not wait for it.                                                                                                                                                                                                                                                                                                                                          |
 | `WORKSPACE_DIR`                                                         | The folder the assistant works in, shared with the sandbox as `/workspace`.                                                                                                                                                                                                                                                                                                                                                                   |
 | `SEARCH_BACKEND`                                                        | `ddgs` (DuckDuckGo) needs no key; setup installs it, and Hermes falls back to its own free search when DuckDuckGo returns nothing. `tavily` needs `TAVILY_API_KEY` (1,000 free searches a month) and is the dependable choice.                                                                                                                                                                                                                |
+| `SEARXNG_URL`, `SEARXNG_IMAGE`                                          | With `SEARCH_BACKEND=searxng`, the SearXNG that is searched: private, and without a key. When the address is on this machine and nothing answers there, setup runs one in Docker, published on loopback only, with its settings in `data/searxng/`.                                                                                                                                                                                           |
+| `BACKUP_DIR`, `BACKUP_KEEP`                                             | Where the nightly backup is saved (03:30, or when the machine is next on) and how many are kept. Empty `BACKUP_DIR` turns it off.                                                                                                                                                                                                                                                                                                             |
 | `CAMOFOX_URL`                                                           | A running [Camofox](https://github.com/jo-inc/camofox-browser) server for the browser tools. Empty turns them off.                                                                                                                                                                                                                                                                                                                            |
 | `MODEL_PROMPT_CACHE_MB`                                                 | The most ordinary memory the model server may use to keep past prompts ready. llama.cpp's own limit is 8 GB, which a few long chats fill. A conversation set down while another chat is answered is kept only if it fits, at about 33 MiB for each 1,000 tokens, so 4096 keeps one of up to about 120,000 tokens. Setup writes it into Lemonade's llama.cpp arguments; it applies when the model next loads.                                  |
 | `MODEL_SLOTS`                                                           | How many conversations the model server answers at once, each keeping its own place: with 2, a scheduled job or a chat being made shorter runs beside the chat you are in, and neither reads its conversation again afterwards. Each slot takes about 4 GB of GPU memory for a 131,072-token window. Setup writes it into Lemonade's llama.cpp arguments, with a context of the window times the slots; it applies when the model next loads. |
@@ -145,6 +151,7 @@ hermes -p achilles chat                           # talk to the same assistant i
 To back up and restore:
 
 ```bash
+scripts/backup-nightly.sh               # what the nightly timer runs: one archive into BACKUP_DIR, the oldest removed
 scripts/backup.sh                       # one archive: conversations, memory, schedule, skills, character, connections, .env, workspace
 scripts/restore.sh <archive>            # on a new machine, after cloning; ends by running setup
 scripts/restore.sh <archive> --replace  # over an installation that already has conversations
@@ -155,8 +162,9 @@ The archive holds your keys, so keep it somewhere private.
 To remove it:
 
 ```bash
-systemctl --user disable --now achilles
-rm ~/.config/systemd/user/achilles.service
+systemctl --user disable --now achilles achilles-backup.timer
+rm ~/.config/systemd/user/achilles.service ~/.config/systemd/user/achilles-backup.*
+docker rm -f achilles-searxng   # only if setup started a search server
 # Stops and removes the gateway service too, and deletes the conversations, memory and schedule.
 hermes profile delete achilles
 ```

@@ -11,6 +11,8 @@ export interface StubHermes {
   storedUserText: { value: string };
   /** Whether the next chat stream stops to ask before a command. */
   asksApproval: { value: boolean };
+  /** The tag GitHub's stand-in gives as the newest release of acme/tool. */
+  releaseTag: { value: string };
   /** How many more deletes are refused, as while a stopped turn still holds its session. */
   deleteRefusals: { value: number };
   /** Resolves once the chat stream's client has gone away, as Hermes sees a stop. */
@@ -50,6 +52,7 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
   const storedUserText = { value: 'Weather in Leeds?' };
   const asksApproval = { value: false };
   const deleteRefusals = { value: 0 };
+  const releaseTag = { value: 'v1' };
   let lastChatBody: Record<string, unknown> = {};
   let finishStream = (): void => undefined;
   let markStreamClosed = (): void => undefined;
@@ -63,6 +66,16 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
     const route = `${request.method} ${request.url?.split('?')[0]}`;
 
     requests.push(route);
+
+    // GitHub is asked without a key, so its stand-in answers before the key is checked.
+    if (route === 'GET /repos/acme/tool/releases/latest') {
+      return json(response, 200, {
+        tag_name: releaseTag.value,
+        name: null,
+        html_url: `https://github.test/acme/tool/${releaseTag.value}`,
+        body: 'Faster.',
+      });
+    }
 
     if (request.headers.authorization !== `Bearer ${apiKey}`) {
       return json(response, 401, { error: { message: 'Invalid API key' } });
@@ -119,8 +132,27 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
 
         return;
       }
-      case 'POST /v1/runs/run_1/approval':
-        return json(response, 200, { resolved: 1 });
+      case 'GET /v1/runs/run_1':
+        return json(response, 200, {
+          run_id: 'run_1',
+          status: 'waiting_for_approval',
+          execution_generation: 3,
+          pending_controls: [{ prompt_id: 'prompt_1', kind: 'approval' }],
+        });
+      case 'POST /v1/runs/run_1/approval': {
+        let received = '';
+
+        request.on('data', (chunk: Buffer) => (received += chunk.toString()));
+        request.on('end', () => {
+          const answer = JSON.parse(received || '{}') as Record<string, unknown>;
+          const named = answer.request_id === 'prompt_1' && answer.execution_generation === 3;
+
+          // As Hermes does: an answer that does not name the request and its execution is refused.
+          json(response, named ? 200 : 400, named ? { resolved: 1 } : { error: 'invalid_params' });
+        });
+
+        return;
+      }
       case 'GET /stats':
         return json(response, 200, {
           tokens_per_second: 51.3,
@@ -198,6 +230,7 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
     storedUserText,
     asksApproval,
     deleteRefusals,
+    releaseTag,
     streamClosed,
     finishStream: () => finishStream(),
     close: () =>

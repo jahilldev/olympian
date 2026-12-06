@@ -62,6 +62,7 @@ import { SessionCompactMutation } from './query/session-compact.hermes.js';
 import { MessageRewindMutation } from './query/message-rewind.hermes.js';
 import { MessageSearchQuery } from './query/message-search.hermes.js';
 import { RunApprovalMutation } from './query/run-approval.hermes.js';
+import { RunPendingApprovalQuery } from './query/run-pending-approval.hermes.js';
 import { RunSteerMutation } from './query/run-steer.hermes.js';
 import { RunStopMutation } from './query/run-stop.hermes.js';
 import { SessionChatMutation } from './query/session-chat.hermes.js';
@@ -97,6 +98,7 @@ export class ChatService {
     private readonly messageRewind: MessageRewindMutation,
     private readonly sessionCompact: SessionCompactMutation,
     private readonly runApproval: RunApprovalMutation,
+    private readonly runPendingApproval: RunPendingApprovalQuery,
     private readonly notify: NotifyService,
     private readonly model: ModelService,
     private readonly usage: UsageService,
@@ -414,7 +416,11 @@ export class ChatService {
       throw new ConflictException('Nothing is waiting for an answer in this session');
     }
 
-    await this.runApproval.answer(run.runId, input.choice);
+    await this.runApproval.answer(
+      run.runId,
+      input.choice,
+      await this.runPendingApproval.forRun(run.runId),
+    );
   }
 
   /**

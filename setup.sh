@@ -49,6 +49,9 @@ fi
 if [ "${SEARCH_BACKEND}" = "tavily" ] && [ -z "${TAVILY_API_KEY}" ]; then
   fail "SEARCH_BACKEND=tavily needs TAVILY_API_KEY in .env."
 fi
+if [ "${SEARCH_BACKEND}" = "searxng" ] && [ -z "${SEARXNG_URL}" ]; then
+  fail "SEARCH_BACKEND=searxng needs SEARXNG_URL in .env."
+fi
 mkdir -p "${WORKSPACE_DIR}"
 
 if [ "${TERMINAL_BACKEND}" = "docker" ] && ! docker image inspect "${SANDBOX_IMAGE}" >/dev/null 2>&1; then
@@ -56,6 +59,12 @@ if [ "${TERMINAL_BACKEND}" = "docker" ] && ! docker image inspect "${SANDBOX_IMA
   note "${SANDBOX_IMAGE} is several gigabytes; this happens once."
   docker pull "${SANDBOX_IMAGE}" \
     || note "Could not download it now. Hermes will try again at the first command, which will be slow."
+fi
+
+if [ "${SEARCH_BACKEND}" = "searxng" ]; then
+  step "Starting the search server"
+  "${REPO}/scripts/searxng.sh" || fail "No SearXNG answers at ${SEARXNG_URL}, and one could not be started."
+  note "SearXNG answers at ${SEARXNG_URL}"
 fi
 
 step "Building the server and the app"
@@ -114,6 +123,9 @@ ACHILLES_URL=http://127.0.0.1:${PORT:-3040}
 HERMES_CRON_TIMEOUT=2400
 ENV
 chmod 600 "${PROFILE_DIR}/.env"
+if [ "${SEARCH_BACKEND}" = "searxng" ]; then
+  printf 'SEARXNG_URL=%s\n' "${SEARXNG_URL}" >> "${PROFILE_DIR}/.env"
+fi
 # An OpenRouter key is saved from the app's settings, into data/cloud.json. It is carried over
 # here because the file above is written whole, which would otherwise drop it.
 if [ -f "${REPO}/data/cloud.json" ]; then
@@ -216,6 +228,36 @@ RestartSec=5
 [Install]
 WantedBy=default.target
 UNIT
+# The nightly backup: a timer that survives a machine that was off at the time, which then
+# backs up when it is next on.
+BACKUP_DIR="${BACKUP_DIR/#\~/${HOME}}"
+if [ -n "${BACKUP_DIR}" ]; then
+  cat > "${UNIT_DIR}/achilles-backup.service" <<UNIT
+[Unit]
+Description=Achilles nightly backup
+
+[Service]
+Type=oneshot
+ExecStart=${REPO}/scripts/backup-nightly.sh
+UNIT
+  cat > "${UNIT_DIR}/achilles-backup.timer" <<UNIT
+[Unit]
+Description=Achilles nightly backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+  systemctl --user daemon-reload
+  systemctl --user enable --now achilles-backup.timer >/dev/null
+  note "Backups are saved nightly to ${BACKUP_DIR}, the newest ${BACKUP_KEEP} kept."
+else
+  systemctl --user disable --now achilles-backup.timer >/dev/null 2>&1 || true
+  rm -f "${UNIT_DIR}/achilles-backup.service" "${UNIT_DIR}/achilles-backup.timer"
+fi
 systemctl --user daemon-reload
 hermes -p "${PROFILE}" gateway restart || hermes -p "${PROFILE}" gateway start
 systemctl --user enable achilles.service >/dev/null

@@ -41,6 +41,45 @@ export function stepMessage(briefing: StepBriefing): string {
   ].join('\n\n');
 }
 
+/**
+ * What a web call carried, as the first step is given it: text as it came, anything else as
+ * JSON. Null when it carried nothing, so the step is not told of a report that is not there.
+ */
+export function hookReport(body: unknown): string | null {
+  if (typeof body === 'string') {
+    return body.trim() || null;
+  }
+
+  if (body === null || body === undefined) {
+    return null;
+  }
+
+  if (typeof body === 'object' && Object.keys(body).length === 0) {
+    return null;
+  }
+
+  return JSON.stringify(body, null, 2);
+}
+
+/** A release as the first step is given it: what it is, where it is, and its notes. */
+export function releaseReport(
+  repository: string,
+  release: { tag: string; name: string; url: string; notes: string },
+): string {
+  return [
+    `${repository} published the release ${release.name} (${release.tag}).`,
+    release.url,
+    release.notes.trim(),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/** The repository whose releases start a flow; null for a flow started any other way. */
+export function releaseRepository(storedFlow: StoredFlow): string | null {
+  return storedFlow.trigger.type === 'release' ? storedFlow.trigger.repository : null;
+}
+
 /** A run that has yet to begin, with every step of the flow waiting. */
 export function queuedRun(run: {
   id: string;

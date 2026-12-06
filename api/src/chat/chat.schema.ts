@@ -197,3 +197,9 @@ export const hermesRewindSchema = z.object({
 });
 
 export const hermesMessageListSchema = z.object({ data: z.array(hermesMessageSchema) });
+
+/** A run as Hermes reports it, as far as answering what it waits on needs. */
+export const hermesRunSchema = z.object({
+  execution_generation: z.number().int().optional(),
+  pending_controls: z.array(z.object({ prompt_id: z.string(), kind: z.string() })).default([]),
+});

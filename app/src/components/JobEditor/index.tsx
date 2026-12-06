@@ -3,6 +3,7 @@ import { useJobRuns } from '../../hooks/use-job-runs';
 import { useSkills } from '../../hooks/use-skills';
 import {
   SCHEDULE_EXAMPLES,
+  TASK_EXAMPLES,
   type Job,
   type JobInput,
   type JobRun,
@@ -57,6 +58,25 @@ export function JobEditor(props: JobEditorProps) {
             });
           }}
         >
+          {job === null && (
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs text-muted">Start from</span>
+              {TASK_EXAMPLES.map((example) => (
+                <button
+                  key={example.name}
+                  type="button"
+                  class="focus-ring rounded-full border border-line px-2.5 py-1 text-xs text-muted hover:text-ink"
+                  onClick={() => {
+                    setName(example.name);
+                    setSchedule(example.schedule);
+                    setPrompt(example.prompt);
+                  }}
+                >
+                  {example.name}
+                </button>
+              ))}
+            </div>
+          )}
           <label class="flex flex-col gap-1.5 text-sm font-medium">
             Name
             <input

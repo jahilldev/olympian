@@ -12,8 +12,10 @@ import {
 import {
   flowRuns,
   handoverRefusal,
+  hookReport,
   leadsBackToItself,
   queuedRun,
+  releaseReport,
   resultFileName,
   runResult,
   runsPastLimit,
@@ -182,5 +184,26 @@ describe('handovers', () => {
 
     expect(runResult(finished)).toBe('Three flats');
     expect(runResult(run({}))).toBe('');
+  });
+});
+
+describe('what an outside start passes on', () => {
+  it("gives a web call's text as it came, anything else as JSON, and nothing as nothing", () => {
+    expect(hookReport('  door opened ')).toBe('door opened');
+    expect(hookReport({ door: 'open' })).toBe('{\n  "door": "open"\n}');
+    expect(hookReport({})).toBeNull();
+    expect(hookReport(undefined)).toBeNull();
+    expect(hookReport(' ')).toBeNull();
+  });
+
+  it('describes a release with its notes, when it has some', () => {
+    const release = { tag: 'v2.0.0', name: 'Two', url: 'https://example.test/v2', notes: '' };
+
+    expect(releaseReport('acme/tool', release)).toBe(
+      'acme/tool published the release Two (v2.0.0).\n\nhttps://example.test/v2',
+    );
+    expect(releaseReport('acme/tool', { ...release, notes: ' Faster. ' })).toContain(
+      'v2\n\nFaster.',
+    );
   });
 });

@@ -13,7 +13,31 @@ export const flowTriggerSchema = z.discriminatedUnion('type', [
       jobId: z.string().regex(/^[a-f0-9]{12}$/),
     })
     .describe('Started when a scheduled task finishes, or a watch reports a change'),
+  z
+    .object({
+      type: z.literal('release'),
+      repository: z
+        .string()
+        .trim()
+        .regex(/^[\w.-]+\/[\w.-]+$/, 'Name it as owner/repository')
+        .max(140),
+    })
+    .describe('Started when a public GitHub repository publishes a release'),
+  z
+    .object({ type: z.literal('hook'), key: z.string().regex(/^[a-f0-9]{32}$/) })
+    .describe('Started by a request to its own address, which the key makes unguessable'),
 ]);
+
+/** GitHub's latest release of a repository, as far as a flow reads it. */
+export const githubReleaseSchema = z.object({
+  tag_name: z.string(),
+  name: z.string().nullish(),
+  html_url: z.string(),
+  body: z.string().nullish(),
+});
+
+/** As kept in `data/flow-releases.json`: the newest release seen of each repository. */
+export const seenReleasesSchema = z.record(z.string(), z.string());
 
 export const flowStepSchema = z.object({
   id: z.string().min(1).max(40),

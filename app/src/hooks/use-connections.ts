@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
-import type { Connection, ConnectionInput } from '../model';
-import { addConnection, errorMessage, listConnections, removeConnection } from '../service';
+import type { Connection, ConnectionChange, ConnectionInput, ConnectionSuggestion } from '../model';
+import {
+  addConnection,
+  changeConnection,
+  errorMessage,
+  listConnections,
+  listConnectionSuggestions,
+  removeConnection,
+} from '../service';
 
-/** The outside services the assistant can use, and connecting or removing one. */
+/** The outside services the assistant can use, and connecting, switching or removing one. */
 export function useConnections() {
   const [connections, setConnections] = useState<Connection[] | null>(null);
+  const [suggestions, setSuggestions] = useState<ConnectionSuggestion[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
 
@@ -14,6 +22,8 @@ export function useConnections() {
     if (result.data) {
       setConnections(result.data);
       setError(null);
+      // What is connected is no longer suggested, and what was removed is again.
+      void listConnectionSuggestions().then(({ data }) => setSuggestions(data ?? []));
 
       return true;
     }
@@ -37,6 +47,14 @@ export function useConnections() {
     [take],
   );
 
+  const change = useCallback(
+    async (name: string, connectionChange: ConnectionChange) => {
+      setWorking(true);
+      take(await changeConnection(name, connectionChange));
+    },
+    [take],
+  );
+
   const remove = useCallback(
     async (name: string) => {
       setWorking(true);
@@ -45,5 +63,5 @@ export function useConnections() {
     [take],
   );
 
-  return { connections, error, working, add, remove };
+  return { connections, suggestions, error, working, add, change, remove };
 }

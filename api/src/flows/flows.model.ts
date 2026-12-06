@@ -68,6 +68,19 @@ export const FLOW_RUN_LIMIT = 20;
  */
 export const START_REPORT_LIMIT = 12_000;
 
+export const SEEN_RELEASES_FILE = 'flow-releases.json';
+
+export const DEFAULT_GITHUB_API_URL = 'https://api.github.com';
+
+export const GITHUB_API_VERSION = '2022-11-28';
+
+export const GITHUB_REQUEST_TIMEOUT_MS = 15_000;
+
+/** Asked without a token GitHub allows sixty requests an hour, so a few repositories fit well inside it. */
+export const RELEASE_CHECK_INTERVAL_MS = 15 * 60_000;
+
+export const HOOK_START = 'A web call';
+
 export const MANUAL_START = 'By hand';
 
 export const CHAT_START = 'A chat';

@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch';
 import type {
   ApprovalChoice,
+  ConnectionChange,
   ConnectionInput,
   FileEntry,
   FlowChanges,
@@ -305,6 +306,14 @@ export function listConnections() {
 
 export function addConnection(connection: ConnectionInput) {
   return client.POST('/api/connections', { body: connection });
+}
+
+export function listConnectionSuggestions() {
+  return client.GET('/api/connections/suggestions');
+}
+
+export function changeConnection(name: string, change: ConnectionChange) {
+  return client.PATCH('/api/connections/{name}', { params: { path: { name } }, body: change });
 }
 
 export function removeConnection(name: string) {

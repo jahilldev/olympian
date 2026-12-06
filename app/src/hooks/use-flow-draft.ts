@@ -8,6 +8,7 @@ import type {
   FlowTrigger,
   StepMove,
 } from '../model';
+import { HOOK_KEY_BYTES } from '../model';
 import {
   emptyFlow,
   flowInput,
@@ -25,6 +26,12 @@ import {
 export function useFlowDraft(flow: Flow | null, projectId: string | null) {
   const [saved, setSaved] = useState(() => (flow ? flowInput(flow) : emptyFlow(projectId)));
   const [draft, setDraft] = useState<FlowInput>(saved);
+  // Made once for the draft, so picking another way to start it and coming back gives the same address.
+  const [hookKey] = useState(() =>
+    Array.from(crypto.getRandomValues(new Uint8Array(HOOK_KEY_BYTES)), (byte) =>
+      byte.toString(16).padStart(2, '0'),
+    ).join(''),
+  );
   const [openStepId, setOpenStepId] = useState<string | null>(flow ? null : draft.steps[0].id);
 
   const changeSteps = (change: (steps: FlowStep[]) => FlowStep[]) =>
@@ -35,6 +42,7 @@ export function useFlowDraft(flow: Flow | null, projectId: string | null) {
     openStepId,
     unsaved: JSON.stringify(draft) !== JSON.stringify(saved),
     complete: isCompleteFlow(draft),
+    hookKey,
     /** The draft as the server takes it, with stray spaces off its names and prompts. */
     input: (): FlowInput => ({
       ...draft,

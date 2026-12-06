@@ -10,10 +10,12 @@ import type {
   FlowStanding,
   FlowStep,
   FlowTrigger,
+  FlowTriggerType,
   Job,
   Session,
   StepMove,
 } from '../model';
+import { REPOSITORY_PATTERN } from '../model';
 import { dateTime } from './time';
 
 export function flowAddress(flowId: string): string {
@@ -57,10 +59,44 @@ export function flowInput(flow: Flow): FlowInput {
   };
 }
 
+/**
+ * The trigger a flow has once a way of starting it is picked. Picking the way it already starts
+ * keeps what was set; any other begins empty, with the first task there is for one a task starts.
+ */
+export function triggerOfType(
+  type: FlowTriggerType,
+  current: FlowTrigger,
+  defaults: { jobId: string | null; hookKey: string },
+): FlowTrigger {
+  if (type === current.type) {
+    return current;
+  }
+
+  if (type === 'job') {
+    return defaults.jobId === null ? current : { type, jobId: defaults.jobId };
+  }
+
+  if (type === 'release') {
+    return { type, repository: '' };
+  }
+
+  if (type === 'hook') {
+    return { type, key: defaults.hookKey };
+  }
+
+  return { type };
+}
+
+/** The address a program calls to start a flow, on the server the app was opened from. */
+export function hookAddress(origin: string, key: string): string {
+  return `${origin}/api/flows/hooks/${key}`;
+}
+
 /** Whether a flow has everything the server asks for before it is saved. */
 export function isCompleteFlow(flow: FlowInput): boolean {
   return (
     flow.name.trim() !== '' &&
+    (flow.trigger.type !== 'release' || REPOSITORY_PATTERN.test(flow.trigger.repository.trim())) &&
     flow.steps.length > 0 &&
     flow.steps.every((step) => step.name.trim() !== '' && step.prompt.trim() !== '')
   );
@@ -87,10 +123,18 @@ export function withStepMoved(steps: FlowStep[], stepId: string, move: StepMove)
   return movedSteps;
 }
 
-/** What starts a flow, in a line: by hand, a watch changing, or a task finishing. */
+/** What starts a flow, in a line: by hand, a watch changing, a task finishing, a release or a call. */
 export function triggerSummary(trigger: FlowTrigger, jobs: Job[]): string {
   if (trigger.type === 'manual') {
     return 'Started by hand';
+  }
+
+  if (trigger.type === 'release') {
+    return `When ${trigger.repository || 'a repository'} publishes a release`;
+  }
+
+  if (trigger.type === 'hook') {
+    return 'When its address is called';
   }
 
   const job = jobs.find((candidate) => candidate.id === trigger.jobId);

@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
@@ -23,7 +24,9 @@ import {
   FLOW_ID_BYTES,
   FLOW_RESULTS_DIRECTORY,
   HANDOVER_DECLINED_NOTE,
+  HOOK_START,
   MANUAL_START,
+  RELEASE_CHECK_INTERVAL_MS,
   STOPPED_ERROR,
   type Flow,
   type FlowCreateInput,
@@ -37,13 +40,16 @@ import {
   type StepOutcome,
   type StoredFlow,
 } from './flows.model.js';
-import { flowRunsSchema, storedFlowsSchema } from './flows.schema.js';
+import { flowRunsSchema, seenReleasesSchema, storedFlowsSchema } from './flows.schema.js';
 import {
   flowRuns,
   handoverRefusal,
+  hookReport,
   isUnfinished,
   leadsBackToItself,
   queuedRun,
+  releaseReport,
+  releaseRepository,
   resultFileName,
   runChatTitle,
   runResult,
@@ -52,6 +58,7 @@ import {
   withInterruptedRunsFailed,
   withoutHandoversTo,
 } from './flows.utility.js';
+import { LatestReleaseQuery } from './query/latest-release.github.js';
 
 /**
  * Flows: a few steps the assistant does one after another, started by hand, from a chat, by a
@@ -60,7 +67,7 @@ import {
  * Runs go one at a time: the model has few places, and a chat should not wait behind several.
  */
 @Injectable()
-export class FlowsService implements OnModuleInit {
+export class FlowsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(FlowsService.name);
 
   private flows: Promise<StoredFlow[]> | null = null;
@@ -69,6 +76,8 @@ export class FlowsService implements OnModuleInit {
 
   private runQueue: Promise<void> = Promise.resolve();
 
+  private releaseCheck: NodeJS.Timeout | null = null;
+
   constructor(
     private readonly config: FlowsConfig,
     private readonly chat: ChatService,
@@ -76,12 +85,22 @@ export class FlowsService implements OnModuleInit {
     private readonly projects: ProjectsService,
     private readonly files: FilesService,
     private readonly notify: NotifyService,
+    private readonly latestRelease: LatestReleaseQuery,
   ) {}
 
   onModuleInit(): void {
     this.schedule
       .followFinishedRuns()
       .subscribe((finishedRun) => void this.startFromJob(finishedRun));
+    this.releaseCheck = setInterval(() => void this.checkReleases(), RELEASE_CHECK_INTERVAL_MS);
+    this.releaseCheck.unref();
+    void this.checkReleases();
+  }
+
+  onModuleDestroy(): void {
+    if (this.releaseCheck) {
+      clearInterval(this.releaseCheck);
+    }
   }
 
   async list(): Promise<Flow[]> {
@@ -174,6 +193,70 @@ export class FlowsService implements OnModuleInit {
       report: input.input || null,
       depth: 0,
     });
+  }
+
+  /**
+   * Starts the flow whose address was called, giving its first step what the call carried.
+   *
+   * @throws NotFoundException when no flow that is switched on has that address.
+   */
+  async startFromHook(key: string, body: unknown): Promise<FlowRun> {
+    const storedFlow = (await this.readFlows()).find(
+      (candidate) =>
+        !candidate.paused && candidate.trigger.type === 'hook' && candidate.trigger.key === key,
+    );
+
+    if (!storedFlow) {
+      throw new NotFoundException('Flow not found');
+    }
+
+    return this.enqueue(storedFlow, { startedBy: HOOK_START, report: hookReport(body), depth: 0 });
+  }
+
+  /**
+   * Asks GitHub for the newest release of each repository a flow follows, and starts the flows
+   * of any that has published one since it was last asked. The first sight of a repository only
+   * records what is there, and a paused flow's repository is still followed, so that neither
+   * adding a flow nor resuming one starts it for a release that is already old.
+   */
+  async checkReleases(): Promise<void> {
+    const storedFlows = await this.readFlows();
+    const repositories = [...new Set(storedFlows.flatMap((flow) => releaseRepository(flow) ?? []))];
+
+    if (repositories.length === 0) {
+      return;
+    }
+
+    const seenTags = await this.readSeenReleases();
+
+    for (const repository of repositories) {
+      const release = await this.latestRelease.forRepository(repository);
+
+      if (!release || seenTags[repository] === release.tag) {
+        continue;
+      }
+
+      const firstSight = seenTags[repository] === undefined;
+
+      seenTags[repository] = release.tag;
+      await this.writeSeenReleases(seenTags);
+
+      if (firstSight) {
+        continue;
+      }
+
+      const startedFlows = storedFlows.filter(
+        (flow) => !flow.paused && releaseRepository(flow) === repository,
+      );
+
+      for (const storedFlow of startedFlows) {
+        await this.enqueue(storedFlow, {
+          startedBy: `${repository} ${release.tag}`,
+          report: releaseReport(repository, release),
+          depth: 0,
+        });
+      }
+    }
   }
 
   /**
@@ -656,6 +739,17 @@ export class FlowsService implements OnModuleInit {
       .then((runs) => withInterruptedRunsFailed(runs, new Date()));
 
     return this.runs;
+  }
+
+  private async readSeenReleases(): Promise<Record<string, string>> {
+    const fileText = await readFile(this.config.seenReleasesFile, 'utf8').catch(() => '{}');
+
+    return parseSchema(seenReleasesSchema, JSON.parse(fileText))[0] ?? {};
+  }
+
+  private async writeSeenReleases(seenTags: Record<string, string>): Promise<void> {
+    await mkdir(dirname(this.config.seenReleasesFile), { recursive: true });
+    await writeFile(this.config.seenReleasesFile, JSON.stringify(seenTags, null, 2), 'utf8');
   }
 
   private async writeFlows(storedFlows: StoredFlow[]): Promise<void> {

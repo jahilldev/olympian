@@ -20,6 +20,9 @@ case "$4" in
   rewind)
     if [ "$6" = "1" ]; then echo '{"removed":2}'; else echo '{"error":"That is not one of your messages"}'; fi
     ;;
+  connectors)
+    echo '{"entries":[{"name":"docs","description":"Library docs.","url":"https://docs.example/mcp","auth":"none"},{"name":"tasks","description":"Tasks.","url":"https://tasks.example/mcp","auth":"oauth"}]}'
+    ;;
 esac
 `;
 
@@ -56,6 +59,7 @@ describe('Achilles API over a stub Hermes', () => {
 
     process.env.HERMES_API_URL = hermes.url;
     process.env.HERMES_API_KEY = API_KEY;
+    process.env.GITHUB_API_URL = hermes.url;
     process.env.MODEL_URL = hermes.url;
     process.env.MODEL_KEY = API_KEY;
     process.env.MODEL_NAME = 'large-model';
@@ -591,6 +595,70 @@ describe('Achilles API over a stub Hermes', () => {
     await request(baseUrl).delete(`/api/flows/${firstId}`).expect(204);
   });
 
+  it('starts a flow when its address is called, and when its repository publishes a release', async () => {
+    const step = { id: 'only', name: 'Only', prompt: 'Do it.', mode: 'quick' };
+    const flowBody = { projectId: null, steps: [step], endings: [] };
+    const key = 'ab'.repeat(16);
+    const called = await request(baseUrl)
+      .post('/api/flows')
+      .send({ ...flowBody, name: 'Called', trigger: { type: 'hook', key } })
+      .expect(201);
+    const calledId = called.body.id as string;
+
+    await request(baseUrl)
+      .post(`/api/flows/hooks/${'cd'.repeat(16)}`)
+      .send({})
+      .expect(404);
+
+    const start = await request(baseUrl)
+      .post(`/api/flows/hooks/${key}`)
+      .send({ door: 'open' })
+      .expect(202);
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(hermes.lastChatBody().message).toContain('<report>\n{\n  "door": "open"\n}\n</report>');
+    hermes.finishStream();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const [calledRun] = (await request(baseUrl).get(`/api/flows/${calledId}/runs`).expect(200))
+      .body;
+
+    expect(calledRun).toMatchObject({ id: start.body.runId, startedBy: 'A web call' });
+    await request(baseUrl).delete(`/api/flows/${calledId}`).expect(204);
+    await request(baseUrl)
+      .post('/api/flows')
+      .send({ ...flowBody, name: 'Bad', trigger: { type: 'release', repository: 'no-slash' } })
+      .expect(400);
+
+    const released = await request(baseUrl)
+      .post('/api/flows')
+      .send({
+        ...flowBody,
+        name: 'Released',
+        trigger: { type: 'release', repository: 'acme/tool' },
+      })
+      .expect(201);
+    const releasedId = released.body.id as string;
+    const { FlowsService } = await import('../src/flows/flows.service.js');
+    const flows = app.get(FlowsService);
+    const releasedRuns = async () =>
+      (await request(baseUrl).get(`/api/flows/${releasedId}/runs`).expect(200)).body;
+
+    await flows.checkReleases();
+    expect(await releasedRuns()).toEqual([]);
+    hermes.releaseTag.value = 'v2';
+    await flows.checkReleases();
+    await flows.checkReleases();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await releasedRuns()).toMatchObject([{ startedBy: 'acme/tool v2' }]);
+    expect(hermes.lastChatBody().message).toContain(
+      'acme/tool published the release v2 (v2).\n\nhttps://github.test/acme/tool/v2\n\nFaster.',
+    );
+    hermes.finishStream();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await request(baseUrl).delete(`/api/flows/${releasedId}`).expect(204);
+  });
+
   it('refuses a job id that is not one of Hermes ids', async () => {
     await request(baseUrl).get('/api/schedule/jobs/..%2F..%2Fetc/runs').expect(404);
   });
@@ -749,7 +817,14 @@ describe('Achilles API over a stub Hermes', () => {
       .send({ ...service, token: API_KEY })
       .expect(201);
 
-    expect(connected.body).toEqual([{ ...service, secured: true }]);
+    expect(connected.body).toEqual([{ ...service, secured: true, askFirst: true, enabled: true }]);
+
+    const suggestions = await request(baseUrl).get('/api/connections/suggestions').expect(200);
+
+    expect(suggestions.body.map((suggestion: { name: string }) => suggestion.name)).toEqual([
+      'github',
+      'docs',
+    ]);
 
     const profileConfig = join(process.env.HERMES_HOME!, 'config.yaml');
     const written = await readFile(profileConfig, 'utf8');
@@ -757,6 +832,17 @@ describe('Achilles API over a stub Hermes', () => {
     expect(written).toContain('model:\n  default: large-model\n');
     expect(written).toContain('mcp_servers:\n  "notes":\n');
     expect(written).toContain(`Bearer ${API_KEY}`);
+    expect(written).toContain('    enabled: true\n    trust: untrusted\n');
+
+    const trusted = await request(baseUrl)
+      .patch('/api/connections/notes')
+      .send({ askFirst: false, enabled: false })
+      .expect(200);
+
+    expect(trusted.body[0]).toMatchObject({ askFirst: false, enabled: false });
+    expect(await readFile(profileConfig, 'utf8')).toContain('    enabled: false\n    headers:');
+    await request(baseUrl).patch('/api/connections/notes').send({}).expect(400);
+    await request(baseUrl).patch('/api/connections/absent').send({ enabled: true }).expect(404);
     await request(baseUrl)
       .post('/api/connections')
       .send({ ...service, token: API_KEY })
@@ -764,7 +850,8 @@ describe('Achilles API over a stub Hermes', () => {
 
     // Hermes rewrites its config when it saves a setting: comments go and its keys land at the end.
     const rewrittenByHermes =
-      written.replace(/^# ── Connections.*\n/m, '') + 'gateway:\n  mode: x\n';
+      (await readFile(profileConfig, 'utf8')).replace(/^# ── Connections.*\n/m, '') +
+      'gateway:\n  mode: x\n';
 
     await writeFile(profileConfig, rewrittenByHermes);
     await request(baseUrl).delete('/api/connections/notes').expect(200, []);

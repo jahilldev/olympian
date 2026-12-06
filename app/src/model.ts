@@ -61,6 +61,10 @@ export type Connection = components['schemas']['ConnectionDto'];
 
 export type ConnectionInput = components['schemas']['ConnectionCreateDto'];
 
+export type ConnectionChange = components['schemas']['ConnectionUpdateDto'];
+
+export type ConnectionSuggestion = components['schemas']['ConnectionSuggestionDto'];
+
 /** Which of listening and speaking the model server does; the phone's own speech does the rest. */
 export type Voice = components['schemas']['VoiceDto'];
 
@@ -191,6 +195,8 @@ export type FlowInput = components['schemas']['FlowCreateDto'];
 export type FlowChanges = components['schemas']['FlowUpdateDto'];
 
 export type FlowTrigger = FlowInput['trigger'];
+
+export type FlowTriggerType = FlowTrigger['type'];
 
 export type FlowStep = FlowInput['steps'][number];
 
@@ -429,6 +435,22 @@ export const SCHEDULE_EXAMPLES = [
   '0 18 * * 1-5',
 ];
 
+/** Tasks worth having, each a starting point that fills a new task's fields to be changed. */
+export const TASK_EXAMPLES = [
+  {
+    name: 'Morning brief',
+    schedule: 'every day 7:30am',
+    prompt:
+      "Write my morning brief. Cover each of these under a short heading, and only where there is something to say: today's weather where I am; what is on today in my calendar, and anything it needs preparing; what is waiting on me in the services you are connected to, such as messages, issues and reviews; and three headlines worth knowing. Leave out any part you cannot find out, without saying so. Keep it under 250 words, the most important first.",
+  },
+  {
+    name: 'Week in review',
+    schedule: 'every friday 4pm',
+    prompt:
+      'Look back over this week: the chats we had, the tasks and flows that ran, and the notes in my projects. Write what got done, what is still open, and the three things most worth doing next week. Keep it under 300 words.',
+  },
+];
+
 /** What the two kinds of model are called wherever one is chosen, so they are never mistaken. */
 export const LOCAL_MODELS_LABEL = 'On this machine';
 
@@ -444,6 +466,19 @@ export const FLOWS_ACTIVE_POLL_INTERVAL_MS = 2_500;
 
 /** The server takes no more steps than this in one flow. */
 export const FLOW_STEP_LIMIT = 8;
+
+export const FLOW_TRIGGER_CHOICES: { type: FlowTriggerType; label: string; icon: IconName }[] = [
+  { type: 'manual', label: 'By hand', icon: 'play' },
+  { type: 'job', label: 'A task or watch', icon: 'clock' },
+  { type: 'release', label: 'A release', icon: 'download' },
+  { type: 'hook', label: 'A web call', icon: 'link' },
+];
+
+/** `owner/repository`, as GitHub names one. */
+export const REPOSITORY_PATTERN = /^[\w.-]+\/[\w.-]+$/;
+
+/** How many random bytes make a flow's address unguessable. */
+export const HOOK_KEY_BYTES = 16;
 
 export const FLOW_ENDING_CHOICES: { type: FlowResultEnding; label: string; icon: IconName }[] = [
   { type: 'notify', label: 'Notify me', icon: 'bell' },

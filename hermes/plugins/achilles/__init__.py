@@ -75,6 +75,7 @@ def _setup(parser: argparse.ArgumentParser) -> None:
     job_model.add_argument("job_id")
     job_model.add_argument("--provider")
     job_model.add_argument("--model")
+    commands.add_parser("connectors", help="List the services in Hermes' catalogue")
 
 
 def _search(args: argparse.Namespace) -> dict:
@@ -251,7 +252,18 @@ FLOW_TOOLS = {
 }
 
 
-COMMANDS = {"search": _search, "rewind": _rewind, "compact": _compact, "job-model": _job_model}
+def _connectors(_args: argparse.Namespace) -> dict:
+    """Hermes' catalogue of services that are reached at an address."""
+    from hermes_cli.mcp_catalog import list_catalog
+
+    return {"entries": [
+        {"name": entry.name, "description": entry.description,
+         "url": entry.transport.url, "auth": entry.auth.type}
+        for entry in list_catalog() if entry.transport.type == "http" and entry.transport.url]}
+
+
+COMMANDS = {"search": _search, "rewind": _rewind, "compact": _compact, "job-model": _job_model,
+            "connectors": _connectors}
 
 
 def _handle(args: argparse.Namespace) -> int:

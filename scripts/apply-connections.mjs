@@ -46,7 +46,9 @@ const serverBlock = (connection) =>
   [
     `  ${JSON.stringify(connection.name)}:`,
     `    url: ${JSON.stringify(connection.url)}`,
-    '    enabled: true',
+    `    enabled: ${connection.enabled !== false}`,
+    // Hermes asks before a server it is told not to trust uses a tool that can change something.
+    ...(connection.askFirst === false ? [] : ['    trust: untrusted']),
     ...(connection.token
       ? ['    headers:', `      Authorization: ${JSON.stringify(`Bearer ${connection.token}`)}`]
       : []),

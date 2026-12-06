@@ -7,9 +7,11 @@ import {
   handoverChoices,
   handoverEnding,
   handoverLine,
+  hookAddress,
   isCompleteFlow,
   runProgress,
   runStanding,
+  triggerOfType,
   triggerSummary,
   withHandover,
   withStepAdded,
@@ -123,6 +125,47 @@ describe('triggerSummary', () => {
     expect(triggerSummary(trigger, [job({})])).toBe('After “New listings” runs');
     expect(triggerSummary(trigger, [job({ watch: 'flats' })])).toBe('When “New listings” changes');
     expect(triggerSummary(trigger, [])).toBe('Its task or watch is gone');
+    expect(triggerSummary({ type: 'release', repository: 'acme/tool' }, [])).toBe(
+      'When acme/tool publishes a release',
+    );
+    expect(triggerSummary({ type: 'hook', key: 'k' }, [])).toBe('When its address is called');
+  });
+});
+
+describe('triggerOfType', () => {
+  const defaults = { jobId: 'aaaaaaaaaaaa', hookKey: 'k' };
+
+  it('keeps what was set when the same way is picked again', () => {
+    const release = { type: 'release' as const, repository: 'acme/tool' };
+
+    expect(triggerOfType('release', release, defaults)).toBe(release);
+  });
+
+  it('begins each other way empty, with the first task for one a task starts', () => {
+    const manual = { type: 'manual' as const };
+
+    expect(triggerOfType('job', manual, defaults)).toEqual({ type: 'job', jobId: 'aaaaaaaaaaaa' });
+    expect(triggerOfType('job', manual, { ...defaults, jobId: null })).toBe(manual);
+    expect(triggerOfType('release', manual, defaults)).toEqual({ type: 'release', repository: '' });
+    expect(triggerOfType('hook', manual, defaults)).toEqual({ type: 'hook', key: 'k' });
+    expect(triggerOfType('manual', { type: 'hook', key: 'k' }, defaults)).toEqual(manual);
+  });
+});
+
+describe('a flow that is ready to save', () => {
+  it('needs a repository named as GitHub names one before a release can start it', () => {
+    const flow = { ...emptyFlow(null), name: 'Notes' };
+
+    flow.steps[0] = { ...flow.steps[0], name: 'Read', prompt: 'Read it.' };
+
+    expect(isCompleteFlow(flow)).toBe(true);
+    expect(isCompleteFlow({ ...flow, trigger: { type: 'release', repository: 'acme' } })).toBe(
+      false,
+    );
+    expect(isCompleteFlow({ ...flow, trigger: { type: 'release', repository: 'acme/tool' } })).toBe(
+      true,
+    );
+    expect(hookAddress('https://host.test', 'k')).toBe('https://host.test/api/flows/hooks/k');
   });
 });
 
