@@ -65,7 +65,8 @@ function parseFrame(frame: string): ServerSentEvent | null {
 /**
  * Chooses what the PWA is told about one Hermes stream event: text and thinking as they are
  * written, each tool as it starts and ends, and how the run ended. Bookkeeping events
- * (`message.started`, `run.completed`, which repeats `assistant.completed`) map to nothing.
+ * (`message.started`) map to nothing; `run.completed` repeats `assistant.completed`, and is read
+ * only for the tokens the reply took.
  */
 export function runEvent(serverSentEvent: ServerSentEvent): RunEvent | null {
   const payload = parsePayload(serverSentEvent.data);
@@ -99,6 +100,8 @@ export function runEvent(serverSentEvent: ServerSentEvent): RunEvent | null {
       };
     case 'assistant.completed':
       return { type: 'completed', content: text(payload.content) };
+    case 'run.completed':
+      return usageEvent(payload.usage);
     case 'run.failed':
     case 'error':
       return {
@@ -112,6 +115,15 @@ export function runEvent(serverSentEvent: ServerSentEvent): RunEvent | null {
     default:
       return null;
   }
+}
+
+/** The tokens a finished reply took, or nothing when Hermes did not count any. */
+function usageEvent(usage: unknown): RunEvent | null {
+  const counted = (usage ?? {}) as { input_tokens?: unknown; output_tokens?: unknown };
+  const inputTokens = Number(counted.input_tokens) || 0;
+  const outputTokens = Number(counted.output_tokens) || 0;
+
+  return outputTokens > 0 ? { type: 'usage', inputTokens, outputTokens } : null;
 }
 
 /** The answers Hermes offers for an approval, of those this app knows; allow once or deny when it names none. */
@@ -183,6 +195,7 @@ export function conversationMessages(transcript: HermesMessage[]): Message[] {
       thinking: row.role === 'assistant' ? thinkingSinceLastReply.join('\n\n') || null : null,
       images: written.images,
       files: row.role === 'assistant' ? filesSinceLastReply : written.files,
+      stats: null,
     });
 
     if (row.role === 'assistant') {
@@ -328,6 +341,11 @@ export function snippetParts(snippet: string): SearchHit['parts'] {
   parts.push({ text: snippet.slice(readTo), match: false });
 
   return parts.filter((part) => part.text);
+}
+
+/** One turn's instructions from everything that has some to give, or none at all. */
+export function turnInstructions(parts: (string | null)[]): string | undefined {
+  return parts.filter((part) => part !== null).join('\n\n') || undefined;
 }
 
 /** What the model is told, for one turn, about where the phone is. */

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { IMAGE_FILE_TYPES, PREVIEW_TEXT_LIMIT, type FilePreview } from '../model';
+import { IMAGE_FILE_TYPES, PDF_FILE_TYPE, PREVIEW_TEXT_LIMIT, type FilePreview } from '../model';
 import { getFileContent } from '../service';
 import { fileExtension, previewKind } from '../utility/files';
 
@@ -23,16 +23,16 @@ export function useFilePreview(filePath: string | null) {
     }
 
     const loading = new AbortController();
-    let imageUrl: string | null = null;
+    let objectUrl: string | null = null;
 
     void getFileContent(filePath, loading.signal)
       .then(async (content) => {
-        if (kind === 'image') {
-          // The server sends every file untyped, so the image's type is restored from its name.
-          imageUrl = URL.createObjectURL(
-            new Blob([content], { type: IMAGE_FILE_TYPES[fileExtension(filePath)] }),
-          );
-          setPreview({ kind, url: imageUrl });
+        if (kind === 'image' || kind === 'pdf') {
+          // The server sends every file untyped, so its type is restored from its name.
+          const type = kind === 'pdf' ? PDF_FILE_TYPE : IMAGE_FILE_TYPES[fileExtension(filePath)];
+
+          objectUrl = URL.createObjectURL(new Blob([content], { type }));
+          setPreview({ kind, url: objectUrl });
 
           return;
         }
@@ -48,8 +48,8 @@ export function useFilePreview(filePath: string | null) {
     return () => {
       loading.abort();
 
-      if (imageUrl) {
-        URL.revokeObjectURL(imageUrl);
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
       }
     };
   }, [filePath]);

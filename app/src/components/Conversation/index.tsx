@@ -13,6 +13,8 @@ import { Welcome } from '../Welcome';
 
 interface ConversationProps {
   sessionId: string | null;
+  /** The project a chat started here joins, with its name for the welcome. */
+  openingProject: { id: string; name: string } | null;
   model: string | null;
   /** What a reply that has not started is waiting on. */
   waitingLabel: string;
@@ -28,6 +30,7 @@ export function Conversation(props: ConversationProps) {
   const { sessionId, model, waitingLabel, voice, locate, opening, onOpeningTaken } = props;
   const conversation = useConversation({
     sessionId,
+    projectId: props.openingProject?.id ?? null,
     model,
     locate,
     onCreated: props.onCreated,
@@ -70,7 +73,10 @@ export function Conversation(props: ConversationProps) {
     <div class="flex min-h-0 flex-1 flex-col">
       <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
         {empty ? (
-          <Welcome onPick={(prompt) => void send({ text: prompt, images: [], files: [] })} />
+          <Welcome
+            projectName={props.openingProject?.name ?? null}
+            onPick={(prompt) => void send({ text: prompt, images: [], files: [] })}
+          />
         ) : (
           <div class="mx-auto flex max-w-3xl flex-col gap-7 py-6">
             {turns.map((turn) =>

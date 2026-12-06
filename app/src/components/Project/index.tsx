@@ -1,0 +1,91 @@
+import { Link, useLocation } from 'wouter-preact';
+import { useProject } from '../../hooks/use-project';
+import type { ProjectTab, Session, SessionChanges } from '../../model';
+import { newChatAddress, projectAddress, projectSessions } from '../../utility/projects';
+import { FileBrowser } from '../FileBrowser';
+import { Icon } from '../Icon';
+import { ProjectChats } from './ProjectChats';
+import { ProjectNotes } from './ProjectNotes';
+import { ProjectSettings } from './ProjectSettings';
+import { ProjectTabs } from './ProjectTabs';
+
+interface ProjectProps {
+  projectId: string;
+  activeTab: ProjectTab;
+  sessions: Session[];
+  onUpdateSession: (sessionId: string, changes: SessionChanges) => void;
+  onDuplicateSession: (sessionId: string) => void;
+  onDeleteSession: (sessionId: string) => void;
+}
+
+export function Project(props: ProjectProps) {
+  const { projectId, activeTab, sessions } = props;
+  const [, navigate] = useLocation();
+  const state = useProject(projectId);
+  const { project } = state;
+
+  return (
+    <div class="min-h-0 flex-1 overflow-y-auto px-4">
+      <div class="mx-auto flex max-w-3xl flex-col gap-5 py-6">
+        {state.error && <p class="text-sm text-danger">{state.error}</p>}
+        {project && (
+          <>
+            <div class="flex items-center gap-3">
+              <Icon name="folder" class="size-6 shrink-0 text-accent" />
+              <h2 class="min-w-0 flex-1 truncate font-display text-2xl tracking-tight">
+                {project.name}
+              </h2>
+              <Link
+                href={newChatAddress(project.id)}
+                class="focus-ring flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink"
+              >
+                <Icon name="plus" class="size-4" />
+                New chat
+              </Link>
+            </div>
+            <ProjectTabs projectId={project.id} activeTab={activeTab} />
+            {activeTab === 'chats' && (
+              <ProjectChats
+                sessions={projectSessions(sessions, project.id)}
+                onUpdate={props.onUpdateSession}
+                onDuplicate={props.onDuplicateSession}
+                onDelete={props.onDeleteSession}
+              />
+            )}
+            {activeTab === 'files' && (
+              <FileBrowser
+                place={{ pagePath: projectAddress(project.id, 'files'), rootPath: project.folder }}
+                rootLabel={project.name}
+                emptyText="Nothing here yet. Files the project's chats write or download appear here, and anything you upload is theirs to use."
+              />
+            )}
+            {activeTab === 'notes' && (
+              <ProjectNotes
+                notes={state.notes}
+                notesFile={`${project.folder}/NOTES.md`}
+                unsaved={state.notesUnsaved}
+                saving={state.saving}
+                onInput={state.setNotes}
+                onSave={() => void state.saveNotes()}
+              />
+            )}
+            {activeTab === 'instructions' && (
+              <ProjectSettings
+                name={state.name}
+                instructions={state.instructions}
+                unsaved={state.settingsUnsaved}
+                saving={state.saving}
+                confirmingDelete={state.confirmingDelete}
+                onName={state.setName}
+                onInstructions={state.setInstructions}
+                onSave={() => void state.saveSettings()}
+                onConfirmDelete={state.setConfirmingDelete}
+                onDelete={async () => (await state.remove()) && navigate('/')}
+              />
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

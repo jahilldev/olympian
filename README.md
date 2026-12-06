@@ -13,6 +13,8 @@ In the app you can:
 
 - chat, with images and files attached, by typing or by voice, and have a reply read aloud;
   the listening and the speaking are done by the model server, so neither leaves your machine
+- ask for pictures and see them in the reply: ones it found on the web, and ones it saved or
+  made, each where the answer put it
 - change a message you sent, or have a reply written again; the chat goes back to that point
 - let it know roughly where your phone is, when you turn that on
 - answer from the chat or from a notification when it asks before running a risky command
@@ -24,10 +26,15 @@ In the app you can:
 - search chats and the messages in them, and rename, pin, duplicate and delete chats
 - schedule tasks, limit how many times one runs, give it skills to load, and start a chat
   about what a run produced
+- keep a project: chats that share instructions you write, a folder of their own in the
+  workspace, and notes the assistant adds to by itself, so a new chat in the project already
+  knows what the earlier ones decided
 - browse, upload, download and delete the files in its workspace, and open a file a reply or
-  a scheduled run wrote straight from that reply
+  a scheduled run wrote straight from that reply; scripts open with their lines numbered and
+  coloured, tables as tables, and PDFs and images in the page
 - see which model is loaded and choose the one that answers
-- see how many tokens each day and each chat has used
+- see how many tokens each day and each chat has used, and under each reply how fast it was
+  written, how many tokens it took and how long
 - stop a long reply from its notification
 - read and edit what it remembers between chats, and see the skills it has
 - rewrite its character: how it is told to be
@@ -86,7 +93,8 @@ Everything is in `.env`; run `./setup.sh` after changing it.
 
 The assistant's character starts as `hermes/SOUL.md`; one written in the app is kept in
 `data/SOUL.md` and takes its place. Services connected in the app are kept in
-`data/connections.json`. Its Hermes settings are `hermes/config.yaml`.
+`data/connections.json`, and which chats are in which project in `data/projects.json`; a
+project's files and its `NOTES.md` are in the workspace, under `projects/<name>/`. Its Hermes settings are `hermes/config.yaml`.
 
 Editing a message, or asking for a reply again, removes that message and everything after it
 from the chat for good. Duplicate the chat first to keep the old thread.

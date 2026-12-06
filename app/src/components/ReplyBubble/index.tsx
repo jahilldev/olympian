@@ -1,8 +1,11 @@
 import type { Turn } from '../../model';
+import { replyParts, replyStatsLine } from '../../utility/conversation';
+import { isImagePath } from '../../utility/files';
 import { FileChips } from '../FileChips';
 import { Markdown } from '../Markdown';
 import { WorkLog } from '../WorkLog';
 import { MessageActions } from './MessageActions';
+import { WorkspaceImage } from './WorkspaceImage';
 
 interface ReplyBubbleProps {
   reply: Extract<Turn, { kind: 'reply' }>;
@@ -17,6 +20,9 @@ interface ReplyBubbleProps {
 
 export function ReplyBubble(props: ReplyBubbleProps) {
   const { reply, copied, speaking, onCopy, onReadAloud, onRetry } = props;
+  const parts = replyParts(reply.answer.content, reply.files);
+  const placedPaths = parts.flatMap((part) => (part.kind === 'image' ? part.path : []));
+  const imagePaths = reply.files.filter((path) => isImagePath(path) && !placedPaths.includes(path));
 
   return (
     <div class="flex flex-col gap-3">
@@ -24,15 +30,35 @@ export function ReplyBubble(props: ReplyBubbleProps) {
         <span key={messageId} id={`message-${messageId}`} class="-mb-3 scroll-mt-4" />
       ))}
       <WorkLog work={reply.work} />
-      <Markdown text={reply.answer.content} />
-      <FileChips files={reply.files} />
-      <MessageActions
-        copied={copied}
-        speaking={speaking}
-        onCopy={onCopy}
-        onReadAloud={onReadAloud}
-        onRetry={onRetry}
-      />
+      {parts.map((part, index) =>
+        part.kind === 'text' ? (
+          <Markdown key={index} text={part.text} />
+        ) : (
+          <WorkspaceImage key={index} imagePath={part.path} />
+        ),
+      )}
+      {imagePaths.length > 0 && (
+        <div class="flex flex-wrap gap-2">
+          {imagePaths.map((imagePath) => (
+            <WorkspaceImage key={imagePath} imagePath={imagePath} />
+          ))}
+        </div>
+      )}
+      <FileChips files={reply.files.filter((path) => !isImagePath(path))} />
+      <div class="flex items-center gap-3">
+        <MessageActions
+          copied={copied}
+          speaking={speaking}
+          onCopy={onCopy}
+          onReadAloud={onReadAloud}
+          onRetry={onRetry}
+        />
+        {reply.answer.stats && (
+          <p class="truncate text-xs text-muted/80 tabular-nums">
+            {replyStatsLine(reply.answer.stats)}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

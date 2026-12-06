@@ -55,6 +55,7 @@ export type RunEvent =
   | { type: 'approval'; command: string | null; description: string; choices: ApprovalChoice[] }
   | { type: 'approval-settled' }
   | { type: 'completed'; content: string }
+  | { type: 'usage'; inputTokens: number; outputTokens: number }
   | { type: 'failed'; message: string }
   | { type: 'done' };
 
@@ -67,6 +68,7 @@ export type ToolStatus = 'started' | 'completed' | 'failed';
  */
 export type ChatChange =
   | { type: 'sessions' }
+  | { type: 'projects' }
   | { type: 'session'; sessionId: string; running: boolean }
   | { type: 'ping' };
 
@@ -86,6 +88,9 @@ export interface ActiveRun {
   runId: string | null;
   /** What the run is waiting to be allowed to do, until it is answered. */
   approval: Extract<RunEvent, { type: 'approval' }> | null;
+  startedAt: number;
+  /** What the whole reply read and wrote, once Hermes has counted it. */
+  usage: Extract<RunEvent, { type: 'usage' }> | null;
   /** Fires once if the run is still going after a while, to tell a phone that is not watching. */
   longRunNotice: NodeJS.Timeout | null;
 }

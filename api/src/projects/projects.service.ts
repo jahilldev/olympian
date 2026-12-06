@@ -1,0 +1,222 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { type Observable, Subject } from 'rxjs';
+import { parseSchema } from '../common/schema.utility.js';
+import { FilesService } from '../files/files.service.js';
+import { ProjectsConfig } from './projects.config.js';
+import type {
+  Project,
+  ProjectCreateInput,
+  ProjectDetail,
+  ProjectUpdateInput,
+  StoredProject,
+} from './projects.model.js';
+import { storedProjectsSchema } from './projects.schema.js';
+import {
+  projectFolder,
+  projectId,
+  projectInstructions,
+  projectNotesFile,
+} from './projects.utility.js';
+
+/**
+ * Projects: chats that share instructions, a workspace folder and a file of notes. Hermes has
+ * no such grouping, so which chat is in which project is kept here, and what a project shares
+ * reaches the assistant as part of each turn's instructions.
+ */
+@Injectable()
+export class ProjectsService {
+  private projects: Promise<StoredProject[]> | null = null;
+
+  private readonly changes = new Subject<void>();
+
+  constructor(
+    private readonly config: ProjectsConfig,
+    private readonly files: FilesService,
+  ) {}
+
+  async list(): Promise<Project[]> {
+    const storedProjects = await this.read();
+
+    return storedProjects.map((storedProject) => this.project(storedProject));
+  }
+
+  /** @throws NotFoundException when there is no such project. */
+  async get(id: string): Promise<ProjectDetail> {
+    const storedProject = await this.stored(id);
+
+    return {
+      ...this.project(storedProject),
+      notes: (await this.files.readText(projectNotesFile(id))) ?? '',
+    };
+  }
+
+  /** Makes a project and its folder. A folder a deleted project of the same name left is taken up again. */
+  async create(input: ProjectCreateInput): Promise<ProjectDetail> {
+    const storedProjects = await this.read();
+    const id = projectId(
+      input.name,
+      storedProjects.map((storedProject) => storedProject.id),
+    );
+
+    await this.files.makeDirectory(projectFolder(id));
+    await this.write([
+      ...storedProjects,
+      {
+        id,
+        name: input.name,
+        instructions: input.instructions ?? '',
+        sessionIds: [],
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+
+    return this.get(id);
+  }
+
+  /**
+   * Changes a project's name, its instructions or its notes. The id and the folder stay as they
+   * were made, so a rename breaks no path the assistant has written down.
+   *
+   * @throws NotFoundException when there is no such project.
+   */
+  async update(id: string, input: ProjectUpdateInput): Promise<ProjectDetail> {
+    const { notes, ...changes } = input;
+    const storedProject = await this.stored(id);
+    const storedProjects = await this.read();
+
+    await this.write(
+      storedProjects.map((candidate) =>
+        candidate.id === id ? { ...storedProject, ...changes } : candidate,
+      ),
+    );
+
+    if (notes !== undefined) {
+      await this.files.writeText(projectNotesFile(id), notes);
+    }
+
+    return this.get(id);
+  }
+
+  /**
+   * Ends a project. Its chats become ordinary chats and its folder stays in the workspace:
+   * nothing the user or the assistant made is deleted.
+   *
+   * @throws NotFoundException when there is no such project.
+   */
+  async remove(id: string): Promise<void> {
+    await this.stored(id);
+    await this.write((await this.read()).filter((storedProject) => storedProject.id !== id));
+  }
+
+  /** @throws NotFoundException when there is no such project. */
+  async addSession(id: string, sessionId: string): Promise<void> {
+    const storedProject = await this.stored(id);
+    const storedProjects = await this.read();
+
+    await this.write(
+      storedProjects.map((candidate) =>
+        candidate.id === id
+          ? { ...storedProject, sessionIds: [...storedProject.sessionIds, sessionId] }
+          : candidate,
+      ),
+    );
+  }
+
+  /** Takes a deleted session out of whichever project held it. */
+  async forgetSession(sessionId: string): Promise<void> {
+    const storedProjects = await this.read();
+
+    if (storedProjects.some((storedProject) => storedProject.sessionIds.includes(sessionId))) {
+      await this.write(
+        storedProjects.map((storedProject) => ({
+          ...storedProject,
+          sessionIds: storedProject.sessionIds.filter((heldId) => heldId !== sessionId),
+        })),
+      );
+    }
+  }
+
+  /** The project of every session that is in one, by session id. */
+  async sessionProjects(): Promise<Map<string, string>> {
+    const storedProjects = await this.read();
+
+    return new Map(
+      storedProjects.flatMap((storedProject) =>
+        storedProject.sessionIds.map((sessionId): [string, string] => [
+          sessionId,
+          storedProject.id,
+        ]),
+      ),
+    );
+  }
+
+  /** What a turn in this session is told about its project; null for a chat that is in none. */
+  async instructionsFor(sessionId: string): Promise<string | null> {
+    const storedProjects = await this.read();
+    const storedProject = storedProjects.find((candidate) =>
+      candidate.sessionIds.includes(sessionId),
+    );
+
+    if (!storedProject) {
+      return null;
+    }
+
+    const folder = await this.files.list(projectFolder(storedProject.id)).catch(() => null);
+
+    return projectInstructions({
+      name: storedProject.name,
+      folderEntries: (folder?.entries ?? []).map((entry) =>
+        entry.directory ? `${entry.name}/` : entry.name,
+      ),
+      instructions: storedProject.instructions,
+      notes: (await this.files.readText(projectNotesFile(storedProject.id))) ?? '',
+      folderPath: this.files.agentPath(projectFolder(storedProject.id)),
+      notesPath: this.files.agentPath(projectNotesFile(storedProject.id)),
+    });
+  }
+
+  /** Fires whenever a project is made, changed or ended, or a chat joins or leaves one. */
+  followChanges(): Observable<void> {
+    return this.changes;
+  }
+
+  private async stored(id: string): Promise<StoredProject> {
+    const storedProjects = await this.read();
+    const storedProject = storedProjects.find((candidate) => candidate.id === id);
+
+    if (!storedProject) {
+      throw new NotFoundException('Project not found');
+    }
+
+    return storedProject;
+  }
+
+  private project(storedProject: StoredProject): Project {
+    return {
+      id: storedProject.id,
+      name: storedProject.name,
+      instructions: storedProject.instructions,
+      folder: projectFolder(storedProject.id),
+      chats: storedProject.sessionIds.length,
+      createdAt: storedProject.createdAt,
+    };
+  }
+
+  /** Read from the file once, then held: this server is the only writer. */
+  private read(): Promise<StoredProject[]> {
+    this.projects ??= readFile(this.config.projectsFile, 'utf8')
+      .then((fileText) => parseSchema(storedProjectsSchema, JSON.parse(fileText))[0] ?? [])
+      .catch(() => []);
+
+    return this.projects;
+  }
+
+  private async write(storedProjects: StoredProject[]): Promise<void> {
+    this.projects = Promise.resolve(storedProjects);
+    await mkdir(dirname(this.config.projectsFile), { recursive: true });
+    await writeFile(this.config.projectsFile, JSON.stringify(storedProjects, null, 2), 'utf8');
+    this.changes.next();
+  }
+}

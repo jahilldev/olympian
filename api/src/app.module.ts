@@ -16,6 +16,7 @@ import { HermesModule } from './hermes/hermes.module.js';
 import { MemoryModule } from './memory/memory.module.js';
 import { ModelModule } from './model/model.module.js';
 import { NotifyModule } from './notify/notify.module.js';
+import { ProjectsModule } from './projects/projects.module.js';
 import { ScheduleModule } from './schedule/schedule.module.js';
 import { SkillsModule } from './skills/skills.module.js';
 import { VoiceModule } from './voice/voice.module.js';
@@ -35,6 +36,7 @@ import { VoiceModule } from './voice/voice.module.js';
     ScheduleModule,
     HealthModule,
     FilesModule,
+    ProjectsModule,
     MemoryModule,
     ModelModule,
     SkillsModule,

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { fileSize, parentPath, pathCrumbs, previewKind, sharedOpening } from './files';
+import {
+  browseAddress,
+  codeLanguage,
+  fileSize,
+  lineNumbers,
+  parentPath,
+  pathCrumbs,
+  previewKind,
+  sharedOpening,
+  tableRows,
+} from './files';
 
 describe('fileSize', () => {
   it('reads as the largest unit that keeps the figure short', () => {
@@ -46,5 +56,70 @@ describe('sharedOpening', () => {
   it('is nothing for an ordinary address', () => {
     expect(sharedOpening('')).toBeNull();
     expect(sharedOpening('?text=')).toBeNull();
+  });
+});
+
+describe('a browser that starts below the workspace', () => {
+  const place = { pagePath: '/project/kitchen/files', rootPath: 'projects/kitchen' };
+
+  it('names only the folders below its root', () => {
+    expect(pathCrumbs('projects/kitchen/plans/old', 'projects/kitchen')).toEqual([
+      { name: 'plans', path: 'projects/kitchen/plans' },
+      { name: 'old', path: 'projects/kitchen/plans/old' },
+    ]);
+    expect(pathCrumbs('projects/kitchen', 'projects/kitchen')).toEqual([]);
+  });
+
+  it('addresses its root as the page, and folders and files by their path', () => {
+    expect(browseAddress(place, { folder: 'projects/kitchen' })).toBe('/project/kitchen/files');
+    expect(browseAddress(place, { folder: 'projects/kitchen/plans' })).toBe(
+      '/project/kitchen/files?path=projects%2Fkitchen%2Fplans',
+    );
+    expect(browseAddress(place, { file: 'projects/kitchen/cost.csv' })).toBe(
+      '/project/kitchen/files?file=projects%2Fkitchen%2Fcost.csv',
+    );
+    expect(browseAddress({ pagePath: '/files', rootPath: '' }, { folder: '' })).toBe('/files');
+  });
+});
+
+describe('what a file is shown as', () => {
+  it('shows tables, documents and scripts as what they are', () => {
+    expect(previewKind('cost.csv')).toBe('table');
+    expect(previewKind('paper.PDF')).toBe('pdf');
+    expect(previewKind('fetch.py')).toBe('text');
+    expect(previewKind('archive.zip')).toBe('none');
+  });
+
+  it('colours a script as its language and leaves plain text alone', () => {
+    expect(codeLanguage('fetch.py')).toBe('python');
+    expect(codeLanguage('config.toml')).toBe('ini');
+    expect(codeLanguage('notes.txt')).toBeNull();
+  });
+
+  it('numbers each line once, whether or not the file ends with a line break', () => {
+    expect(lineNumbers('a\nb\nc')).toBe('1\n2\n3');
+    expect(lineNumbers('a\nb\n')).toBe('1\n2');
+    expect(lineNumbers('')).toBe('1');
+  });
+});
+
+describe('tableRows', () => {
+  it('splits rows and cells', () => {
+    expect(tableRows('item,cost\r\nworktop,900\n', ',')).toEqual([
+      ['item', 'cost'],
+      ['worktop', '900'],
+    ]);
+    expect(tableRows('a\tb', '\t')).toEqual([['a', 'b']]);
+  });
+
+  it('keeps a quoted cell whole: its commas, its line breaks and its quotes', () => {
+    expect(tableRows('note,cost\n"oak, oiled\nand ""sealed""",900', ',')).toEqual([
+      ['note', 'cost'],
+      ['oak, oiled\nand "sealed"', '900'],
+    ]);
+  });
+
+  it('reads an empty file as no rows', () => {
+    expect(tableRows('', ',')).toEqual([]);
   });
 });

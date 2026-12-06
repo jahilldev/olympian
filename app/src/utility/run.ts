@@ -1,10 +1,16 @@
+import type { IconName } from '../components/Icon/paths';
 import {
+  BROWSER_TOOL_ICON,
   BROWSER_TOOL_LABEL,
   BROWSER_TOOL_PREFIX,
   EMPTY_DRAFT,
+  FALLBACK_TOOL_ICON,
+  TOOL_ICONS,
   TOOL_LABELS,
+  type StepGroup,
   type Draft,
   type RunEvent,
+  type StepStatus,
   type WorkBlock,
   type WorkEntry,
 } from '../model';
@@ -44,6 +50,7 @@ export function applyRunEvent(draft: Draft, event: RunEvent): Draft {
       return { ...draft, approval: null };
     case 'failed':
       return { ...draft, failure: event.message, approval: null };
+    case 'usage':
     case 'done':
       return draft;
   }
@@ -110,6 +117,63 @@ export function toolLabel(toolName: string): string {
   const words = toolName.replace(/_/g, ' ');
 
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The picture that stands for a tool: its listed one, the browser's for any browser tool, else the general one. */
+export function toolIcon(toolName: string): IconName {
+  if (TOOL_ICONS[toolName]) {
+    return TOOL_ICONS[toolName];
+  }
+
+  return toolName.startsWith(BROWSER_TOOL_PREFIX) ? BROWSER_TOOL_ICON : FALLBACK_TOOL_ICON;
+}
+
+/** The picture of each kind of tool a reply used, once each, in the order first used. */
+export function workIcons(work: WorkEntry[]): IconName[] {
+  return [
+    ...new Set(work.flatMap((entry) => (entry.kind === 'tool' ? [toolIcon(entry.name)] : []))),
+  ];
+}
+
+/**
+ * Steps as they are drawn: tools that follow one another and do the same kind of thing become
+ * one group, and each thought stands between them where it happened.
+ */
+export function stepGroups(steps: Exclude<WorkEntry, { kind: 'text' }>[]): StepGroup[] {
+  const groups: StepGroup[] = [];
+
+  for (const step of steps) {
+    const lastGroup = groups.at(-1);
+
+    if (step.kind === 'thinking') {
+      groups.push(step);
+    } else if (lastGroup?.kind === 'tools' && lastGroup.label === toolLabel(step.name)) {
+      lastGroup.tools.push(step);
+    } else {
+      groups.push({
+        kind: 'tools',
+        label: toolLabel(step.name),
+        icon: toolIcon(step.name),
+        tools: [step],
+      });
+    }
+  }
+
+  return groups;
+}
+
+/** How a group of tools stands: still going while any is, failed when all that ran did, else done. */
+export function groupStatus(tools: Extract<WorkEntry, { kind: 'tool' }>[]): StepStatus {
+  if (tools.some((tool) => tool.status === 'started')) {
+    return 'started';
+  }
+
+  return tools.every((tool) => tool.status === 'failed') ? 'failed' : 'completed';
+}
+
+/** The last line a thought has reached, to show beside it while it is still being thought. */
+export function thoughtTail(text: string): string {
+  return text.trim().split('\n').at(-1) ?? '';
 }
 
 /** A reply's work as one line: each kind of tool once, in the order first used, or that it only thought. */

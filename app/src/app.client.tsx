@@ -8,6 +8,7 @@ import { Files } from './components/Files';
 import { JobEditor } from './components/JobEditor';
 import { Memory } from './components/Memory';
 import { Models } from './components/Models';
+import { Project } from './components/Project';
 import { Schedule } from './components/Schedule';
 import { Settings } from './components/Settings';
 import { Shell } from './components/Shell';
@@ -18,6 +19,7 @@ import { useHealth } from './hooks/use-health';
 import { useJobs } from './hooks/use-jobs';
 import { useLocation } from './hooks/use-location';
 import { useModel } from './hooks/use-model';
+import { useProjects } from './hooks/use-projects';
 import { usePush } from './hooks/use-push';
 import { useSessions } from './hooks/use-sessions';
 import { useSystem } from './hooks/use-system';
@@ -25,7 +27,15 @@ import { useTheme } from './hooks/use-theme';
 import { useVoice } from './hooks/use-voice';
 import { sharedOpening } from './utility/files';
 import { modelSummary, waitingLabel } from './utility/model';
+import {
+  looseSessions,
+  newChatAddress,
+  openingProjectId,
+  projectAddress,
+  projectTab,
+} from './utility/projects';
 import { systemSummary } from './utility/system';
+import type { SessionChanges } from './model';
 import './styles.css';
 
 const PAGE_TITLES: Record<string, string> = {
@@ -44,6 +54,7 @@ function App() {
   const [location, navigate] = useAddress();
   const [, chatParams] = useRoute('/chat/:sessionId');
   const [, jobParams] = useRoute('/schedule/:jobId');
+  const [, projectParams] = useRoute('/project/:projectId/:tab?');
   const reachable = useHealth();
   const {
     sessions,
@@ -53,6 +64,7 @@ function App() {
     duplicate: duplicateSession,
   } = useSessions();
   const jobs = useJobs();
+  const { projects, create: createProject } = useProjects();
   const push = usePush();
   const model = useModel();
   const voice = useVoice();
@@ -64,11 +76,21 @@ function App() {
     () => (location === '/' ? sharedOpening(search) : null),
     [location, search],
   );
-  const onOpeningTaken = useCallback(() => navigate('/', { replace: true }), [navigate]);
+  const openingProject =
+    projects.find((project) => location === '/' && project.id === openingProjectId(search)) ?? null;
+  const onOpeningTaken = useCallback(
+    () => navigate(newChatAddress(openingProject?.id ?? null), { replace: true }),
+    [navigate, openingProject?.id],
+  );
   const { theme, toggle: toggleTheme } = useTheme();
   const activeSessionId = chatParams?.sessionId ?? null;
   const activeSession = sessions.find((session) => session.id === activeSessionId);
   const editedJob = jobs.jobs?.find((job) => job.id === jobParams?.jobId) ?? null;
+  const shownProject = projects.find((project) => project.id === projectParams?.projectId) ?? null;
+  const sessionProject =
+    projects.find((project) => project.id === activeSession?.projectId) ?? null;
+  const titleProject = sessionProject ?? openingProject;
+  const activeProject = shownProject ?? sessionProject ?? openingProject;
 
   const onCreated = useCallback(
     (sessionId: string) => {
@@ -86,9 +108,24 @@ function App() {
     }
   };
 
+  const onUpdateSession = (sessionId: string, changes: SessionChanges) =>
+    void updateSession(sessionId, changes);
+
+  const onDuplicateSession = async (sessionId: string) => {
+    const copyId = await duplicateSession(sessionId);
+
+    if (copyId) {
+      navigate(`/chat/${copyId}`);
+    }
+  };
+
   const title = (): string => {
     if (location.startsWith('/schedule')) {
       return editedJob?.name ?? (location === '/schedule/new' ? 'New task' : 'Schedule');
+    }
+
+    if (projectParams) {
+      return shownProject?.name ?? 'Project';
     }
 
     if (location in PAGE_TITLES) {
@@ -101,19 +138,25 @@ function App() {
   return (
     <Shell
       title={title()}
-      sessions={sessions}
+      titleProject={
+        titleProject && { name: titleProject.name, href: projectAddress(titleProject.id) }
+      }
+      sessions={looseSessions(sessions)}
       activeSessionId={activeSessionId}
+      projects={projects}
+      activeProjectId={activeProject?.id ?? null}
+      onCreateProject={async (name) => {
+        const projectId = await createProject(name);
+
+        if (projectId) {
+          navigate(projectAddress(projectId, 'instructions'));
+        }
+      }}
       reachable={reachable}
       theme={theme}
       onToggleTheme={toggleTheme}
-      onUpdateSession={(sessionId, changes) => void updateSession(sessionId, changes)}
-      onDuplicateSession={async (sessionId) => {
-        const copyId = await duplicateSession(sessionId);
-
-        if (copyId) {
-          navigate(`/chat/${copyId}`);
-        }
-      }}
+      onUpdateSession={onUpdateSession}
+      onDuplicateSession={onDuplicateSession}
       onDeleteSession={onDeleteSession}
     >
       <Switch>
@@ -158,6 +201,19 @@ function App() {
         <Route path="/files">
           <Files />
         </Route>
+        <Route path="/project/:projectId/:tab?">
+          {(params) => (
+            <Project
+              key={params.projectId}
+              projectId={params.projectId}
+              activeTab={projectTab(params.tab)}
+              sessions={sessions}
+              onUpdateSession={onUpdateSession}
+              onDuplicateSession={onDuplicateSession}
+              onDeleteSession={onDeleteSession}
+            />
+          )}
+        </Route>
         <Route path="/settings/memory">
           <Memory />
         </Route>
@@ -197,6 +253,7 @@ function App() {
         <Route>
           <Conversation
             sessionId={activeSessionId}
+            openingProject={openingProject}
             model={model.activeModel}
             waitingLabel={waitingLabel(model.overview, model.activeModel)}
             voice={voice}

@@ -108,7 +108,9 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
         finishStream = () => {
           response.write(frame('assistant.delta', { delta: 'until noon.' }));
           response.write(frame('assistant.completed', { content: 'Rain until noon.' }));
-          response.write(frame('run.completed', {}));
+          response.write(
+            frame('run.completed', { usage: { input_tokens: 1200, output_tokens: 300 } }),
+          );
           response.end(frame('done', {}));
         };
 
@@ -130,6 +132,8 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
         return json(response, 200, { jsonrpc: '2.0', id: 1, result: {} });
       case 'POST /v1/runs/run_1/steer':
         return json(response, 200, { status: 'queued' });
+      case 'POST /api/sessions':
+        return json(response, 200, { session: SESSION });
       case 'PATCH /api/sessions/api_1':
         return json(response, 200, { session: { ...SESSION, pinned: true } });
       case 'POST /api/sessions/api_1/fork':

@@ -7,6 +7,7 @@ import type {
   Location,
   MemoryStoreName,
   Outgoing,
+  ProjectChanges,
   RunEvent,
   SessionChanges,
 } from './model';
@@ -34,8 +35,32 @@ export function listSessions() {
   return client.GET('/api/chat/sessions');
 }
 
-export function createSession() {
-  return client.POST('/api/chat/sessions', { body: {} });
+/** Starts a chat, in a project when one is named. */
+export function createSession(projectId: string | null) {
+  return client.POST('/api/chat/sessions', { body: projectId ? { projectId } : {} });
+}
+
+export function listProjects() {
+  return client.GET('/api/projects');
+}
+
+export function createProject(name: string) {
+  return client.POST('/api/projects', { body: { name } });
+}
+
+export function getProject(projectId: string) {
+  return client.GET('/api/projects/{projectId}', { params: { path: { projectId } } });
+}
+
+export function updateProject(projectId: string, changes: ProjectChanges) {
+  return client.PATCH('/api/projects/{projectId}', {
+    params: { path: { projectId } },
+    body: changes,
+  });
+}
+
+export function deleteProject(projectId: string) {
+  return client.DELETE('/api/projects/{projectId}', { params: { path: { projectId } } });
 }
 
 export function getSession(sessionId: string) {

@@ -1,22 +1,19 @@
 import { Link } from 'wouter-preact';
-import type { FileEntry } from '../../model';
-import { fileSize } from '../../utility/files';
+import type { BrowsePlace, FileEntry } from '../../model';
+import { browseAddress, fileSize } from '../../utility/files';
 import { shortAge } from '../../utility/time';
 import { Icon } from '../Icon';
 
 interface FileRowProps {
+  place: BrowsePlace;
   entry: FileEntry;
 }
 
-export function FileRow({ entry }: FileRowProps) {
-  const location = entry.directory
-    ? `/files?path=${encodeURIComponent(entry.path)}`
-    : `/files?file=${encodeURIComponent(entry.path)}`;
-
+export function FileRow({ place, entry }: FileRowProps) {
   return (
     <li>
       <Link
-        href={location}
+        href={browseAddress(place, entry.directory ? { folder: entry.path } : { file: entry.path })}
         class="focus-ring flex items-center gap-3 px-4 py-3 text-[15px] transition-colors hover:bg-raised"
       >
         <Icon

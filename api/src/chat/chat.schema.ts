@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { replyStatsSchema } from '../usage/usage.schema.js';
 
 export const sessionCreateSchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
+  projectId: z.string().min(1).optional().describe('The project the chat is started in'),
 });
 
 export const sessionUpdateSchema = z
@@ -76,6 +78,7 @@ export const sessionSchema = z.object({
   lastActiveAt: z.string().nullable().describe('ISO time of the last message'),
   running: z.boolean().describe('Whether a reply is being written now'),
   pinned: z.boolean(),
+  projectId: z.string().nullable().describe('The project the chat is in, if any'),
   tokens: z.number().describe('Tokens read and written across the session'),
 });
 
@@ -95,6 +98,9 @@ export const messageSchema = z.object({
   files: z
     .array(z.string())
     .describe('Workspace paths: files attached to a user message, or files a reply wrote or names'),
+  stats: replyStatsSchema
+    .nullable()
+    .describe('How the reply this message answers went; null for any other message'),
 });
 
 export const sessionDetailSchema = sessionSchema.extend({

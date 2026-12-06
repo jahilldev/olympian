@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { FilesModule } from '../files/files.module.js';
+import { ModelModule } from '../model/model.module.js';
+import { UsageModule } from '../usage/usage.module.js';
 import { NotifyModule } from '../notify/notify.module.js';
+import { ProjectsModule } from '../projects/projects.module.js';
 import { ChatService } from './chat.service.js';
 import { ChatAppController } from './controllers/app.controller.js';
 import { MessageImagesQuery } from './query/message-images.hermes.js';
@@ -15,7 +18,7 @@ import { SessionReadQuery } from './query/session-read.hermes.js';
 import { SessionWriteMutation } from './query/session-write.hermes.js';
 
 @Module({
-  imports: [NotifyModule, FilesModule],
+  imports: [NotifyModule, FilesModule, ModelModule, UsageModule, ProjectsModule],
   controllers: [ChatAppController],
   providers: [
     ChatService,

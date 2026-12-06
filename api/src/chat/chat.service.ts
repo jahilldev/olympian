@@ -12,9 +12,17 @@ import { FilesService } from '../files/files.service.js';
 import { isInside } from '../files/files.utility.js';
 import { HermesConfig } from '../hermes/hermes.config.js';
 import { EMPTY, Observable, ReplaySubject, Subject, finalize, interval, map, merge } from 'rxjs';
+import { ModelService } from '../model/model.service.js';
 import { NotifyService } from '../notify/notify.service.js';
+import { ProjectsService } from '../projects/projects.service.js';
+import { UsageService } from '../usage/usage.service.js';
 import { notificationBody } from '../notify/notify.utility.js';
-import { locationInstructions, messageContent, messageWithFiles } from './chat.utility.js';
+import {
+  locationInstructions,
+  messageContent,
+  messageWithFiles,
+  turnInstructions,
+} from './chat.utility.js';
 import {
   APPROVAL_NOTICE_TITLE,
   DEFAULT_NOTIFICATION_TITLE,
@@ -71,14 +79,20 @@ export class ChatService {
     private readonly messageRewind: MessageRewindMutation,
     private readonly runApproval: RunApprovalMutation,
     private readonly notify: NotifyService,
+    private readonly model: ModelService,
+    private readonly usage: UsageService,
+    private readonly projects: ProjectsService,
     private readonly files: FilesService,
     private readonly hermesConfig: HermesConfig,
   ) {}
 
   async listSessions(): Promise<Session[]> {
-    const storedSessions = await this.sessionRead.getRecent();
+    const [storedSessions, sessionProjects] = await Promise.all([
+      this.sessionRead.getRecent(),
+      this.projects.sessionProjects(),
+    ]);
 
-    return storedSessions.map((storedSession) => this.withRunning(storedSession));
+    return storedSessions.map((storedSession) => this.session(storedSession, sessionProjects));
   }
 
   /** @throws NotFoundException when the session does not exist. */
@@ -92,9 +106,19 @@ export class ChatService {
       throw new NotFoundException('Session not found');
     }
 
+    const [replyStats, sessionProjects] = await Promise.all([
+      this.usage.forSession(sessionId),
+      this.projects.sessionProjects(),
+    ]);
+
     return {
-      ...this.withRunning(storedSession),
-      messages: await Promise.all(messages.map((message) => this.withWorkspaceFiles(message))),
+      ...this.session(storedSession, sessionProjects),
+      messages: await Promise.all(
+        messages.map(async (message) => ({
+          ...(await this.withWorkspaceFiles(message)),
+          stats: replyStats[message.id] ?? null,
+        })),
+      ),
     };
   }
 
@@ -135,12 +159,24 @@ export class ChatService {
       throw new ConflictException(refusal);
     }
 
+    await this.usage.forget(sessionId);
     this.changes.next({ type: 'session', sessionId, running: false });
   }
 
-  /** @throws NotFoundException when Hermes created nothing it could name. */
+  /**
+   * @throws NotFoundException when the project the chat is started in does not exist, or Hermes
+   *   created nothing it could name.
+   */
   async createSession(input: SessionCreateInput): Promise<Session> {
+    if (input.projectId) {
+      await this.projects.get(input.projectId);
+    }
+
     const sessionId = await this.sessionWrite.create(input.title);
+
+    if (sessionId && input.projectId) {
+      await this.projects.addSession(input.projectId, sessionId);
+    }
 
     this.changes.next({ type: 'sessions' });
 
@@ -154,9 +190,14 @@ export class ChatService {
     return this.storedSession(sessionId);
   }
 
-  /** Copies a session into a new one that can go a different way. */
+  /** Copies a session into a new one that can go a different way, in the same project. */
   async duplicateSession(sessionId: string): Promise<Session> {
     const copyId = await this.sessionWrite.fork(sessionId);
+    const projectId = (await this.projects.sessionProjects()).get(sessionId);
+
+    if (copyId && projectId) {
+      await this.projects.addSession(projectId, copyId);
+    }
 
     this.changes.next({ type: 'sessions' });
 
@@ -166,6 +207,8 @@ export class ChatService {
   async deleteSession(sessionId: string): Promise<void> {
     this.stopRun(sessionId);
     await this.sessionDelete.deleteById(sessionId);
+    await this.usage.forget(sessionId);
+    await this.projects.forgetSession(sessionId);
     this.changes.next({ type: 'sessions' });
   }
 
@@ -187,6 +230,8 @@ export class ChatService {
       viewers: 0,
       runId: null,
       approval: null,
+      startedAt: Date.now(),
+      usage: null,
       longRunNotice: null,
     };
 
@@ -199,7 +244,10 @@ export class ChatService {
         {
           content: messageContent(messageWithFiles(input.message, attachedFiles), input.images),
           model: input.model,
-          instructions: input.location ? locationInstructions(input.location) : undefined,
+          instructions: turnInstructions([
+            input.location ? locationInstructions(input.location) : null,
+            await this.projects.instructionsFor(sessionId),
+          ]),
         },
         run.abort.signal,
       );
@@ -223,6 +271,7 @@ export class ChatService {
   followChanges(): Observable<ChatChange> {
     return merge(
       this.changes,
+      this.projects.followChanges().pipe(map((): ChatChange => ({ type: 'projects' }))),
       interval(CHANGE_PING_INTERVAL_MS).pipe(map((): ChatChange => ({ type: 'ping' }))),
     );
   }
@@ -303,6 +352,11 @@ export class ChatService {
           reply = event.content;
         }
 
+        if (event.type === 'usage') {
+          run.usage = event;
+          continue;
+        }
+
         if (event.type === 'approval') {
           run.approval = event;
           void this.notifyApproval(sessionId, run);
@@ -336,6 +390,10 @@ export class ChatService {
 
     const watched = run.viewers > 0;
 
+    // Before `done`, so the session a client reloads on it already carries the figures.
+    await this.recordReply(sessionId, run).catch((error: Error) =>
+      this.logger.warn(`Could not keep the figures of a reply: ${error.message}`),
+    );
     run.events.next({ type: 'done' });
     run.events.complete();
     this.changes.next({ type: 'session', sessionId, running: false });
@@ -410,6 +468,34 @@ export class ChatService {
     });
   }
 
+  /** Keeps how a finished reply went, against the answer Hermes stored for it. */
+  private async recordReply(sessionId: string, run: ActiveRun): Promise<void> {
+    if (!run.usage) {
+      return;
+    }
+
+    const [messages, speed] = await Promise.all([
+      this.sessionMessages.getLatest(sessionId),
+      this.model.speed(),
+    ]);
+    const answer = messages.findLast((message) => message.role === 'assistant');
+
+    if (!answer) {
+      return;
+    }
+
+    await this.usage.record({
+      sessionId,
+      messageId: answer.id,
+      stats: {
+        tokensPerSecond: speed?.lastTokensPerSecond ?? null,
+        outputTokens: run.usage.outputTokens,
+        inputTokens: run.usage.inputTokens,
+        seconds: Math.round((Date.now() - run.startedAt) / 1000),
+      },
+    });
+  }
+
   private async notifyApproval(sessionId: string, run: ActiveRun): Promise<void> {
     if (run.viewers > 0 || !run.approval) {
       return;
@@ -440,10 +526,14 @@ export class ChatService {
       throw new NotFoundException('Session not found');
     }
 
-    return this.withRunning(storedSession);
+    return this.session(storedSession, await this.projects.sessionProjects());
   }
 
-  private withRunning(storedSession: StoredSession): Session {
-    return { ...storedSession, running: this.activeRuns.has(storedSession.id) };
+  private session(storedSession: StoredSession, sessionProjects: Map<string, string>): Session {
+    return {
+      ...storedSession,
+      running: this.activeRuns.has(storedSession.id),
+      projectId: sessionProjects.get(storedSession.id) ?? null,
+    };
   }
 }

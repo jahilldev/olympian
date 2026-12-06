@@ -547,6 +547,169 @@
         ]
       }
     },
+    "/api/model": {
+      "get": {
+        "operationId": "ModelAppController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ModelApp"
+        ]
+      }
+    },
+    "/api/projects": {
+      "get": {
+        "operationId": "ProjectsAppController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ProjectsApp"
+        ]
+      },
+      "post": {
+        "operationId": "ProjectsAppController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ProjectsApp"
+        ]
+      }
+    },
+    "/api/projects/{projectId}": {
+      "get": {
+        "operationId": "ProjectsAppController_get",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ProjectsApp"
+        ]
+      },
+      "patch": {
+        "operationId": "ProjectsAppController_update",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ProjectsApp"
+        ]
+      },
+      "delete": {
+        "operationId": "ProjectsAppController_remove",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ProjectsApp"
+        ]
+      }
+    },
     "/api/schedule/jobs": {
       "get": {
         "operationId": "ScheduleAppController_list",
@@ -882,27 +1045,6 @@
         },
         "tags": [
           "HealthApp"
-        ]
-      }
-    },
-    "/api/model": {
-      "get": {
-        "operationId": "ModelAppController_overview",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ModelOverviewDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ModelApp"
         ]
       }
     },
@@ -1272,6 +1414,11 @@
           "pinned": {
             "type": "boolean"
           },
+          "projectId": {
+            "description": "The project the chat is in, if any",
+            "type": "string",
+            "nullable": true
+          },
           "tokens": {
             "type": "number",
             "description": "Tokens read and written across the session"
@@ -1284,6 +1431,7 @@
           "lastActiveAt",
           "running",
           "pinned",
+          "projectId",
           "tokens"
         ]
       },
@@ -1294,6 +1442,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120
+          },
+          "projectId": {
+            "description": "The project the chat is started in",
+            "type": "string",
+            "minLength": 1
           }
         }
       },
@@ -1377,6 +1530,11 @@
           "pinned": {
             "type": "boolean"
           },
+          "projectId": {
+            "description": "The project the chat is in, if any",
+            "type": "string",
+            "nullable": true
+          },
           "tokens": {
             "type": "number",
             "description": "Tokens read and written across the session"
@@ -1439,6 +1597,36 @@
                     "type": "string"
                   },
                   "description": "Workspace paths: files attached to a user message, or files a reply wrote or names"
+                },
+                "stats": {
+                  "type": "object",
+                  "properties": {
+                    "tokensPerSecond": {
+                      "description": "How fast the answer was written; null when the model server keeps no figure",
+                      "type": "number",
+                      "nullable": true
+                    },
+                    "outputTokens": {
+                      "type": "number",
+                      "description": "Tokens the model wrote over the whole reply, tools included"
+                    },
+                    "inputTokens": {
+                      "type": "number",
+                      "description": "Tokens the model read over the whole reply"
+                    },
+                    "seconds": {
+                      "type": "number",
+                      "description": "From the message being sent to the reply being finished"
+                    }
+                  },
+                  "required": [
+                    "tokensPerSecond",
+                    "outputTokens",
+                    "inputTokens",
+                    "seconds"
+                  ],
+                  "description": "How the reply this message answers went; null for any other message",
+                  "nullable": true
                 }
               },
               "required": [
@@ -1449,7 +1637,8 @@
                 "tools",
                 "thinking",
                 "images",
-                "files"
+                "files",
+                "stats"
               ]
             }
           }
@@ -1461,6 +1650,7 @@
           "lastActiveAt",
           "running",
           "pinned",
+          "projectId",
           "tokens",
           "messages"
         ]
@@ -1652,6 +1842,156 @@
           "size",
           "modifiedAt"
         ]
+      },
+      "ModelOverviewDto": {
+        "type": "object",
+        "properties": {
+          "reachable": {
+            "type": "boolean",
+            "description": "Whether the model server answers"
+          },
+          "default": {
+            "type": "string",
+            "description": "The model the assistant uses unless a message names another"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "loaded": {
+                  "type": "boolean",
+                  "description": "In memory now; another model is loaded when first asked"
+                },
+                "busy": {
+                  "type": "boolean",
+                  "description": "Answering a request now"
+                }
+              },
+              "required": [
+                "id",
+                "loaded",
+                "busy"
+              ]
+            }
+          }
+        },
+        "required": [
+          "reachable",
+          "default",
+          "models"
+        ]
+      },
+      "ProjectDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string",
+            "description": "What every chat in the project is told"
+          },
+          "folder": {
+            "type": "string",
+            "description": "The project's folder, as a workspace path"
+          },
+          "chats": {
+            "type": "number",
+            "description": "How many chats the project holds"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "instructions",
+          "folder",
+          "chats",
+          "createdAt"
+        ]
+      },
+      "ProjectCreateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 8000
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "ProjectDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string",
+            "description": "What every chat in the project is told"
+          },
+          "folder": {
+            "type": "string",
+            "description": "The project's folder, as a workspace path"
+          },
+          "chats": {
+            "type": "number",
+            "description": "How many chats the project holds"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string",
+            "description": "What the assistant has written down for later chats"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "instructions",
+          "folder",
+          "chats",
+          "createdAt",
+          "notes"
+        ]
+      },
+      "ProjectUpdateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 8000
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 40000
+          }
+        }
       },
       "JobDto": {
         "type": "object",
@@ -2053,48 +2393,6 @@
           "speed",
           "services",
           "problems"
-        ]
-      },
-      "ModelOverviewDto": {
-        "type": "object",
-        "properties": {
-          "reachable": {
-            "type": "boolean",
-            "description": "Whether the model server answers"
-          },
-          "default": {
-            "type": "string",
-            "description": "The model the assistant uses unless a message names another"
-          },
-          "models": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "loaded": {
-                  "type": "boolean",
-                  "description": "In memory now; another model is loaded when first asked"
-                },
-                "busy": {
-                  "type": "boolean",
-                  "description": "Answering a request now"
-                }
-              },
-              "required": [
-                "id",
-                "loaded",
-                "busy"
-              ]
-            }
-          }
-        },
-        "required": [
-          "reachable",
-          "default",
-          "models"
         ]
       },
       "MemoryDto": {

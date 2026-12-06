@@ -29,6 +29,11 @@
   --accent-ink: #ffffff;
   --danger: #b3261e;
   --ok: #2f7d4f;
+  --code-keyword: #8a3a9e;
+  --code-string: #2f7d4f;
+  --code-number: #a8650f;
+  --code-name: #1f5fa8;
+  --code-type: #0f7b7b;
 }
 
 /* Set on <html> by the script in index.html before first paint, then by useTheme. */
@@ -44,6 +49,11 @@
   --accent-ink: #1c1408;
   --danger: #ff8a7a;
   --ok: #7fd1a0;
+  --code-keyword: #d6a4f0;
+  --code-string: #7fd1a0;
+  --code-number: #f5b942;
+  --code-name: #82b7f5;
+  --code-type: #6fd0cf;
 }
 
 html,
@@ -91,6 +101,27 @@ body {
 
 /* The assistant's writing: a reading measure and rhythm for a chat column, over the typography plugin's defaults. */
 .reply-text {
+  img {
+    display: inline-block;
+    max-width: 100%;
+    max-height: 18rem;
+    margin: 0 0.375rem 0.375rem 0;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--raised);
+    vertical-align: top;
+    cursor: zoom-in;
+  }
+
+  /* Pictures written one to a line sit side by side and wrap, as a row of thumbnails. */
+  img + br:has(+ img) {
+    display: none;
+  }
+
+  p:has(> img):not(:has(> img ~ img)) img {
+    max-height: 26rem;
+  }
+
   > :first-child {
     margin-top: 0;
   }
@@ -161,6 +192,54 @@ body {
       color: var(--muted);
       font-weight: 600;
     }
+  }
+}
+
+.code-text {
+  .hljs-comment,
+  .hljs-quote {
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-literal,
+  .hljs-meta {
+    color: var(--code-keyword);
+  }
+
+  .hljs-string,
+  .hljs-regexp,
+  .hljs-addition {
+    color: var(--code-string);
+  }
+
+  .hljs-number,
+  .hljs-symbol,
+  .hljs-bullet {
+    color: var(--code-number);
+  }
+
+  .hljs-title,
+  .hljs-section,
+  .hljs-attr,
+  .hljs-attribute,
+  .hljs-name,
+  .hljs-selector-class,
+  .hljs-selector-id {
+    color: var(--code-name);
+  }
+
+  .hljs-built_in,
+  .hljs-type,
+  .hljs-variable,
+  .hljs-template-variable {
+    color: var(--code-type);
+  }
+
+  .hljs-deletion {
+    color: var(--danger);
   }
 }
 

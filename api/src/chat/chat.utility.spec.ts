@@ -107,6 +107,16 @@ describe('runEvent', () => {
     });
   });
 
+  it('reads the tokens a finished reply took, and nothing when none were counted', () => {
+    expect(
+      runEvent({
+        event: 'run.completed',
+        data: '{"usage":{"input_tokens":1200,"output_tokens":300}}',
+      }),
+    ).toEqual({ type: 'usage', inputTokens: 1200, outputTokens: 300 });
+    expect(runEvent({ event: 'run.completed', data: '{"usage":{}}' })).toBeNull();
+  });
+
   it('ignores bookkeeping events', () => {
     expect(runEvent({ event: 'message.started', data: '{}' })).toBeNull();
     expect(runEvent({ event: 'run.completed', data: '{}' })).toBeNull();
@@ -140,6 +150,7 @@ describe('conversationMessages', () => {
         thinking: null,
         images: 0,
         files: [],
+        stats: null,
       },
       {
         id: '4',
@@ -153,6 +164,7 @@ describe('conversationMessages', () => {
         thinking: 'They want today.',
         images: 0,
         files: [],
+        stats: null,
       },
     ]);
   });

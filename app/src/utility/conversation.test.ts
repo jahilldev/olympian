@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Message } from '../model';
-import { conversationTurns, isStored, retryTarget } from './conversation';
+import {
+  conversationTurns,
+  isStored,
+  replyParts,
+  replyStatsLine,
+  retryTarget,
+} from './conversation';
 
 function message(overrides: Partial<Message>): Message {
   return {
@@ -12,6 +18,7 @@ function message(overrides: Partial<Message>): Message {
     thinking: null,
     images: 0,
     files: [],
+    stats: null,
     ...overrides,
   };
 }
@@ -79,5 +86,43 @@ describe('conversationTurns', () => {
     const [reply] = conversationTurns([message({ id: '2', role: 'assistant', content: 'Hi.' })]);
 
     expect(reply).toMatchObject({ kind: 'reply', work: [], messageIds: ['2'] });
+  });
+});
+
+describe('replyStatsLine', () => {
+  it('says how fast, how much and how long, and leaves out a speed nobody measured', () => {
+    const stats = { tokensPerSecond: 51.3, outputTokens: 1610, inputTokens: 61325, seconds: 95 };
+
+    expect(replyStatsLine(stats)).toBe('51 tokens/s · 1,610 tokens · 1m 35s');
+    expect(replyStatsLine({ ...stats, tokensPerSecond: null, seconds: 8 })).toBe(
+      '1,610 tokens · 8s',
+    );
+    expect(replyStatsLine({ ...stats, seconds: 4020 })).toContain('1h 7m');
+  });
+});
+
+describe('replyParts', () => {
+  const files = ['red_pandas/one.jpg', 'reports/week.pdf'];
+
+  it('leaves an answer that attaches nothing as its words', () => {
+    expect(replyParts('Rain until noon.', [])).toEqual([
+      { kind: 'text', text: 'Rain until noon.' },
+    ]);
+  });
+
+  it('draws a saved picture where its line was', () => {
+    expect(
+      replyParts('Here it is:\n\nMEDIA:/workspace/red_pandas/one.jpg\nOn a log.', files),
+    ).toEqual([
+      { kind: 'text', text: 'Here it is:' },
+      { kind: 'image', path: 'red_pandas/one.jpg' },
+      { kind: 'text', text: 'On a log.' },
+    ]);
+  });
+
+  it('drops the line of a file that is not a picture, or is no longer there', () => {
+    expect(
+      replyParts('Done.\nMEDIA:/workspace/reports/week.pdf\nMEDIA:/workspace/gone.png', files),
+    ).toEqual([{ kind: 'text', text: 'Done.' }]);
   });
 });

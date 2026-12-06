@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_DRAFT, type Draft, type RunEvent } from '../model';
-import { applyRunEvent, draftParts, runningTool, toolLabel, workSummary } from './run';
+import {
+  applyRunEvent,
+  draftParts,
+  groupStatus,
+  runningTool,
+  stepGroups,
+  thoughtTail,
+  toolIcon,
+  toolLabel,
+  workIcons,
+  workSummary,
+} from './run';
 
 function draftAfter(events: RunEvent[], from: Draft = EMPTY_DRAFT): Draft {
   return events.reduce(applyRunEvent, from);
@@ -120,5 +131,52 @@ describe('workSummary', () => {
       ),
     ).toBe('Searching the web · Reading a page');
     expect(workSummary([{ kind: 'thinking', text: 'Hm.' }])).toBe('Thought it through');
+  });
+});
+
+describe('steps as they are drawn', () => {
+  const search = (detail: string, status: 'started' | 'completed' | 'failed' = 'completed') =>
+    ({ kind: 'tool', name: 'web_search', status, detail }) as const;
+
+  it('gathers tools of one kind that follow one another, and keeps a thought between them', () => {
+    const groups = stepGroups([
+      search('dark flow'),
+      search('cold spot'),
+      { kind: 'thinking', text: 'Two leads.' },
+      search('phantom time'),
+      { kind: 'tool', name: 'web_fetch', status: 'completed', detail: 'https://example.org' },
+      { kind: 'tool', name: 'web_extract', status: 'completed', detail: 'https://example.com' },
+    ]);
+
+    expect(
+      groups.map((group) =>
+        group.kind === 'tools' ? [group.label, group.tools.length] : 'thought',
+      ),
+    ).toEqual([
+      ['Searching the web', 2],
+      'thought',
+      ['Searching the web', 1],
+      ['Reading a page', 2],
+    ]);
+  });
+
+  it('pictures each tool, and each kind once for the folded line', () => {
+    expect(toolIcon('web_search')).toBe('search');
+    expect(toolIcon('browser_click')).toBe('globe');
+    expect(toolIcon('image_generate')).toBe('bolt');
+    expect(workIcons([search('a'), search('b'), { kind: 'thinking', text: 'x' }])).toEqual([
+      'search',
+    ]);
+  });
+
+  it('says a group is going while any tool is, and failed only when all were', () => {
+    expect(groupStatus([search('a'), search('b', 'started')])).toBe('started');
+    expect(groupStatus([search('a', 'failed'), search('b')])).toBe('completed');
+    expect(groupStatus([search('a', 'failed')])).toBe('failed');
+  });
+
+  it('shows the line a thought has reached', () => {
+    expect(thoughtTail('First idea.\nNow checking dates.\n')).toBe('Now checking dates.');
+    expect(thoughtTail('')).toBe('');
   });
 });

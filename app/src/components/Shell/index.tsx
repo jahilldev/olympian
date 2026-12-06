@@ -1,16 +1,24 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Link, useLocation } from 'wouter-preact';
-import type { Session, SessionChanges, Theme } from '../../model';
+import type { Project, Session, SessionChanges, Theme } from '../../model';
+import { newChatAddress } from '../../utility/projects';
 import { Icon } from '../Icon';
+import { ProjectList } from '../ProjectList';
 import { SessionList } from '../SessionList';
 import { StatusDot } from '../StatusDot';
 import { NavLink } from './NavLink';
 
 interface ShellProps {
   title: string;
+  /** The project the page belongs to, shown before the title as the way back to it. */
+  titleProject: { name: string; href: string } | null;
+  /** The chats that are in no project. */
   sessions: Session[];
   activeSessionId: string | null;
+  projects: Project[];
+  activeProjectId: string | null;
+  onCreateProject: (name: string) => void;
   reachable: boolean | null;
   theme: Theme;
   onToggleTheme: () => void;
@@ -23,6 +31,8 @@ interface ShellProps {
 export function Shell(props: ShellProps) {
   const { title, sessions, activeSessionId, reachable, theme, onDeleteSession, children } = props;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [namingProject, setNamingProject] = useState(false);
+  const newChatHref = newChatAddress(props.activeProjectId);
   const [location] = useLocation();
 
   useEffect(() => setMenuOpen(false), [location]);
@@ -59,8 +69,23 @@ export function Shell(props: ShellProps) {
           />
           <NavLink href="/files" icon="folder" label="Files" active={location === '/files'} />
         </nav>
-        <p class="px-5 pt-5 pb-1.5 text-xs font-medium tracking-wide text-muted uppercase">Chats</p>
         <div class="min-h-0 flex-1 overflow-y-auto px-2">
+          <ProjectList
+            projects={props.projects}
+            activeProjectId={props.activeProjectId}
+            naming={namingProject}
+            onStartNaming={() => setNamingProject(true)}
+            onName={(name) => {
+              setNamingProject(false);
+
+              if (name) {
+                props.onCreateProject(name);
+              }
+            }}
+          />
+          <h2 class="px-3 pt-5 pb-1.5 text-xs font-medium tracking-wide text-muted uppercase">
+            Chats
+          </h2>
           <SessionList
             sessions={sessions}
             activeSessionId={activeSessionId}
@@ -88,7 +113,20 @@ export function Shell(props: ShellProps) {
           >
             <Icon name="menu" />
           </button>
-          <h1 class="min-w-0 flex-1 truncate px-1 text-[15px] font-medium">{title}</h1>
+          <div class="flex min-w-0 flex-1 items-center gap-1 px-1 text-[15px]">
+            {props.titleProject && (
+              <>
+                <Link
+                  href={props.titleProject.href}
+                  class="focus-ring max-w-[40%] shrink-0 truncate rounded-md text-muted hover:text-ink"
+                >
+                  {props.titleProject.name}
+                </Link>
+                <Icon name="chevron" class="size-3.5 shrink-0 text-muted" />
+              </>
+            )}
+            <h1 class="min-w-0 truncate font-medium">{title}</h1>
+          </div>
           <button
             type="button"
             class="focus-ring rounded-lg p-2 text-muted hover:text-ink"
@@ -98,7 +136,7 @@ export function Shell(props: ShellProps) {
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
           </button>
           <Link
-            href="/"
+            href={newChatHref}
             class="focus-ring rounded-lg p-2 text-muted hover:text-ink md:hidden"
             aria-label="New chat"
           >

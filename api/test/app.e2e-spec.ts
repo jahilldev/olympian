@@ -114,6 +114,7 @@ describe('Achilles API over a stub Hermes', () => {
         lastActiveAt: '2027-01-15T08:00:00.000Z',
         running: false,
         pinned: false,
+        projectId: null,
         tokens: 1500,
       },
     ]);
@@ -170,6 +171,12 @@ describe('Achilles API over a stub Hermes', () => {
     const afterwards = await request(baseUrl).get('/api/chat/sessions/api_1').expect(200);
 
     expect(afterwards.body.running).toBe(false);
+    expect(afterwards.body.messages.at(-1).stats).toMatchObject({
+      tokensPerSecond: 51.3,
+      outputTokens: 300,
+      inputTokens: 1200,
+    });
+    expect(afterwards.body.messages[0].stats).toBeNull();
     expect(await runEvents(baseUrl, 'api_1')).toEqual([]);
     await request(baseUrl)
       .post('/api/chat/sessions/api_1/steer')
@@ -597,6 +604,7 @@ describe('Achilles API over a stub Hermes', () => {
       .send({ message: 'Weather in Leeds?' })
       .expect(202);
     hermes.finishStream();
+    await new Promise((resolve) => setTimeout(resolve, 100));
     await request(baseUrl).patch('/api/chat/sessions/api_1').send({ pinned: true }).expect(200);
     await new Promise((resolve) => setTimeout(resolve, 100));
     listening.abort();
@@ -607,6 +615,80 @@ describe('Achilles API over a stub Hermes', () => {
       { type: 'session', sessionId: 'api_1', running: false },
       { type: 'sessions' },
     ]);
+  });
+
+  it('keeps a project: its folder, its notes, and what its chats are told each turn', async () => {
+    await request(baseUrl).post('/api/projects').send({ name: ' ' }).expect(400);
+    await request(baseUrl)
+      .post('/api/chat/sessions')
+      .send({ projectId: 'no-such-project' })
+      .expect(404);
+
+    const created = await request(baseUrl)
+      .post('/api/projects')
+      .send({ name: 'Kitchen refit', instructions: 'Prices in pounds.' })
+      .expect(201);
+
+    expect(created.body).toMatchObject({
+      id: 'kitchen-refit',
+      folder: 'projects/kitchen-refit',
+      chats: 0,
+      notes: '',
+    });
+
+    const workspace = await request(baseUrl).get('/api/files').query({ path: 'projects' });
+
+    expect(workspace.body.entries).toMatchObject([{ name: 'kitchen-refit', directory: true }]);
+
+    await request(baseUrl)
+      .patch('/api/projects/kitchen-refit')
+      .send({ name: 'Kitchen', notes: '5 Dec: oak worktops chosen.' })
+      .expect(200);
+    expect(
+      await readFile(
+        join(process.env.WORKSPACE_DIR!, 'projects', 'kitchen-refit', 'NOTES.md'),
+        'utf8',
+      ),
+    ).toBe('5 Dec: oak worktops chosen.');
+
+    const session = await request(baseUrl)
+      .post('/api/chat/sessions')
+      .send({ projectId: 'kitchen-refit' })
+      .expect(201);
+
+    expect(session.body.projectId).toBe('kitchen-refit');
+
+    const listed = await request(baseUrl).get('/api/projects').expect(200);
+
+    expect(listed.body).toMatchObject([{ id: 'kitchen-refit', name: 'Kitchen', chats: 1 }]);
+
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/messages')
+      .send({ message: 'Which worktops?' })
+      .expect(202);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const instructions = hermes.lastChatBody().instructions as string;
+
+    expect(instructions).toContain('the project "Kitchen"');
+    expect(instructions).toContain('starting with /workspace/projects/kitchen-refit/,');
+    expect(instructions).toContain('Prices in pounds.');
+    expect(instructions).toContain('5 Dec: oak worktops chosen.');
+    hermes.finishStream();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    await request(baseUrl).delete('/api/projects/kitchen-refit').expect(204);
+    await request(baseUrl).get('/api/projects/kitchen-refit').expect(404);
+
+    const afterwards = await request(baseUrl).get('/api/chat/sessions/api_1').expect(200);
+
+    expect(afterwards.body.projectId).toBeNull();
+    expect(
+      await readFile(
+        join(process.env.WORKSPACE_DIR!, 'projects', 'kitchen-refit', 'NOTES.md'),
+        'utf8',
+      ),
+    ).toBe('5 Dec: oak worktops chosen.');
   });
 
   it('says push is off when the server has no keys', async () => {

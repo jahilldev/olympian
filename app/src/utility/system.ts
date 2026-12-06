@@ -103,6 +103,19 @@ export function speedReadout(speed: NonNullable<Load['speed']>): string {
     : 'Nothing written yet';
 }
 
+/**
+ * What a reply that shows nothing new says it is doing: thinking, with how fast, while the
+ * model is writing something that has not arrived; reading while it takes the conversation in;
+ * else only that it is working, as while a tool runs.
+ */
+export function waitingLine(speed: Load['speed'] | undefined, fallback: string): string {
+  if (speed?.generating && speed.liveTokensPerSecond > 0) {
+    return `Thinking · ${tokensPerSecond(speed.liveTokensPerSecond)}`;
+  }
+
+  return speed?.generating ? 'Reading the conversation' : fallback;
+}
+
 /** Rates as shares of the fastest among them, so the plot fills its height whatever the model's speed. */
 export function sharesOfPeak(rates: number[]): number[] {
   const peak = Math.max(0, ...rates);

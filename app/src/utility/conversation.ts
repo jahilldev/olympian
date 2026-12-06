@@ -1,4 +1,12 @@
-import type { Message, Turn, WorkEntry } from '../model';
+import {
+  MEDIA_LINE_PATTERN,
+  type Message,
+  type ReplyPart,
+  type ReplyStats,
+  type Turn,
+  type WorkEntry,
+} from '../model';
+import { isImagePath } from './files';
 
 /**
  * The user message a retry goes back to: the message itself when the user wrote it, else the
@@ -75,4 +83,67 @@ export function conversationTurns(messages: Message[]): Turn[] {
  */
 export function turnsBeforeRun(turns: Turn[]): Turn[] {
   return turns.at(-1)?.kind === 'reply' ? turns.slice(0, -1) : turns;
+}
+
+/** 4000 → "1h 7m", 95 → "1m 35s", 8 → "8s". */
+function duration(seconds: number): string {
+  if (seconds >= 3600) {
+    return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
+  }
+
+  return seconds >= 60 ? `${Math.floor(seconds / 60)}m ${seconds % 60}s` : `${seconds}s`;
+}
+
+/** How a reply went, as the line beneath it: its speed when known, what it wrote, how long it took. */
+/**
+ * An answer split at the lines that attach a saved file. A picture among the reply's files is
+ * drawn where its line was; any other attachment's line is dropped, since the file is already
+ * listed under the answer.
+ */
+export function replyParts(content: string, files: string[]): ReplyPart[] {
+  const parts: ReplyPart[] = [];
+  let textLines: string[] = [];
+
+  const closeText = () => {
+    const text = textLines.join('\n').trim();
+
+    if (text) {
+      parts.push({ kind: 'text', text });
+    }
+
+    textLines = [];
+  };
+
+  for (const line of content.split('\n')) {
+    const attachedPath = MEDIA_LINE_PATTERN.exec(line)?.[1];
+
+    if (!attachedPath) {
+      textLines.push(line);
+      continue;
+    }
+
+    // The line names the file as the assistant sees it; the reply's files are workspace paths.
+    const imagePath = files.find(
+      (path) => isImagePath(path) && (attachedPath === path || attachedPath.endsWith(`/${path}`)),
+    );
+
+    if (imagePath) {
+      closeText();
+      parts.push({ kind: 'image', path: imagePath });
+    }
+  }
+
+  closeText();
+
+  return parts;
+}
+
+export function replyStatsLine(stats: ReplyStats): string {
+  return [
+    stats.tokensPerSecond ? `${Math.round(stats.tokensPerSecond)} tokens/s` : null,
+    `${stats.outputTokens.toLocaleString('en')} tokens`,
+    duration(stats.seconds),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }

@@ -1,5 +1,7 @@
 import type { ApprovalChoice, Draft } from '../../model';
+import { useModelActivity } from '../../hooks/use-model-activity';
 import { runningTool, workBlocks } from '../../utility/run';
+import { waitingLine } from '../../utility/system';
 import { Icon } from '../Icon';
 import { WorkBlocks } from '../WorkLog/WorkBlocks';
 import { ApprovalCard } from './ApprovalCard';
@@ -17,16 +19,25 @@ export function DraftBubble({ draft, waitingLabel, onAnswer }: DraftBubbleProps)
   // Between steps nothing on screen is moving, so the line below says the run is still going.
   const idle = lastEntry?.kind !== 'text' && !runningTool(draft.entries);
   const waiting = idle && !draft.failure && !draft.approval;
+  const modelSpeed = useModelActivity(waiting);
 
   return (
     <div class="flex flex-col gap-3" aria-live="polite">
-      <WorkBlocks blocks={workBlocks(draft.entries)} />
-      {waiting && (
-        <p class="flex items-center gap-2 text-sm text-muted">
-          <span class="dot-pulse size-2 rounded-full bg-accent" />
-          {draft.entries.length === 0 ? waitingLabel : 'Working'}
-        </p>
-      )}
+      <WorkBlocks
+        blocks={workBlocks(draft.entries)}
+        live={!draft.failure}
+        waiting={
+          waiting
+            ? {
+                icon: modelSpeed?.generating ? 'thought' : 'bolt',
+                label: waitingLine(
+                  modelSpeed,
+                  draft.entries.length === 0 ? waitingLabel : 'Working',
+                ),
+              }
+            : null
+        }
+      />
       {draft.approval && <ApprovalCard approval={draft.approval} onAnswer={onAnswer} />}
       {draft.failure && (
         <p class="flex items-center gap-2 text-sm text-danger">

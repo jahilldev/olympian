@@ -1,4 +1,5 @@
 import type { components } from './schema';
+import type { IconName } from './components/Icon/paths';
 
 export type Session = components['schemas']['SessionDto'];
 
@@ -7,6 +8,8 @@ export type SessionDetail = components['schemas']['SessionDetailDto'];
 export type Message = SessionDetail['messages'][number];
 
 export type ToolUse = Message['tools'][number];
+
+export type ReplyStats = NonNullable<Message['stats']>;
 
 /**
  * A conversation as it is read: what the user sent, then one reply. A reply is every message the
@@ -25,6 +28,12 @@ export type Turn =
     };
 
 export type SessionChanges = components['schemas']['SessionUpdateDto'];
+
+export type Project = components['schemas']['ProjectDto'];
+
+export type ProjectDetail = components['schemas']['ProjectDetailDto'];
+
+export type ProjectChanges = components['schemas']['ProjectUpdateDto'];
 
 export type FileListing = components['schemas']['FileListingDto'];
 
@@ -112,6 +121,7 @@ export type RunEvent =
   | { type: 'thinking'; text: string }
   | { type: 'tool'; name: string; status: StepStatus; preview: string | null }
   | { type: 'note'; text: string }
+  | { type: 'usage'; inputTokens: number; outputTokens: number }
   | ({ type: 'approval' } & ApprovalRequest)
   | { type: 'approval-settled' }
   | { type: 'completed'; content: string }
@@ -126,6 +136,7 @@ export type StepStatus = 'started' | 'completed' | 'failed';
  */
 export type ChatChange =
   | { type: 'sessions' }
+  | { type: 'projects' }
   | { type: 'session'; sessionId: string; running: boolean }
   | { type: 'ping' };
 
@@ -150,10 +161,34 @@ export interface Draft {
 }
 
 /** What a workspace file can be shown as without leaving the app. */
-export type PreviewKind = 'markdown' | 'text' | 'image' | 'none';
+export type PreviewKind = 'markdown' | 'text' | 'table' | 'image' | 'pdf' | 'none';
 
 export type FilePreview =
-  { kind: 'markdown' | 'text'; text: string } | { kind: 'image'; url: string } | { kind: 'none' };
+  | { kind: 'markdown' | 'text' | 'table'; text: string }
+  | { kind: 'image' | 'pdf'; url: string }
+  | { kind: 'none' };
+
+/** Where a file browser can go: into a folder, or to one file. */
+export type BrowseTarget = { folder: string } | { file: string };
+
+/** The page a file browser is on, and the workspace folder it does not go above. */
+export interface BrowsePlace {
+  pagePath: string;
+  rootPath: string;
+}
+
+export type ProjectTab = 'chats' | 'files' | 'notes' | 'instructions';
+
+export const PROJECT_TABS: { tab: ProjectTab; label: string }[] = [
+  { tab: 'chats', label: 'Chats' },
+  { tab: 'files', label: 'Files' },
+  { tab: 'notes', label: 'Notes' },
+  { tab: 'instructions', label: 'Instructions' },
+];
+
+export const PROJECT_NAME_MAX_LENGTH = 60;
+
+export const PROJECT_INSTRUCTIONS_MAX_LENGTH = 8000;
 
 /** The part of the browser's speech recognition the dictation hook uses. */
 export interface SpeechRecognitionLike {
@@ -222,6 +257,45 @@ export const TOOL_LABELS: Record<string, string> = {
   todo: 'Planning',
 };
 
+/** The picture that stands for each Hermes tool. A tool not listed shows the general one. */
+export const TOOL_ICONS: Record<string, IconName> = {
+  web_search: 'search',
+  web_fetch: 'globe',
+  web_extract: 'globe',
+  terminal: 'terminal',
+  execute_code: 'terminal',
+  read_file: 'file',
+  write_file: 'pencil',
+  patch: 'pencil',
+  search_files: 'folder',
+  memory: 'book',
+  session_search: 'chat',
+  cronjob: 'clock',
+  delegate_task: 'person',
+  vision_analyze: 'eye',
+  todo: 'check',
+};
+
+export const BROWSER_TOOL_ICON: IconName = 'globe';
+
+export const FALLBACK_TOOL_ICON: IconName = 'bolt';
+
+/** How many kinds of tool the folded line of a finished reply pictures. */
+export const WORK_SUMMARY_ICONS = 4;
+
+/**
+ * Steps as they are drawn: a thought, or a run of the same kind of tool as one row with each
+ * thing it was asked beneath it, so eight searches read as one search of eight.
+ */
+export type StepGroup =
+  | { kind: 'thinking'; text: string }
+  | {
+      kind: 'tools';
+      label: string;
+      icon: IconName;
+      tools: Extract<WorkEntry, { kind: 'tool' }>[];
+    };
+
 export const BROWSER_TOOL_PREFIX = 'browser_';
 
 export const BROWSER_TOOL_LABEL = 'Using the browser';
@@ -253,24 +327,57 @@ export const PREVIEW_TEXT_LIMIT = 200_000;
 
 export const COPIED_NOTICE_MS = 1500;
 
-export const TEXT_FILE_EXTENSIONS = [
-  'txt',
-  'json',
-  'csv',
-  'log',
-  'py',
-  'js',
-  'ts',
-  'tsx',
-  'sh',
-  'yaml',
-  'yml',
-  'toml',
-  'html',
-  'css',
-  'xml',
-  'sql',
-];
+/** The language each kind of script or data file is coloured as, by extension. */
+export const CODE_LANGUAGES: Record<string, string> = {
+  py: 'python',
+  js: 'javascript',
+  mjs: 'javascript',
+  cjs: 'javascript',
+  jsx: 'javascript',
+  ts: 'typescript',
+  tsx: 'typescript',
+  sh: 'bash',
+  bash: 'bash',
+  zsh: 'bash',
+  json: 'json',
+  jsonl: 'json',
+  yaml: 'yaml',
+  yml: 'yaml',
+  toml: 'ini',
+  ini: 'ini',
+  html: 'xml',
+  xml: 'xml',
+  svg: 'xml',
+  css: 'css',
+  scss: 'scss',
+  sql: 'sql',
+  go: 'go',
+  rs: 'rust',
+  java: 'java',
+  kt: 'kotlin',
+  swift: 'swift',
+  c: 'c',
+  h: 'c',
+  cpp: 'cpp',
+  rb: 'ruby',
+  php: 'php',
+  lua: 'lua',
+  r: 'r',
+  diff: 'diff',
+  patch: 'diff',
+};
+
+export const TEXT_FILE_EXTENSIONS = ['txt', 'log', 'env', 'conf', ...Object.keys(CODE_LANGUAGES)];
+
+/** What separates the cells of each kind of table file. */
+export const TABLE_FILE_DELIMITERS: Record<string, string> = { csv: ',', tsv: '\t' };
+
+export const TABLE_PREVIEW_ROWS = 200;
+
+/** Past this a file is shown uncoloured: colouring a very long file stalls a phone. */
+export const HIGHLIGHT_TEXT_LIMIT = 100_000;
+
+export const PDF_FILE_TYPE = 'application/pdf';
 
 export const IMAGE_FILE_TYPES: Record<string, string> = {
   png: 'image/png',
@@ -344,3 +451,21 @@ export const APPROVAL_LABELS: Record<ApprovalChoice, string> = {
   always: 'Always allow',
   deny: 'Deny',
 };
+
+/** The Files page, which looks through the whole workspace. */
+export const WORKSPACE_PLACE: BrowsePlace = { pagePath: '/files', rootPath: '' };
+
+/** A reply's answer as it is drawn: its words, and each picture it saved, where the answer put it. */
+export type ReplyPart = { kind: 'text'; text: string } | { kind: 'image'; path: string };
+
+/** A line by which Hermes attaches a file it saved to a reply: `MEDIA:` and the file's path. */
+export const MEDIA_LINE_PATTERN = /^\s*MEDIA:\s*(\S+)\s*$/;
+
+/** How many of a group's latest requests are listed; the ones before them fold away. */
+export const TOOL_GROUP_SHOWN = 4;
+
+/** What a reply is doing while nothing new has arrived, drawn as the last of its steps. */
+export interface WaitingStep {
+  icon: IconName;
+  label: string;
+}

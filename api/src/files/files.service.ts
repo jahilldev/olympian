@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { createReadStream, type ReadStream } from 'node:fs';
-import { mkdir, readdir, realpath, stat, unlink, writeFile } from 'node:fs/promises';
-import { basename, join, relative, resolve } from 'node:path';
+import { mkdir, readFile, readdir, realpath, stat, unlink, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { FilesConfig } from './files.config.js';
 import {
   UPLOADS_DIRECTORY,
@@ -77,18 +77,8 @@ export class FilesService {
    * @throws BadRequestException when the folder is outside the workspace.
    */
   async save(directoryPath: string, uploads: UploadedFile[]): Promise<FileEntry[]> {
-    await mkdir(this.config.workspace, { recursive: true });
-
+    const directory = await this.directoryInside(directoryPath);
     const workspace = await realpath(this.config.workspace);
-    const requestedDirectory = resolve(workspace, directoryPath);
-
-    if (!isInside(workspace, requestedDirectory)) {
-      throw new BadRequestException('That folder is outside the workspace');
-    }
-
-    await mkdir(requestedDirectory, { recursive: true });
-
-    const directory = await this.resolveInside(workspace, directoryPath);
     const savedEntries: FileEntry[] = [];
 
     for (const upload of uploads) {
@@ -121,6 +111,42 @@ export class FilesService {
     }
 
     return savedEntry;
+  }
+
+  /**
+   * Makes a workspace folder, and the folders on the way to it, when they are not there yet.
+   *
+   * @throws BadRequestException when the folder is outside the workspace.
+   */
+  async makeDirectory(directoryPath: string): Promise<void> {
+    await this.directoryInside(directoryPath);
+  }
+
+  /** A workspace text file's words, or null when there is no such file. */
+  async readText(path: string): Promise<string | null> {
+    const workspace = await this.workspaceRoot();
+    const file = workspace ? await this.resolveInside(workspace, path).catch(() => null) : null;
+
+    return file ? readFile(file, 'utf8').catch(() => null) : null;
+  }
+
+  /**
+   * Writes a workspace text file, replacing what it held and making its folder if need be.
+   *
+   * @throws BadRequestException when the path is outside the workspace.
+   */
+  async writeText(path: string, fileText: string): Promise<void> {
+    const directory = await this.directoryInside(dirname(path));
+    const workspace = await realpath(this.config.workspace);
+    // A file already there is resolved first, so a link the assistant left in its place is
+    // followed and checked before anything is written through it.
+    const existingFile = await realpath(join(directory, basename(path))).catch(() => null);
+
+    if (existingFile && !isInside(workspace, existingFile)) {
+      throw new BadRequestException('That file is outside the workspace');
+    }
+
+    await writeFile(existingFile ?? join(directory, basename(path)), fileText, 'utf8');
   }
 
   /**
@@ -190,6 +216,22 @@ export class FilesService {
     }
 
     return join(directory, candidateName);
+  }
+
+  /** The real location of a workspace folder, made when it is not there yet. */
+  private async directoryInside(directoryPath: string): Promise<string> {
+    await mkdir(this.config.workspace, { recursive: true });
+
+    const workspace = await realpath(this.config.workspace);
+    const requestedDirectory = resolve(workspace, directoryPath);
+
+    if (!isInside(workspace, requestedDirectory)) {
+      throw new BadRequestException('That folder is outside the workspace');
+    }
+
+    await mkdir(requestedDirectory, { recursive: true });
+
+    return this.resolveInside(workspace, directoryPath);
   }
 
   private workspaceRoot(): Promise<string | null> {

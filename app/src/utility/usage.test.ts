@@ -10,6 +10,7 @@ function session(overrides: Partial<Session>): Session {
     lastActiveAt: null,
     running: false,
     pinned: false,
+    projectId: null,
     tokens: 0,
     ...overrides,
   };

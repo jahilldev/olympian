@@ -1,7 +1,10 @@
 import type { FilePreview as Preview } from '../../model';
 import { fileUrl } from '../../service';
+import { codeLanguage, tableDelimiter } from '../../utility/files';
 import { Icon } from '../Icon';
 import { Markdown } from '../Markdown';
+import { CodeView } from './CodeView';
+import { TableView } from './TableView';
 
 interface FilePreviewProps {
   filePath: string;
@@ -43,9 +46,22 @@ export function FilePreview({ filePath, preview, onDelete }: FilePreviewProps) {
         </div>
       )}
       {preview?.kind === 'text' && (
-        <pre class="overflow-x-auto rounded-xl border border-line bg-surface px-4 py-3 font-mono text-xs leading-5">
-          {preview.text}
-        </pre>
+        <CodeView text={preview.text} language={codeLanguage(filePath)} />
+      )}
+      {preview?.kind === 'table' && (
+        <TableView text={preview.text} delimiter={tableDelimiter(filePath)} />
+      )}
+      {preview?.kind === 'pdf' && (
+        <object
+          data={preview.url}
+          type="application/pdf"
+          class="h-[75vh] w-full rounded-xl border border-line bg-surface"
+          aria-label="The document"
+        >
+          <p class="px-4 py-10 text-center text-sm text-muted">
+            This browser does not show documents in the page. Download it to open it.
+          </p>
+        </object>
       )}
       {preview?.kind === 'image' && (
         <img src={preview.url} alt="" class="max-w-full self-start rounded-xl border border-line" />

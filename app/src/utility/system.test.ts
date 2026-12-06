@@ -10,6 +10,7 @@ import {
   sharesOfPeak,
   speedReadout,
   systemSummary,
+  waitingLine,
 } from './system';
 
 function system(overrides: Partial<System>): System {
@@ -125,5 +126,26 @@ describe('sharesOfPeak', () => {
   it('scales rates to the fastest, and stays flat when nothing was written', () => {
     expect(sharesOfPeak([0, 25, 50])).toEqual([0, 0.5, 1]);
     expect(sharesOfPeak([0, 0])).toEqual([0, 0]);
+  });
+});
+
+describe('waitingLine', () => {
+  const speed = {
+    generating: true,
+    liveTokensPerSecond: 47.3,
+    lastTokensPerSecond: 55,
+    lastSecondsToFirstToken: 1,
+  };
+
+  it('says the model is thinking, and how fast, while it writes what has not arrived', () => {
+    expect(waitingLine(speed, 'Working')).toBe('Thinking · 47 tokens/s');
+  });
+
+  it('says it is reading before the first word, and falls back when the model is idle', () => {
+    expect(waitingLine({ ...speed, liveTokensPerSecond: 0 }, 'Working')).toBe(
+      'Reading the conversation',
+    );
+    expect(waitingLine({ ...speed, generating: false }, 'Working')).toBe('Working');
+    expect(waitingLine(undefined, 'Loading the model')).toBe('Loading the model');
   });
 });

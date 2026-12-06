@@ -31,6 +31,8 @@ import { useChatChanges } from './use-chat-changes';
 
 interface ConversationOptions {
   sessionId: string | null;
+  /** The project a chat started here joins; null for an ordinary chat. */
+  projectId: string | null;
   /** The model that answers: the one this device chose, else the default; null until it is known. */
   model: string | null;
   /** Where the phone is, when its owner shares that; asked for as each message is sent. */
@@ -47,7 +49,7 @@ interface ConversationOptions {
  * and returning to the app reloads whatever happened meanwhile.
  */
 export function useConversation(options: ConversationOptions) {
-  const { sessionId, model, locate, onCreated, onReplied } = options;
+  const { sessionId, projectId, model, locate, onCreated, onReplied } = options;
   const [editing, setEditing] = useState<MessageEdit | null>(null);
   const [title, setTitle] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -260,7 +262,7 @@ export function useConversation(options: ConversationOptions) {
       }
 
       if (!id) {
-        const { data, error: createError } = await createSession();
+        const { data, error: createError } = await createSession(projectId);
 
         if (createError || !data) {
           setError(errorMessage(createError));
@@ -285,6 +287,7 @@ export function useConversation(options: ConversationOptions) {
           thinking: null,
           images: outgoing.images.length,
           files: outgoing.files,
+          stats: null,
         },
       ]);
       setSentImages((current) => ({ ...current, [pendingId]: outgoing.images }));
@@ -311,7 +314,7 @@ export function useConversation(options: ConversationOptions) {
       void follow(id);
       sending.current = false;
     },
-    [sessionId, model, locate, onCreated, follow],
+    [sessionId, projectId, model, locate, onCreated, follow],
   );
 
   const send = useCallback(

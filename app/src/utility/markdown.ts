@@ -7,6 +7,12 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     node.setAttribute('target', '_blank');
     node.setAttribute('rel', 'noopener noreferrer');
   }
+
+  if (node.tagName === 'IMG') {
+    node.setAttribute('loading', 'lazy');
+    // A picture is fetched from whoever hosts it; it is not told which page asked.
+    node.setAttribute('referrerpolicy', 'no-referrer');
+  }
 });
 
 /** Markdown as HTML safe to insert: the assistant's text quotes pages from the open web. */
