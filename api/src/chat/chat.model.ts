@@ -8,6 +8,7 @@ import type {
   compactSchema,
   replyModeSchema,
   rewindSchema,
+  runningSchema,
   searchHitSchema,
   hermesSessionSchema,
   messageSchema,
@@ -38,6 +39,8 @@ export type SearchHit = z.infer<typeof searchHitSchema>;
 export type ToolUse = z.infer<typeof toolUseSchema>;
 
 export type CompactInput = z.infer<typeof compactSchema>;
+
+export type ModelLoad = z.infer<typeof runningSchema>;
 
 export type ReplyMode = z.infer<typeof replyModeSchema>;
 
@@ -83,6 +86,13 @@ export type ChatChange =
  * minutes on this machine, and a busy model server takes longer.
  */
 export const COMPACT_TIMEOUT_MS = 15 * 60_000;
+
+/**
+ * How full a chat's context is after a reply for it to be made shorter there and then. Hermes
+ * does it itself at three quarters, in the middle of a reply, which is then held up for the
+ * minutes the summary takes. This is far enough under that for a long reply to fit in between.
+ */
+export const SELF_COMPACT_SHARE = 0.6;
 
 export const CHANGE_PING_INTERVAL_MS = 25_000;
 

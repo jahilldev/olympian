@@ -57,6 +57,11 @@ export class ScheduleService {
     return this.jobList.getAll();
   }
 
+  /** Whether a job is running now, and so may be calling the model. */
+  async isRunningJob(): Promise<boolean> {
+    return (await this.jobList.getAll()).some((job) => job.running);
+  }
+
   createJob(input: JobCreateInput): Promise<Job> {
     return this.jobWrite.create(input);
   }

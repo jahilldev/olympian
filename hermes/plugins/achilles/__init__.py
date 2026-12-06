@@ -4,10 +4,10 @@ The gateway's API lists and forks sessions but neither searches their messages, 
 nor compacts one. Search and rewind go through Hermes' storage interface, the way its own CLI
 does; compaction is asked of the running gateway, which owns the session.
 
-A scheduled job also waits its turn here. The model server answers one conversation at a time
-and keeps only the last one ready, so a job that runs while a chat is being answered makes both
-read their whole conversation again at every step. Before each of its model calls a job asks
-the Achilles server whether a chat is being answered, and holds until none is.
+A scheduled job also waits its turn here. The model server keeps a place for each of a few
+conversations, and one more than it has places for makes each read its whole conversation again
+whenever it gets a turn. Before each of its model calls a job asks the Achilles server whether
+the model has a place free, and holds until it has.
 """
 
 from __future__ import annotations
@@ -33,14 +33,14 @@ HOLD_POLL_SECONDS = 5
 HOLD_LIMIT_SECONDS = 1800
 
 
-def _chats_running() -> int:
-    """How many chats Achilles is answering; none when it cannot be asked, so a job never
-    waits on a server that is down."""
+def _model_is_full() -> bool:
+    """Whether chats have every place the model has; not when Achilles cannot be asked, so a job
+    never waits on a server that is down."""
     try:
         with urllib.request.urlopen(f"{ACHILLES_URL}/api/chat/sessions/running", timeout=3) as response:
-            return int(json.load(response).get("running", 0))
+            return int(json.load(response).get("free", 1)) == 0
     except Exception:
-        return 0
+        return False
 
 
 def _hold_job_for_chats(platform: str = "", **_request) -> None:
@@ -49,7 +49,7 @@ def _hold_job_for_chats(platform: str = "", **_request) -> None:
 
     held_until = time.monotonic() + HOLD_LIMIT_SECONDS
 
-    while time.monotonic() < held_until and _chats_running() > 0:
+    while time.monotonic() < held_until and _model_is_full():
         time.sleep(HOLD_POLL_SECONDS)
 
 

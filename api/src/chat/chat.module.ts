@@ -4,6 +4,7 @@ import { ModelModule } from '../model/model.module.js';
 import { UsageModule } from '../usage/usage.module.js';
 import { NotifyModule } from '../notify/notify.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
+import { ScheduleModule } from '../schedule/schedule.module.js';
 import { ChatService } from './chat.service.js';
 import { ChatAppController } from './controllers/app.controller.js';
 import { MessageImagesQuery } from './query/message-images.hermes.js';
@@ -20,7 +21,7 @@ import { SessionReadQuery } from './query/session-read.hermes.js';
 import { SessionWriteMutation } from './query/session-write.hermes.js';
 
 @Module({
-  imports: [NotifyModule, FilesModule, ModelModule, UsageModule, ProjectsModule],
+  imports: [NotifyModule, FilesModule, ModelModule, UsageModule, ProjectsModule, ScheduleModule],
   controllers: [ChatAppController],
   providers: [
     ChatService,

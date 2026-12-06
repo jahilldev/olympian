@@ -11,5 +11,6 @@ import { ScheduleService } from './schedule.service.js';
   imports: [NotifyModule, FilesModule],
   controllers: [ScheduleAppController],
   providers: [ScheduleService, JobDeleteMutation, JobListQuery, JobWriteMutation],
+  exports: [ScheduleService],
 })
 export class ScheduleModule {}

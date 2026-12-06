@@ -3,6 +3,7 @@ import type { HermesMessage, ServerSentEvent } from './chat.model.js';
 import {
   conversationMessages,
   latestReplyFiles,
+  isFillingContext,
   messageContent,
   messageWithFiles,
   locationInstructions,
@@ -346,5 +347,16 @@ describe('latestReplyFiles', () => {
     ];
 
     expect(latestReplyFiles(conversationMessages(transcript))).toEqual(['/workspace/report.md']);
+  });
+});
+
+describe('isFillingContext', () => {
+  it('is true from six tenths of the window', () => {
+    expect(isFillingContext(59_999, 100_000)).toBe(false);
+    expect(isFillingContext(60_000, 100_000)).toBe(true);
+  });
+
+  it('is false while the figure is not known', () => {
+    expect(isFillingContext(null, 100_000)).toBe(false);
   });
 });

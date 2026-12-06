@@ -93,7 +93,10 @@ export const hermesCompactSchema = z.object({
 });
 
 export const runningSchema = z.object({
-  running: z.number().describe('How many chats are being answered now'),
+  running: z.number().describe('How many chats are being answered or made shorter now'),
+  free: z
+    .number()
+    .describe('How many more conversations the model can take on without one waiting'),
 });
 
 export const sessionSchema = z.object({

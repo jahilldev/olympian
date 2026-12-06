@@ -60,7 +60,7 @@ export class ChatAppController {
   @Get('running')
   @ApiOkResponse({ type: RunningDto })
   running(): RunningDto {
-    return { running: this.chat.runningCount() };
+    return this.chat.modelLoad();
   }
 
   @Sse('changes')

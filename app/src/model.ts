@@ -292,6 +292,9 @@ export const DRAFT_REDRAW_INTERVAL_MS = 80;
  */
 export const DRAFT_STALL_MS = 2500;
 
+/** What a sent message waits on while its chat's earlier turns are being summarised. */
+export const MAKING_ROOM_LABEL = 'Making room in this chat';
+
 /** The tallest the message box grows before it scrolls. */
 export const COMPOSER_MAX_HEIGHT_PX = 200;
 

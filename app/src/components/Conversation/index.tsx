@@ -3,6 +3,7 @@ import { useConversation } from '../../hooks/use-conversation';
 import { useCopied } from '../../hooks/use-copied';
 import { useReadAloud } from '../../hooks/use-read-aloud';
 import { useStickToBottom } from '../../hooks/use-stick-to-bottom';
+import { MAKING_ROOM_LABEL } from '../../model';
 import type { Location, Message, SharedOpening, Voice } from '../../model';
 import { conversationTurns, isStored, turnsBeforeRun } from '../../utility/conversation';
 import { compactSession, messageImageUrl } from '../../service';
@@ -132,7 +133,7 @@ export function Conversation(props: ConversationProps) {
             {draft && (
               <DraftBubble
                 draft={draft}
-                waitingLabel={waitingLabel}
+                waitingLabel={props.compacting ? MAKING_ROOM_LABEL : waitingLabel}
                 otherChatsRunning={props.otherChatsRunning}
                 onAnswer={(choice) => void conversation.answer(choice)}
               />

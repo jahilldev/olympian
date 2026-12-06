@@ -122,27 +122,47 @@ if [ "${SEARCH_BACKEND}" = "ddgs" ]; then
     && note "DuckDuckGo search is installed." \
     || note "Could not install DuckDuckGo search; Hermes will use its own free search instead."
 fi
-if [ -n "${MODEL_PROMPT_CACHE_MB:-}" ] && command -v lemonade >/dev/null; then
-  # Lemonade passes a backend's own arguments (llamacpp.vulkan_args) and then ignores the general
-  # ones (llamacpp.args), so the limit is added to every set that has arguments, and to the
-  # general set only when none has. A set that names another limit is changed to this one, so
-  # that the figure in .env is the one in force.
+# Gives llama.cpp one flag through Lemonade, and succeeds when that changed anything. Lemonade
+# passes a backend's own arguments (llamacpp.vulkan_args) and then ignores the general ones
+# (llamacpp.args), so the flag is added to every set that has arguments, and to the general set
+# only when none has. A set that gives the flag another value is changed to this one, so that
+# the figure in .env is the one in force.
+set_llama_flag() {
+  local flag="$1" value="$2" changed=1 llama_args args_key args_value wanted_args
   llama_args="$(lemonade config 2>/dev/null | grep -E '^\s*llamacpp\.([a-z]+_)?args\s' || true)"
   if ! grep -qv '(empty)' <<<"${llama_args}"; then
     llama_args="  llamacpp.args  "
   fi
   while read -r args_key args_value; do
     [ -n "${args_key}" ] || continue
-    case "${args_value}" in
-      "(empty)" | *-cram*) continue ;;
-      *"--cache-ram ${MODEL_PROMPT_CACHE_MB}") continue ;;
-      *"--cache-ram ${MODEL_PROMPT_CACHE_MB} "*) continue ;;
-      *--cache-ram*) wanted_args="$(sed -E "s/--cache-ram +[0-9]+/--cache-ram ${MODEL_PROMPT_CACHE_MB}/" <<<"${args_value}")" ;;
-      *) wanted_args="${args_value:+${args_value} }--cache-ram ${MODEL_PROMPT_CACHE_MB}" ;;
+    case " ${args_value} " in
+      " (empty) " | *" ${flag} ${value} "*) continue ;;
+      *" ${flag} "*) wanted_args="$(sed -E "s/${flag} +[^ ]+/${flag} ${value}/" <<<"${args_value}")" ;;
+      *) wanted_args="${args_value:+${args_value} }${flag} ${value}" ;;
     esac
-    lemonade config set "${args_key}=${wanted_args}" >/dev/null 2>&1 \
-      && note "The model server keeps at most ${MODEL_PROMPT_CACHE_MB} MiB of past prompts in memory; it applies when the model next loads."
+    if lemonade config set "${args_key}=${wanted_args}" >/dev/null 2>&1; then
+      changed=0
+    fi
   done <<<"${llama_args}"
+  return "${changed}"
+}
+if [ -n "${MODEL_PROMPT_CACHE_MB:-}" ] && command -v lemonade >/dev/null; then
+  set_llama_flag --cache-ram "${MODEL_PROMPT_CACHE_MB}" \
+    && note "The model server keeps at most ${MODEL_PROMPT_CACHE_MB} MiB of past prompts in memory; it applies when the model next loads."
+fi
+if [ -n "${MODEL_SLOTS:-}" ] && command -v lemonade >/dev/null; then
+  # llama.cpp shares the context it is loaded with between its slots, so Lemonade is given the
+  # window times the slots for each conversation to have the whole window.
+  slots_context=$((MODEL_CONTEXT * MODEL_SLOTS))
+  slots_changed=1
+  if set_llama_flag --parallel "${MODEL_SLOTS}"; then
+    slots_changed=0
+  fi
+  if ! lemonade config 2>/dev/null | grep -qE "^\s*ctx_size\s+${slots_context}\s*$"; then
+    lemonade config set "ctx_size=${slots_context}" >/dev/null 2>&1 && slots_changed=0
+  fi
+  [ "${slots_changed}" -ne 0 ] \
+    || note "The model server answers ${MODEL_SLOTS} conversations at once, each with ${MODEL_CONTEXT} tokens; it applies when the model next loads."
 fi
 for voice_model in "${VOICE_TRANSCRIPTION_MODEL}" "${VOICE_SPEECH_MODEL}"; do
   [ -n "${voice_model}" ] || continue

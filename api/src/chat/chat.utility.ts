@@ -2,6 +2,7 @@ import {
   APPROVAL_CHOICES,
   APPROVAL_FALLBACK_DESCRIPTION,
   LOCATION_PRECISION,
+  SELF_COMPACT_SHARE,
   SNIPPET_MATCH_PATTERN,
   type ApprovalChoice,
   type Location,
@@ -383,4 +384,12 @@ export function locationInstructions(location: Location): string {
   const longitude = location.longitude.toFixed(LOCATION_PRECISION);
 
   return `The user's phone reports that they are at latitude ${latitude}, longitude ${longitude}. Use this when what they ask depends on where they are, and do not mention the coordinates unless asked.`;
+}
+
+/**
+ * Whether a chat should be made shorter now that a reply has ended: its context is known and
+ * has passed the share at which the next long reply could fill it.
+ */
+export function isFillingContext(contextTokens: number | null, windowTokens: number): boolean {
+  return contextTokens !== null && contextTokens >= windowTokens * SELF_COMPACT_SHARE;
 }

@@ -59,6 +59,7 @@ describe('Achilles API over a stub Hermes', () => {
     process.env.MODEL_URL = hermes.url;
     process.env.MODEL_KEY = API_KEY;
     process.env.MODEL_NAME = 'large-model';
+    process.env.MODEL_SLOTS = '2';
     process.env.HERMES_HOME = hermesHome;
     process.env.WORKSPACE_DIR = await mkdtemp(join(tmpdir(), 'achilles-workspace-'));
     await mkdir(join(process.env.WORKSPACE_DIR, 'reports'));
@@ -145,6 +146,10 @@ describe('Achilles API over a stub Hermes', () => {
     const whileRunning = await request(baseUrl).get('/api/chat/sessions/api_1').expect(200);
 
     expect(whileRunning.body.running).toBe(true);
+    expect((await request(baseUrl).get('/api/chat/sessions/running').expect(200)).body).toEqual({
+      running: 1,
+      free: 1,
+    });
     await request(baseUrl)
       .post('/api/chat/sessions/api_1/messages')
       .send({ message: 'Again' })

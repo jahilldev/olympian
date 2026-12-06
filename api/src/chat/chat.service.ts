@@ -17,6 +17,7 @@ import { EMPTY, Observable, ReplaySubject, Subject, finalize, interval, map, mer
 import { ModelService } from '../model/model.service.js';
 import { NotifyService } from '../notify/notify.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
+import { ScheduleService } from '../schedule/schedule.service.js';
 import { UsageService } from '../usage/usage.service.js';
 import { notificationBody } from '../notify/notify.utility.js';
 import {
@@ -26,6 +27,7 @@ import {
   turnInstructions,
   latestReplyFiles,
   researchInstructions,
+  isFillingContext,
 } from './chat.utility.js';
 import {
   APPROVAL_NOTICE_TITLE,
@@ -53,6 +55,7 @@ import {
   type CompactInput,
   REPLY_REASONING,
   RESEARCH_DIRECTORY,
+  type ModelLoad,
 } from './chat.model.js';
 import { MessageImagesQuery } from './query/message-images.hermes.js';
 import { SessionCompactMutation } from './query/session-compact.hermes.js';
@@ -77,7 +80,7 @@ export class ChatService {
 
   private readonly activeRuns = new Map<string, ActiveRun>();
 
-  private readonly compactingSessions = new Set<string>();
+  private readonly compactions = new Map<string, Promise<void>>();
 
   private readonly changes = new Subject<ChatChange>();
 
@@ -99,6 +102,7 @@ export class ChatService {
     private readonly usage: UsageService,
     private readonly projects: ProjectsService,
     private readonly files: FilesService,
+    private readonly schedule: ScheduleService,
     private readonly hermesConfig: HermesConfig,
   ) {}
 
@@ -182,21 +186,21 @@ export class ChatService {
   /**
    * Starts replacing the session's earlier turns with a summary of them, to make room in the
    * model's context. The model writes the summary, which takes minutes, so this returns at once
-   * and the change is announced when it is done. The figures of the replies are dropped: the
-   * turns that are kept get new ids.
+   * and the change is announced when it is done. A message sent meanwhile is answered once it
+   * is. The figures of the replies are dropped: the turns that are kept get new ids.
    *
    * @throws ConflictException while a reply is being written or a compaction is under way.
    */
   compact(sessionId: string, input: CompactInput): void {
-    if (this.activeRuns.has(sessionId) || this.compactingSessions.has(sessionId)) {
+    if (this.activeRuns.has(sessionId) || this.compactions.has(sessionId)) {
       throw new ConflictException('Wait for the reply to finish, or stop it');
     }
 
-    this.compactingSessions.add(sessionId);
+    this.compactions.set(sessionId, this.finishCompaction(sessionId, input.thorough));
     this.changes.next({ type: 'session', sessionId, running: false });
-    void this.finishCompaction(sessionId, input.thorough);
   }
 
+  /** Never rejects: a message sent meanwhile waits on this, and is answered either way. */
   private async finishCompaction(sessionId: string, thorough: boolean): Promise<void> {
     const refusal = await this.sessionCompact
       .compact(sessionId, thorough)
@@ -205,11 +209,11 @@ export class ChatService {
     if (refusal) {
       this.logger.warn(`Could not compact ${sessionId}: ${refusal}`);
     } else {
-      await this.usage.forget(sessionId);
+      await this.usage.forget(sessionId).catch(() => null);
     }
 
-    this.compactingSessions.delete(sessionId);
-    this.changes.next({ type: 'session', sessionId, running: false });
+    this.compactions.delete(sessionId);
+    this.changes.next({ type: 'session', sessionId, running: this.activeRuns.has(sessionId) });
   }
 
   /**
@@ -254,11 +258,15 @@ export class ChatService {
   }
 
   /**
-   * How many chats are being answered now. The model answers one conversation at a time, so a
-   * scheduled job asks this before each of its own calls and waits while it is not zero.
+   * How many chats have the model now, answered or made shorter, and how many more conversations
+   * it can take on. A scheduled job asks this before each of its own calls and waits while
+   * there is no room: one more conversation than the model has places for makes each read
+   * everything again whenever it gets a turn.
    */
-  runningCount(): number {
-    return this.activeRuns.size + this.compactingSessions.size;
+  modelLoad(): ModelLoad {
+    const running = new Set([...this.activeRuns.keys(), ...this.compactions.keys()]).size;
+
+    return { running, free: Math.max(0, this.model.slots() - running) };
   }
 
   /**
@@ -278,7 +286,8 @@ export class ChatService {
 
   /**
    * Starts a reply to a message and returns once Hermes has accepted the turn. The reply is read
-   * in the background; follow it with `followRun`.
+   * in the background; follow it with `followRun`. A chat that is being made shorter is answered
+   * as soon as that is done.
    *
    * @throws ConflictException when the session is already writing a reply.
    * @throws HttpException with Hermes' status when it refuses the turn.
@@ -286,10 +295,6 @@ export class ChatService {
   async sendMessage(sessionId: string, input: MessageSendInput): Promise<void> {
     if (this.activeRuns.has(sessionId)) {
       throw new ConflictException('A reply is already being written in this session');
-    }
-
-    if (this.compactingSessions.has(sessionId)) {
-      throw new ConflictException('This chat is being made shorter; it will be ready in a moment');
     }
 
     const run: ActiveRun = {
@@ -306,6 +311,8 @@ export class ChatService {
     this.activeRuns.set(sessionId, run);
 
     try {
+      await this.compactions.get(sessionId);
+
       const attachedFiles = (input.files ?? []).map((path) => this.files.agentPath(path));
       const replyEvents = await this.sessionChat.stream(
         sessionId,
@@ -496,9 +503,16 @@ export class ChatService {
     const watched = run.viewers > 0;
 
     // Before `done`, so the session a client reloads on it already carries the figures.
-    await this.recordReply(sessionId, run).catch((error: Error) =>
-      this.logger.warn(`Could not keep the figures of a reply: ${error.message}`),
-    );
+    const contextTokens = await this.recordReply(sessionId, run).catch((error: Error) => {
+      this.logger.warn(`Could not keep the figures of a reply: ${error.message}`);
+
+      return null;
+    });
+
+    if (reply && isFillingContext(contextTokens, this.model.contextTokens())) {
+      this.compact(sessionId, { thorough: false });
+    }
+
     run.events.next({ type: 'done' });
     run.events.complete();
     this.changes.next({ type: 'session', sessionId, running: false });
@@ -573,11 +587,16 @@ export class ChatService {
     });
   }
 
-  /** Keeps how a finished reply went, against the answer Hermes stored for it. */
-  private async recordReply(sessionId: string, run: ActiveRun): Promise<void> {
-    const [messages, speed] = await Promise.all([
+  /**
+   * Keeps how a finished reply went, against the answer Hermes stored for it.
+   *
+   * @returns How full the chat's context now is, in tokens; null when that is not known.
+   */
+  private async recordReply(sessionId: string, run: ActiveRun): Promise<number | null> {
+    const [messages, speed, sharedModel] = await Promise.all([
       this.sessionMessages.getLatest(sessionId),
       this.model.speed(),
+      this.sharesModel(sessionId),
     ]);
 
     await this.files.recordOrigin(
@@ -588,8 +607,10 @@ export class ChatService {
     const answer = messages.findLast((message) => message.role === 'assistant');
 
     if (!answer || !run.usage) {
-      return;
+      return null;
     }
+
+    const contextTokens = sharedModel ? null : (speed?.lastContextTokens ?? null);
 
     await this.usage.record({
       sessionId,
@@ -598,18 +619,25 @@ export class ChatService {
         tokensPerSecond: speed?.lastTokensPerSecond ?? null,
         outputTokens: run.usage.outputTokens,
         inputTokens: run.usage.inputTokens,
-        contextTokens: this.answeringOthers(sessionId) ? null : (speed?.lastContextTokens ?? null),
+        contextTokens,
         seconds: Math.round((Date.now() - run.startedAt) / 1000),
       },
     });
+
+    return contextTokens;
   }
 
   /**
-   * Whether another chat is being answered. The model server's figures are of its last request,
-   * whichever chat made it, so they are only this chat's while it has the model alone.
+   * Whether anything else has the model: another chat being answered or made shorter, or a
+   * scheduled job. The model server's figures are of its last request, whoever made it, so they
+   * are only this chat's while it has the model alone.
    */
-  private answeringOthers(sessionId: string): boolean {
-    return [...this.activeRuns.keys()].some((runningSessionId) => runningSessionId !== sessionId);
+  private async sharesModel(sessionId: string): Promise<boolean> {
+    const otherChat = [...this.activeRuns.keys(), ...this.compactions.keys()].some(
+      (busySessionId) => busySessionId !== sessionId,
+    );
+
+    return otherChat || (await this.schedule.isRunningJob().catch(() => false));
   }
 
   private async notifyApproval(sessionId: string, run: ActiveRun): Promise<void> {
@@ -649,7 +677,7 @@ export class ChatService {
     return {
       ...storedSession,
       running: this.activeRuns.has(storedSession.id),
-      compacting: this.compactingSessions.has(storedSession.id),
+      compacting: this.compactions.has(storedSession.id),
       projectId: sessionProjects.get(storedSession.id) ?? null,
     };
   }

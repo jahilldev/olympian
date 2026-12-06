@@ -19,6 +19,16 @@ export class ModelService {
     return this.modelSpeed.getCurrent();
   }
 
+  /** How many tokens of conversation the model holds. */
+  contextTokens(): number {
+    return this.config.contextTokens;
+  }
+
+  /** How many conversations the model answers at once. */
+  slots(): number {
+    return this.config.slots;
+  }
+
   /** The models the assistant can answer with, and which are in memory or busy now. */
   async overview(): Promise<ModelOverview> {
     const [offeredIds, loadedModels] = await Promise.all([
