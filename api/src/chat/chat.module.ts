@@ -11,6 +11,7 @@ import { MessageRewindMutation } from './query/message-rewind.hermes.js';
 import { MessageSearchQuery } from './query/message-search.hermes.js';
 import { RunApprovalMutation } from './query/run-approval.hermes.js';
 import { RunSteerMutation } from './query/run-steer.hermes.js';
+import { RunStopMutation } from './query/run-stop.hermes.js';
 import { SessionChatMutation } from './query/session-chat.hermes.js';
 import { SessionDeleteMutation } from './query/session-delete.hermes.js';
 import { SessionMessagesQuery } from './query/session-messages.hermes.js';
@@ -27,6 +28,7 @@ import { SessionWriteMutation } from './query/session-write.hermes.js';
     MessageSearchQuery,
     RunApprovalMutation,
     RunSteerMutation,
+    RunStopMutation,
     SessionChatMutation,
     SessionDeleteMutation,
     SessionMessagesQuery,

@@ -11,6 +11,8 @@ export interface StubHermes {
   storedUserText: { value: string };
   /** Whether the next chat stream stops to ask before a command. */
   asksApproval: { value: boolean };
+  /** How many more deletes are refused, as while a stopped turn still holds its session. */
+  deleteRefusals: { value: number };
   /** Resolves once the chat stream's client has gone away, as Hermes sees a stop. */
   streamClosed: Promise<void>;
   /** Lets the held chat stream finish. */
@@ -47,6 +49,7 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
   const requests: string[] = [];
   const storedUserText = { value: 'Weather in Leeds?' };
   const asksApproval = { value: false };
+  const deleteRefusals = { value: 0 };
   let lastChatBody: Record<string, unknown> = {};
   let finishStream = (): void => undefined;
   let markStreamClosed = (): void => undefined;
@@ -132,6 +135,18 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
         return json(response, 200, { jsonrpc: '2.0', id: 1, result: {} });
       case 'POST /v1/runs/run_1/steer':
         return json(response, 200, { status: 'queued' });
+      case 'POST /v1/runs/run_1/stop':
+        return json(response, 200, { run_id: 'run_1', status: 'stopping' });
+      case 'DELETE /api/sessions/api_1':
+        if (deleteRefusals.value > 0) {
+          deleteRefusals.value -= 1;
+
+          return json(response, 409, {
+            error: { message: "session 'api_1' has an active turn lease or compression lock" },
+          });
+        }
+
+        return json(response, 200, { deleted: true });
       case 'POST /api/sessions':
         return json(response, 200, { session: SESSION });
       case 'PATCH /api/sessions/api_1':
@@ -170,6 +185,7 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
     lastChatBody: () => lastChatBody,
     storedUserText,
     asksApproval,
+    deleteRefusals,
     streamClosed,
     finishStream: () => finishStream(),
     close: () =>

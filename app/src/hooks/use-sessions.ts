@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { Session, SessionChanges } from '../model';
-import { deleteSession, duplicateSession, listSessions, updateSession } from '../service';
+import {
+  deleteSession,
+  duplicateSession,
+  errorMessage,
+  listSessions,
+  updateSession,
+} from '../service';
 import { useChatChanges } from './use-chat-changes';
 
 export function useSessions() {
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     const { data } = await listSessions().catch(() => ({ data: undefined }));
@@ -17,7 +24,15 @@ export function useSessions() {
   const remove = useCallback(
     async (sessionId: string) => {
       setSessions((current) => current.filter((session) => session.id !== sessionId));
-      await deleteSession(sessionId);
+      setError(null);
+
+      const { error: deleteError } = await deleteSession(sessionId);
+
+      // A chat that could not be deleted comes back with the refresh; this says why.
+      if (deleteError) {
+        setError(errorMessage(deleteError));
+      }
+
       await refresh();
     },
     [refresh],
@@ -57,5 +72,5 @@ export function useSessions() {
     }
   });
 
-  return { sessions, refresh, remove, update, duplicate };
+  return { sessions, error, refresh, remove, update, duplicate };
 }

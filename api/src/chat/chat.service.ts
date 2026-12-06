@@ -1,5 +1,7 @@
 import {
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -42,6 +44,9 @@ import {
   type SessionUpdateInput,
   type SteerInput,
   CHANGE_PING_INTERVAL_MS,
+  SESSION_BUSY_MESSAGE,
+  SESSION_DELETE_ATTEMPTS,
+  SESSION_DELETE_RETRY_MS,
   type ChatChange,
 } from './chat.model.js';
 import { MessageImagesQuery } from './query/message-images.hermes.js';
@@ -49,6 +54,7 @@ import { MessageRewindMutation } from './query/message-rewind.hermes.js';
 import { MessageSearchQuery } from './query/message-search.hermes.js';
 import { RunApprovalMutation } from './query/run-approval.hermes.js';
 import { RunSteerMutation } from './query/run-steer.hermes.js';
+import { RunStopMutation } from './query/run-stop.hermes.js';
 import { SessionChatMutation } from './query/session-chat.hermes.js';
 import { SessionDeleteMutation } from './query/session-delete.hermes.js';
 import { SessionMessagesQuery } from './query/session-messages.hermes.js';
@@ -74,6 +80,7 @@ export class ChatService {
     private readonly sessionMessages: SessionMessagesQuery,
     private readonly sessionChat: SessionChatMutation,
     private readonly runSteer: RunSteerMutation,
+    private readonly runStop: RunStopMutation,
     private readonly messageImages: MessageImagesQuery,
     private readonly messageSearch: MessageSearchQuery,
     private readonly messageRewind: MessageRewindMutation,
@@ -204,9 +211,15 @@ export class ChatService {
     return this.storedSession(copyId);
   }
 
+  /**
+   * Deletes a session, stopping its reply first if one is being written.
+   *
+   * @throws ConflictException when Hermes still holds the session for the stopped reply after
+   *   every attempt; the session is then still there, and can be deleted a moment later.
+   */
   async deleteSession(sessionId: string): Promise<void> {
-    this.stopRun(sessionId);
-    await this.sessionDelete.deleteById(sessionId);
+    await this.stopRun(sessionId);
+    await this.deleteWhenReleased(sessionId);
     await this.usage.forget(sessionId);
     await this.projects.forgetSession(sessionId);
     this.changes.next({ type: 'sessions' });
@@ -329,9 +342,42 @@ export class ChatService {
     await this.runApproval.answer(run.runId, input.choice);
   }
 
-  /** Stops the session's run, if any. Closing the connection is how Hermes is told to stop. */
-  stopRun(sessionId: string): void {
-    this.activeRuns.get(sessionId)?.abort.abort();
+  /**
+   * Stops the session's run, if any: Hermes is told to interrupt it, and the connection that
+   * reads it is closed, which is what ends it for everyone watching.
+   */
+  async stopRun(sessionId: string): Promise<void> {
+    const run = this.activeRuns.get(sessionId);
+
+    if (run?.runId) {
+      // A run that has just ended refuses the stop; closing the connection below covers it.
+      await this.runStop.stop(run.runId).catch(() => null);
+    }
+
+    run?.abort.abort();
+  }
+
+  /** Deletes a session, trying again while Hermes holds it for a reply that is being stopped. */
+  private async deleteWhenReleased(sessionId: string): Promise<void> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await this.sessionDelete.deleteById(sessionId);
+
+        return;
+      } catch (error) {
+        const held = error instanceof HttpException && error.getStatus() === HttpStatus.CONFLICT;
+
+        if (!held) {
+          throw error;
+        }
+
+        if (attempt === SESSION_DELETE_ATTEMPTS) {
+          throw new ConflictException(SESSION_BUSY_MESSAGE);
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, SESSION_DELETE_RETRY_MS));
+      }
+    }
   }
 
   private async relayRun(relay: {

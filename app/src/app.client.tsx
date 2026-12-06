@@ -58,6 +58,7 @@ function App() {
   const reachable = useHealth();
   const {
     sessions,
+    error: sessionsError,
     refresh: refreshSessions,
     remove: removeSession,
     update: updateSession,
@@ -142,6 +143,7 @@ function App() {
         titleProject && { name: titleProject.name, href: projectAddress(titleProject.id) }
       }
       sessions={looseSessions(sessions)}
+      sessionsError={sessionsError}
       activeSessionId={activeSessionId}
       projects={projects}
       activeProjectId={activeProject?.id ?? null}

@@ -15,6 +15,8 @@ interface ShellProps {
   titleProject: { name: string; href: string } | null;
   /** The chats that are in no project. */
   sessions: Session[];
+  /** Why the last change to a chat was refused, if it was. */
+  sessionsError: string | null;
   activeSessionId: string | null;
   projects: Project[];
   activeProjectId: string | null;
@@ -86,6 +88,11 @@ export function Shell(props: ShellProps) {
           <h2 class="px-3 pt-5 pb-1.5 text-xs font-medium tracking-wide text-muted uppercase">
             Chats
           </h2>
+          {props.sessionsError && (
+            <p class="px-3 pb-1.5 text-sm text-danger" role="alert">
+              {props.sessionsError}
+            </p>
+          )}
           <SessionList
             sessions={sessions}
             activeSessionId={activeSessionId}

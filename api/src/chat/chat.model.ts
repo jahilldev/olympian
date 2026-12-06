@@ -74,6 +74,17 @@ export type ChatChange =
 
 export const CHANGE_PING_INTERVAL_MS = 25_000;
 
+/**
+ * How often, and how many times, a delete is tried again while Hermes still holds the session
+ * for a reply that was just stopped: it lets go a moment after the stop, not with it.
+ */
+export const SESSION_DELETE_RETRY_MS = 500;
+
+export const SESSION_DELETE_ATTEMPTS = 20;
+
+export const SESSION_BUSY_MESSAGE =
+  'Its reply is still being stopped. Try deleting the chat again in a moment.';
+
 export interface ServerSentEvent {
   event: string;
   data: string;

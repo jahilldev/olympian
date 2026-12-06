@@ -138,8 +138,8 @@ export class ChatAppController {
   @Post(':sessionId/stop')
   @HttpCode(204)
   @ApiNoContentResponse()
-  stop(@Param('sessionId') sessionId: string): void {
-    this.chat.stopRun(sessionId);
+  async stop(@Param('sessionId') sessionId: string): Promise<void> {
+    await this.chat.stopRun(sessionId);
   }
 
   @Sse(':sessionId/run')

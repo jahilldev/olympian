@@ -340,7 +340,7 @@ describe('Achilles API over a stub Hermes', () => {
     ]);
   });
 
-  it('stops a run by closing its connection to Hermes', async () => {
+  it('stops a run by telling Hermes and closing its connection', async () => {
     await request(baseUrl)
       .post('/api/chat/sessions/api_1/messages')
       .send({ message: 'Weather in Leeds?' })
@@ -351,6 +351,7 @@ describe('Achilles API over a stub Hermes', () => {
     await request(baseUrl).post('/api/chat/sessions/api_1/stop').expect(204);
     await hermes.streamClosed;
 
+    expect(hermes.requests).toContain('POST /v1/runs/run_1/stop');
     expect((await viewer).slice(-2)).toEqual([
       { type: 'failed', message: 'Stopped' },
       { type: 'done' },
@@ -689,6 +690,17 @@ describe('Achilles API over a stub Hermes', () => {
         'utf8',
       ),
     ).toBe('5 Dec: oak worktops chosen.');
+  });
+
+  it('deletes a chat once Hermes lets go of it, trying again while it is held', async () => {
+    const deletesBefore = hermes.requests.filter((route) => route.startsWith('DELETE')).length;
+
+    hermes.deleteRefusals.value = 2;
+    await request(baseUrl).delete('/api/chat/sessions/api_1').expect(204);
+
+    expect(
+      hermes.requests.filter((route) => route.startsWith('DELETE')).length - deletesBefore,
+    ).toBe(3);
   });
 
   it('says push is off when the server has no keys', async () => {
