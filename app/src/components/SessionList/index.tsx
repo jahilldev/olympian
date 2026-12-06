@@ -48,6 +48,7 @@ export function SessionList(props: SessionListProps) {
             actionsOpen={list.openSessionId === session.id}
             renaming={list.renamingSessionId === session.id}
             onToggleActions={() => list.toggleActions(session.id)}
+            onCloseActions={list.closeActions}
             onStartRenaming={() => list.startRenaming(session.id)}
             onRename={(title) => {
               list.stopRenaming();

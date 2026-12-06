@@ -690,6 +690,22 @@ export const RECORDING_SAMPLE_RATE = 16_000;
 
 export const MAX_RECORDING_MS = 120_000;
 
+/** The edges of the button a menu opens beside, as the browser measures them. */
+export interface MenuAnchor {
+  top: number;
+  bottom: number;
+  right: number;
+}
+
+/** Where a floating menu is drawn: its top, and how far its right edge is from the screen's. */
+export interface MenuPlace {
+  top: number;
+  right: number;
+}
+
+/** The space, in pixels, between a menu and its button, and between a menu and the screen's edge. */
+export const MENU_GAP = 6;
+
 export const APPROVAL_LABELS: Record<ApprovalChoice, string> = {
   once: 'Allow once',
   session: 'Allow in this chat',

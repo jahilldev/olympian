@@ -1,4 +1,5 @@
 import { Link } from 'wouter-preact';
+import { useFloatingMenu } from '../../hooks/use-floating-menu';
 import type { Project, Session } from '../../model';
 import { sessionName } from '../../utility/sessions';
 import { shortAge } from '../../utility/time';
@@ -12,6 +13,7 @@ interface SessionRowProps {
   actionsOpen: boolean;
   renaming: boolean;
   onToggleActions: () => void;
+  onCloseActions: () => void;
   onStartRenaming: () => void;
   /** Called with the new title, or an empty string when renaming was abandoned. */
   onRename: (title: string) => void;
@@ -24,6 +26,7 @@ interface SessionRowProps {
 export function SessionRow(props: SessionRowProps) {
   const { session, active, actionsOpen, renaming } = props;
   const highlighted = active || actionsOpen;
+  const menu = useFloatingMenu(actionsOpen, props.onCloseActions);
 
   if (renaming) {
     return (
@@ -68,11 +71,13 @@ export function SessionRow(props: SessionRowProps) {
           </span>
         </Link>
         <button
+          ref={menu.anchorRef}
           type="button"
           class={`focus-ring absolute top-1/2 right-1.5 -translate-y-1/2 rounded-md p-1.5 text-muted hover:text-ink group-hover:block focus-visible:block [@media(hover:none)]:block ${
             actionsOpen ? 'block' : 'hidden'
           }`}
           aria-label={`Actions for ${sessionName(session)}`}
+          aria-haspopup="menu"
           aria-expanded={actionsOpen}
           onClick={props.onToggleActions}
         >
@@ -83,6 +88,8 @@ export function SessionRow(props: SessionRowProps) {
         <SessionActions
           session={session}
           projects={props.projects}
+          menuRef={menu.menuRef}
+          place={menu.place}
           onMove={props.onMove}
           onRename={props.onStartRenaming}
           onPin={props.onPin}
