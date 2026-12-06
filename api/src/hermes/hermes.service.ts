@@ -79,11 +79,14 @@ export class HermesService {
    *
    * @throws BadGatewayException when the command cannot run or prints no JSON.
    */
-  async command(commandArguments: string[]): Promise<unknown> {
+  async command(
+    commandArguments: string[],
+    timeoutMs = HERMES_COMMAND_TIMEOUT_MS,
+  ): Promise<unknown> {
     const { stdout } = await promisify(execFile)(
       this.config.command,
       ['-p', HERMES_PROFILE, PLUGIN_COMMAND, ...commandArguments],
-      { timeout: HERMES_COMMAND_TIMEOUT_MS },
+      { timeout: timeoutMs },
     ).catch((error: { stdout?: string }) => ({ stdout: error.stdout ?? '' }));
 
     try {

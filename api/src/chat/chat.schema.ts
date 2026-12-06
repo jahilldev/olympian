@@ -26,6 +26,8 @@ export const locationSchema = z.object({
   longitude: z.number().min(-180).max(180),
 });
 
+export const replyModeSchema = z.enum(['quick', 'thorough', 'research']);
+
 export const messageSendSchema = z.object({
   message: z.string().trim().min(1).max(20_000),
   images: z.array(imageDataUrlSchema).max(4).optional().describe('Images as data URLs'),
@@ -41,6 +43,11 @@ export const messageSendSchema = z.object({
     .optional()
     .describe('A model the model server offers, in place of the default'),
   location: locationSchema.optional().describe('Where the phone is, when its owner shares it'),
+  mode: replyModeSchema
+    .optional()
+    .describe(
+      'How much work the reply is worth: a quick answer, a thorough one, or research written up as a report. Absent is the usual amount',
+    ),
 });
 
 export const rewindSchema = z.object({
@@ -71,12 +78,24 @@ export const steerSchema = z.object({
   message: z.string().trim().min(1).max(4_000),
 });
 
+export const hermesCompactSchema = z.object({
+  compacted: z.boolean().optional(),
+  error: z.string().optional(),
+});
+
+export const runningSchema = z.object({
+  running: z.number().describe('How many chats are being answered now'),
+});
+
 export const sessionSchema = z.object({
   id: z.string(),
   title: z.string().nullable(),
   preview: z.string().nullable(),
   lastActiveAt: z.string().nullable().describe('ISO time of the last message'),
   running: z.boolean().describe('Whether a reply is being written now'),
+  compacting: z
+    .boolean()
+    .describe('Whether its earlier turns are being replaced with a summary now'),
   pinned: z.boolean(),
   projectId: z.string().nullable().describe('The project the chat is in, if any'),
   tokens: z.number().describe('Tokens read and written across the session'),

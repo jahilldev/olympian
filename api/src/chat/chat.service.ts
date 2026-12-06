@@ -24,6 +24,8 @@ import {
   messageContent,
   messageWithFiles,
   turnInstructions,
+  latestReplyFiles,
+  researchInstructions,
 } from './chat.utility.js';
 import {
   APPROVAL_NOTICE_TITLE,
@@ -48,8 +50,11 @@ import {
   SESSION_DELETE_ATTEMPTS,
   SESSION_DELETE_RETRY_MS,
   type ChatChange,
+  REPLY_REASONING,
+  RESEARCH_DIRECTORY,
 } from './chat.model.js';
 import { MessageImagesQuery } from './query/message-images.hermes.js';
+import { SessionCompactMutation } from './query/session-compact.hermes.js';
 import { MessageRewindMutation } from './query/message-rewind.hermes.js';
 import { MessageSearchQuery } from './query/message-search.hermes.js';
 import { RunApprovalMutation } from './query/run-approval.hermes.js';
@@ -71,6 +76,8 @@ export class ChatService {
 
   private readonly activeRuns = new Map<string, ActiveRun>();
 
+  private readonly compactingSessions = new Set<string>();
+
   private readonly changes = new Subject<ChatChange>();
 
   constructor(
@@ -84,6 +91,7 @@ export class ChatService {
     private readonly messageImages: MessageImagesQuery,
     private readonly messageSearch: MessageSearchQuery,
     private readonly messageRewind: MessageRewindMutation,
+    private readonly sessionCompact: SessionCompactMutation,
     private readonly runApproval: RunApprovalMutation,
     private readonly notify: NotifyService,
     private readonly model: ModelService,
@@ -171,6 +179,39 @@ export class ChatService {
   }
 
   /**
+   * Starts replacing the session's earlier turns with a summary of them, to make room in the
+   * model's context. The model writes the summary, which takes minutes, so this returns at once
+   * and the change is announced when it is done. The figures of the replies are dropped: the
+   * turns that are kept get new ids.
+   *
+   * @throws ConflictException while a reply is being written or a compaction is under way.
+   */
+  compact(sessionId: string): void {
+    if (this.activeRuns.has(sessionId) || this.compactingSessions.has(sessionId)) {
+      throw new ConflictException('Wait for the reply to finish, or stop it');
+    }
+
+    this.compactingSessions.add(sessionId);
+    this.changes.next({ type: 'session', sessionId, running: false });
+    void this.finishCompaction(sessionId);
+  }
+
+  private async finishCompaction(sessionId: string): Promise<void> {
+    const refusal = await this.sessionCompact
+      .compact(sessionId)
+      .catch((error: Error) => error.message);
+
+    if (refusal) {
+      this.logger.warn(`Could not compact ${sessionId}: ${refusal}`);
+    } else {
+      await this.usage.forget(sessionId);
+    }
+
+    this.compactingSessions.delete(sessionId);
+    this.changes.next({ type: 'session', sessionId, running: false });
+  }
+
+  /**
    * @throws NotFoundException when the project the chat is started in does not exist, or Hermes
    *   created nothing it could name.
    */
@@ -212,6 +253,14 @@ export class ChatService {
   }
 
   /**
+   * How many chats are being answered now. The model answers one conversation at a time, so a
+   * scheduled job asks this before each of its own calls and waits while it is not zero.
+   */
+  runningCount(): number {
+    return this.activeRuns.size + this.compactingSessions.size;
+  }
+
+  /**
    * Deletes a session, stopping its reply first if one is being written.
    *
    * @throws ConflictException when Hermes still holds the session for the stopped reply after
@@ -221,6 +270,7 @@ export class ChatService {
     await this.stopRun(sessionId);
     await this.deleteWhenReleased(sessionId);
     await this.usage.forget(sessionId);
+    await this.files.forgetOrigin(sessionId);
     await this.projects.forgetSession(sessionId);
     this.changes.next({ type: 'sessions' });
   }
@@ -235,6 +285,10 @@ export class ChatService {
   async sendMessage(sessionId: string, input: MessageSendInput): Promise<void> {
     if (this.activeRuns.has(sessionId)) {
       throw new ConflictException('A reply is already being written in this session');
+    }
+
+    if (this.compactingSessions.has(sessionId)) {
+      throw new ConflictException('This chat is being made shorter; it will be ready in a moment');
     }
 
     const run: ActiveRun = {
@@ -260,7 +314,11 @@ export class ChatService {
           instructions: turnInstructions([
             input.location ? locationInstructions(input.location) : null,
             await this.projects.instructionsFor(sessionId),
+            input.mode === 'research'
+              ? researchInstructions(this.files.agentPath(RESEARCH_DIRECTORY))
+              : null,
           ]),
+          reasoning: input.mode ? REPLY_REASONING[input.mode] : undefined,
         },
         run.abort.signal,
       );
@@ -516,17 +574,19 @@ export class ChatService {
 
   /** Keeps how a finished reply went, against the answer Hermes stored for it. */
   private async recordReply(sessionId: string, run: ActiveRun): Promise<void> {
-    if (!run.usage) {
-      return;
-    }
-
     const [messages, speed] = await Promise.all([
       this.sessionMessages.getLatest(sessionId),
       this.model.speed(),
     ]);
+
+    await this.files.recordOrigin(
+      sessionId,
+      await this.files.mentioned(latestReplyFiles(messages).join('\n')),
+    );
+
     const answer = messages.findLast((message) => message.role === 'assistant');
 
-    if (!answer) {
+    if (!answer || !run.usage) {
       return;
     }
 
@@ -537,9 +597,18 @@ export class ChatService {
         tokensPerSecond: speed?.lastTokensPerSecond ?? null,
         outputTokens: run.usage.outputTokens,
         inputTokens: run.usage.inputTokens,
+        contextTokens: this.answeringOthers(sessionId) ? null : (speed?.lastContextTokens ?? null),
         seconds: Math.round((Date.now() - run.startedAt) / 1000),
       },
     });
+  }
+
+  /**
+   * Whether another chat is being answered. The model server's figures are of its last request,
+   * whichever chat made it, so they are only this chat's while it has the model alone.
+   */
+  private answeringOthers(sessionId: string): boolean {
+    return [...this.activeRuns.keys()].some((runningSessionId) => runningSessionId !== sessionId);
   }
 
   private async notifyApproval(sessionId: string, run: ActiveRun): Promise<void> {
@@ -579,6 +648,7 @@ export class ChatService {
     return {
       ...storedSession,
       running: this.activeRuns.has(storedSession.id),
+      compacting: this.compactingSessions.has(storedSession.id),
       projectId: sessionProjects.get(storedSession.id) ?? null,
     };
   }

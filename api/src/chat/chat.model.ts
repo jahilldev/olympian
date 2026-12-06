@@ -5,6 +5,7 @@ import type {
   approvalSchema,
   hermesMessageSchema,
   locationSchema,
+  replyModeSchema,
   rewindSchema,
   searchHitSchema,
   hermesSessionSchema,
@@ -34,6 +35,8 @@ export type Location = z.infer<typeof locationSchema>;
 export type SearchHit = z.infer<typeof searchHitSchema>;
 
 export type ToolUse = z.infer<typeof toolUseSchema>;
+
+export type ReplyMode = z.infer<typeof replyModeSchema>;
 
 export type MessageSendInput = z.infer<typeof messageSendSchema>;
 
@@ -71,6 +74,12 @@ export type ChatChange =
   | { type: 'projects' }
   | { type: 'session'; sessionId: string; running: boolean }
   | { type: 'ping' };
+
+/**
+ * How long the model may take to summarise a conversation. A full context took over three
+ * minutes on this machine, and a busy model server takes longer.
+ */
+export const COMPACT_TIMEOUT_MS = 15 * 60_000;
 
 export const CHANGE_PING_INTERVAL_MS = 25_000;
 
@@ -175,7 +184,25 @@ export interface ChatTurn {
   model?: string;
   /** Said to the model for this turn only, and not kept in the conversation. */
   instructions?: string;
+  /** How hard the model thinks this turn; absent leaves it as Hermes is configured. */
+  reasoning?: TurnReasoning;
 }
+
+/** Hermes' own shape for one turn's reasoning: an effort it knows, or none at all. */
+export type TurnReasoning = { effort: string } | { enabled: false };
+
+/**
+ * What each mode asks of the model. A quick reply does not think first, which is where most of
+ * a short answer's wait goes; the other two think as hard as the model server allows.
+ */
+export const REPLY_REASONING: Record<ReplyMode, TurnReasoning> = {
+  quick: { enabled: false },
+  thorough: { effort: 'high' },
+  research: { effort: 'high' },
+};
+
+/** Where a research report is kept in the workspace when its chat belongs to no project. */
+export const RESEARCH_DIRECTORY = 'research';
 
 /** An image a stored message carries: a file Hermes saved, or the data it kept inline. */
 export type MessageImageSource = { path: string } | { dataUrl: string };

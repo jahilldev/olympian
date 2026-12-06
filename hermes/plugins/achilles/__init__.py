@@ -1,15 +1,56 @@
 """Achilles' own Hermes commands, run by its server as ``hermes -p achilles achilles <command>``.
 
-The gateway's API lists and forks sessions but neither searches their messages nor rewinds
-one, so these two go through Hermes' storage interface, the way its own CLI does.
+The gateway's API lists and forks sessions but neither searches their messages, rewinds one
+nor compacts one. Search and rewind go through Hermes' storage interface, the way its own CLI
+does; compaction is asked of the running gateway, which owns the session.
+
+A scheduled job also waits its turn here. The model server answers one conversation at a time
+and keeps only the last one ready, so a job that runs while a chat is being answered makes both
+read their whole conversation again at every step. Before each of its model calls a job asks
+the Achilles server whether a chat is being answered, and holds until none is.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import time
+import urllib.request
 
 SEARCH_LIMIT = 30
+# What a compaction asked for by hand leaves as it was: the opening message and the last few.
+# Hermes' own, which runs when the context is nearly full, keeps the last twenty, and a chat
+# compacted by hand to make room is often shorter than that.
+COMPACT_KEEPS_FIRST = 1
+COMPACT_KEEPS_LAST = 4
+
+ACHILLES_URL = os.environ.get("ACHILLES_URL", "http://127.0.0.1:3040")
+JOB_PLATFORM = "cron"
+HOLD_POLL_SECONDS = 5
+# Kept under HERMES_CRON_TIMEOUT, which setup raises to match: Hermes fails a job that has done
+# nothing for that long, and a job that is holding does nothing.
+HOLD_LIMIT_SECONDS = 1800
+
+
+def _chats_running() -> int:
+    """How many chats Achilles is answering; none when it cannot be asked, so a job never
+    waits on a server that is down."""
+    try:
+        with urllib.request.urlopen(f"{ACHILLES_URL}/api/chat/sessions/running", timeout=3) as response:
+            return int(json.load(response).get("running", 0))
+    except Exception:
+        return 0
+
+
+def _hold_job_for_chats(platform: str = "", **_request) -> None:
+    if platform != JOB_PLATFORM:
+        return
+
+    held_until = time.monotonic() + HOLD_LIMIT_SECONDS
+
+    while time.monotonic() < held_until and _chats_running() > 0:
+        time.sleep(HOLD_POLL_SECONDS)
 
 
 def _setup(parser: argparse.ArgumentParser) -> None:
@@ -21,6 +62,8 @@ def _setup(parser: argparse.ArgumentParser) -> None:
     rewind = commands.add_parser("rewind", help="Take a chat back to before one of its user messages")
     rewind.add_argument("session_id")
     rewind.add_argument("message_id", type=int, help="The user message that becomes the first one removed")
+    compact = commands.add_parser("compact", help="Replace a chat's earlier turns with a summary of them")
+    compact.add_argument("session_id")
 
 
 def _search(args: argparse.Namespace) -> dict:
@@ -61,9 +104,48 @@ def _rewind(args: argparse.Namespace) -> dict:
     return {"removed": len(rows) - len(kept)}
 
 
+def _compact(args: argparse.Namespace) -> dict:
+    from agent.context_compressor import ContextCompressor
+    from hermes_cli.config import load_config
+    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from hermes_constants import get_hermes_home
+    from persistence.conversation.messages import NewMessage, ReplaceMode
+    from persistence_assembly import open_persistence, profile_scope
+
+    # Hermes' own /compress is asked of the gateway, which refuses a chat that came through its
+    # API server: such a session has none of the policy records its chat surfaces keep. So the
+    # same summariser is run here on the stored conversation and the result written back, the
+    # turns it replaces archived and not deleted.
+    persistence = open_persistence(profile_scope(home=get_hermes_home()), eager=True)
+    conversation = [
+        message.as_openai_message() for message in persistence.messages.read_conversation(args.session_id)]
+    turns = [message for message in conversation if message.get("role") in {"user", "assistant", "tool"}]
+    config = load_config()
+    runtime = resolve_runtime_provider()
+    compressor = ContextCompressor(
+        (config.get("model") or {}).get("default") or "", base_url=runtime.get("base_url") or "",
+        api_key=runtime.get("api_key") or "", provider=runtime.get("provider") or "",
+        api_mode=runtime.get("api_mode") or "", quiet_mode=True, abort_on_summary_failure=True,
+        protect_first_n=COMPACT_KEEPS_FIRST, protect_last_n=COMPACT_KEEPS_LAST,
+        custom_providers=config.get("custom_providers"))
+    compacted = compressor.compress(json.loads(json.dumps(turns)), force=True)
+
+    if not any(message.get("_compressed_summary") for message in compacted):
+        return {"compacted": False, "before": len(turns), "after": len(turns)}
+
+    persistence.messages.replace_transcript(
+        args.session_id, [NewMessage.from_live(message) for message in compacted],
+        ReplaceMode.ARCHIVE_DROPPED, reject_active_turn_lease=True)
+
+    return {"compacted": True, "before": len(turns), "after": len(compacted)}
+
+
+COMMANDS = {"search": _search, "rewind": _rewind, "compact": _compact}
+
+
 def _handle(args: argparse.Namespace) -> int:
     try:
-        result = _search(args) if args.achilles_command == "search" else _rewind(args)
+        result = COMMANDS[args.achilles_command](args)
     except Exception as error:  # the server reads one JSON line whatever went wrong
         result = {"error": str(error) or type(error).__name__}
 
@@ -76,3 +158,4 @@ def register(ctx) -> None:
     ctx.register_cli_command(
         name="achilles", help="Message search and rewind for the Achilles app",
         setup_fn=_setup, handler_fn=_handle)
+    ctx.register_hook("pre_api_request", _hold_job_for_chats)

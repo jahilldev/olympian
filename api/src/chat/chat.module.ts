@@ -7,6 +7,7 @@ import { ProjectsModule } from '../projects/projects.module.js';
 import { ChatService } from './chat.service.js';
 import { ChatAppController } from './controllers/app.controller.js';
 import { MessageImagesQuery } from './query/message-images.hermes.js';
+import { SessionCompactMutation } from './query/session-compact.hermes.js';
 import { MessageRewindMutation } from './query/message-rewind.hermes.js';
 import { MessageSearchQuery } from './query/message-search.hermes.js';
 import { RunApprovalMutation } from './query/run-approval.hermes.js';
@@ -25,6 +26,7 @@ import { SessionWriteMutation } from './query/session-write.hermes.js';
     ChatService,
     MessageImagesQuery,
     MessageRewindMutation,
+    SessionCompactMutation,
     MessageSearchQuery,
     RunApprovalMutation,
     RunSteerMutation,

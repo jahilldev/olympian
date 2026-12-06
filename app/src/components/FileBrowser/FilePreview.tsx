@@ -1,3 +1,4 @@
+import { Link } from 'wouter-preact';
 import type { FilePreview as Preview } from '../../model';
 import { fileUrl } from '../../service';
 import { codeLanguage, tableDelimiter } from '../../utility/files';
@@ -10,10 +11,12 @@ interface FilePreviewProps {
   filePath: string;
   /** Null while the file loads. */
   preview: Preview | null;
+  /** The chat that wrote the file, when one did. */
+  sessionId: string | null;
   onDelete: () => void;
 }
 
-export function FilePreview({ filePath, preview, onDelete }: FilePreviewProps) {
+export function FilePreview({ filePath, preview, sessionId, onDelete }: FilePreviewProps) {
   return (
     <div class="flex flex-col gap-3">
       <div class="flex items-center gap-2">
@@ -25,6 +28,15 @@ export function FilePreview({ filePath, preview, onDelete }: FilePreviewProps) {
           <Icon name="download" class="size-4" />
           Download
         </a>
+        {sessionId && (
+          <Link
+            href={`/chat/${sessionId}`}
+            class="focus-ring flex items-center gap-1.5 rounded-full border border-line px-4 py-2 text-sm font-medium transition-colors hover:border-accent/50"
+          >
+            <Icon name="chat" class="size-4" />
+            Open its chat
+          </Link>
+        )}
         <button
           type="button"
           class="focus-ring ml-auto flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-danger"

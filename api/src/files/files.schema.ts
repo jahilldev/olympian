@@ -16,7 +16,12 @@ export const fileEntrySchema = z.object({
   directory: z.boolean(),
   size: z.number().describe('Bytes; 0 for a directory'),
   modifiedAt: z.string(),
+  sessionId: z.string().nullable().describe('The chat that wrote the file, when one did'),
 });
+
+export const fileOriginsSchema = z
+  .record(z.string(), z.string())
+  .describe('The chat that last wrote each file, by workspace path');
 
 export const fileListingSchema = z.object({
   path: z.string(),

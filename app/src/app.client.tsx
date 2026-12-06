@@ -15,6 +15,7 @@ import { Shell } from './components/Shell';
 import { Skills } from './components/Skills';
 import { System } from './components/System';
 import { Usage } from './components/Usage';
+import { WatchEditor } from './components/WatchEditor';
 import { useHealth } from './hooks/use-health';
 import { useJobs } from './hooks/use-jobs';
 import { useLocation } from './hooks/use-location';
@@ -34,8 +35,9 @@ import {
   projectAddress,
   projectTab,
 } from './utility/projects';
+import { otherChatsRunning } from './utility/sessions';
 import { systemSummary } from './utility/system';
-import type { SessionChanges } from './model';
+import { SCHEDULE_PAGE_TITLES, type SessionChanges } from './model';
 import './styles.css';
 
 const PAGE_TITLES: Record<string, string> = {
@@ -122,7 +124,7 @@ function App() {
 
   const title = (): string => {
     if (location.startsWith('/schedule')) {
-      return editedJob?.name ?? (location === '/schedule/new' ? 'New task' : 'Schedule');
+      return editedJob?.name ?? SCHEDULE_PAGE_TITLES[location] ?? 'Schedule';
     }
 
     if (projectParams) {
@@ -169,6 +171,12 @@ function App() {
             onPause={jobs.pause}
             onResume={jobs.resume}
             onRunNow={jobs.runNow}
+          />
+        </Route>
+        <Route path="/schedule/watch">
+          <WatchEditor
+            error={jobs.error}
+            onSave={async (watch) => (await jobs.createWatch(watch)) && navigate('/schedule')}
           />
         </Route>
         <Route path="/schedule/new">
@@ -258,6 +266,9 @@ function App() {
             openingProject={openingProject}
             model={model.activeModel}
             waitingLabel={waitingLabel(model.overview, model.activeModel)}
+            otherChatsRunning={otherChatsRunning(sessions, activeSessionId)}
+            contextLimit={model.overview?.contextTokens ?? null}
+            compacting={activeSession?.compacting ?? false}
             voice={voice}
             locate={whereabouts.locate}
             opening={opening}

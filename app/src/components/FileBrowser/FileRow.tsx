@@ -21,6 +21,11 @@ export function FileRow({ place, entry }: FileRowProps) {
           class={`size-5 shrink-0 ${entry.directory ? 'text-accent' : 'text-muted'}`}
         />
         <span class="min-w-0 flex-1 truncate">{entry.name}</span>
+        {entry.sessionId && (
+          <span class="flex shrink-0 items-center" title="Written in a chat">
+            <Icon name="chat" class="size-3.5 text-muted" />
+          </span>
+        )}
         <span class="shrink-0 text-xs text-muted">
           {!entry.directory && `${fileSize(entry.size)} · `}
           {shortAge(entry.modifiedAt)}

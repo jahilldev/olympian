@@ -10,6 +10,8 @@ import {
   sharesOfPeak,
   speedReadout,
   systemSummary,
+  sharedWaitingLine,
+  stalledLine,
   waitingLine,
 } from './system';
 
@@ -109,6 +111,7 @@ describe('speedReadout', () => {
     generating: false,
     liveTokensPerSecond: 0,
     lastTokensPerSecond: 51.3,
+    lastContextTokens: 0,
     lastSecondsToFirstToken: 1.2,
   };
 
@@ -134,6 +137,7 @@ describe('waitingLine', () => {
     generating: true,
     liveTokensPerSecond: 47.3,
     lastTokensPerSecond: 55,
+    lastContextTokens: 0,
     lastSecondsToFirstToken: 1,
   };
 
@@ -147,5 +151,34 @@ describe('waitingLine', () => {
     );
     expect(waitingLine({ ...speed, generating: false }, 'Working')).toBe('Working');
     expect(waitingLine(undefined, 'Loading the model')).toBe('Loading the model');
+  });
+});
+
+describe('sharedWaitingLine', () => {
+  it('leaves the line alone when no other chat is being answered', () => {
+    expect(sharedWaitingLine('Working', 0)).toBe('Working');
+  });
+
+  it('says the model is shared, and with how many', () => {
+    expect(sharedWaitingLine('Working', 1)).toBe('Working · sharing the model with another chat');
+    expect(sharedWaitingLine('Working', 2)).toBe('Working · sharing the model with 2 other chats');
+  });
+});
+
+describe('stalledLine', () => {
+  it('says the next step is being written, and how fast, while the model writes it', () => {
+    expect(
+      stalledLine({
+        generating: true,
+        liveTokensPerSecond: 47.3,
+        lastTokensPerSecond: 55,
+        lastContextTokens: 0,
+        lastSecondsToFirstToken: 1,
+      }),
+    ).toBe('Writing the next step · 47 tokens/s');
+  });
+
+  it('says only that it is working when the model reports nothing', () => {
+    expect(stalledLine(undefined)).toBe('Working on the next step');
   });
 });

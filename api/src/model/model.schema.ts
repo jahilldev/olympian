@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const modelOverviewSchema = z.object({
   reachable: z.boolean().describe('Whether the model server answers'),
   default: z.string().describe('The model the assistant uses unless a message names another'),
+  contextTokens: z.number().describe('How many tokens of conversation the model can hold'),
   models: z.array(
     z.object({
       id: z.string(),
@@ -27,6 +28,9 @@ export const modelSpeedSchema = z.object({
   generating: z.boolean().describe('Whether the model is writing now'),
   liveTokensPerSecond: z.number().describe('How fast it is writing now; 0 when it is not'),
   lastTokensPerSecond: z.number().describe('How fast it wrote its last reply'),
+  lastContextTokens: z
+    .number()
+    .describe('What the last request read and wrote together: how full its conversation is'),
   lastSecondsToFirstToken: z
     .number()
     .describe('How long the last reply took to start, most of it reading the prompt'),
@@ -36,6 +40,8 @@ export const modelSpeedSchema = z.object({
 export const modelStatsSchema = z.looseObject({
   tokens_per_second: z.number().nullish(),
   time_to_first_token: z.number().nullish(),
+  prompt_tokens: z.number().nullish(),
+  output_tokens: z.number().nullish(),
   live: z
     .looseObject({
       active_requests: z.number().nullish(),

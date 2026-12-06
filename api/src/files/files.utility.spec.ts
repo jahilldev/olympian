@@ -29,6 +29,7 @@ describe('sortedEntries', () => {
       directory,
       size: 0,
       modifiedAt: '2026-12-05T09:00:00.000Z',
+      sessionId: null,
     });
 
     const names = sortedEntries([

@@ -124,6 +124,8 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
       case 'GET /stats':
         return json(response, 200, {
           tokens_per_second: 51.3,
+          prompt_tokens: 36106,
+          output_tokens: 370,
           time_to_first_token: 1.2,
           live: { active_requests: 1, estimated_tokens_per_second: 48 },
         });
@@ -166,8 +168,18 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
         });
       case 'GET /api/jobs':
         return json(response, 200, { jobs: [JOB] });
-      case 'POST /api/jobs':
-        return json(response, 200, { job: JOB });
+      case 'POST /api/jobs': {
+        let received = '';
+
+        request.on('data', (chunk: Buffer) => (received += chunk.toString()));
+        request.on('end', () => {
+          const { name, prompt } = JSON.parse(received || '{}') as Record<string, unknown>;
+
+          json(response, 200, { job: { ...JOB, name, prompt } });
+        });
+
+        return;
+      }
       case 'POST /api/jobs/aaaaaaaaaaaa/pause':
         return json(response, 200, { job: { ...JOB, state: 'paused' } });
       default:

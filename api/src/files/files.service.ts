@@ -2,11 +2,13 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { createReadStream, type ReadStream } from 'node:fs';
 import { mkdir, readFile, readdir, realpath, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
+import { parseSchema } from '../common/schema.utility.js';
 import { FilesConfig } from './files.config.js';
 import {
   UPLOADS_DIRECTORY,
   type FileEntry,
   type FileListing,
+  type FileOrigins,
   type UploadedFile,
 } from './files.model.js';
 import {
@@ -16,10 +18,47 @@ import {
   safeFileName,
   sortedEntries,
 } from './files.utility.js';
+import { fileOriginsSchema } from './files.schema.js';
 
 @Injectable()
 export class FilesService {
+  private origins: Promise<FileOrigins> | null = null;
+
   constructor(private readonly config: FilesConfig) {}
+
+  /**
+   * Notes the chat that wrote these workspace files. Hermes keeps no record of which session a
+   * file came from, so it is kept here, and a file written again belongs to the later chat.
+   */
+  async recordOrigin(sessionId: string, paths: string[]): Promise<void> {
+    if (paths.length === 0) {
+      return;
+    }
+
+    const origins = await this.readOrigins();
+
+    for (const path of paths) {
+      origins[path] = sessionId;
+    }
+
+    await this.writeOrigins(origins);
+  }
+
+  /** Drops a deleted chat from the files it wrote, which then say nothing of where they came from. */
+  async forgetOrigin(sessionId: string): Promise<void> {
+    const origins = await this.readOrigins();
+    const writtenPaths = Object.keys(origins).filter((path) => origins[path] === sessionId);
+
+    if (writtenPaths.length === 0) {
+      return;
+    }
+
+    for (const path of writtenPaths) {
+      delete origins[path];
+    }
+
+    await this.writeOrigins(origins);
+  }
 
   /**
    * What a workspace directory holds. A workspace that does not exist yet lists as empty.
@@ -259,12 +298,30 @@ export class FilesService {
       return null;
     }
 
+    const path = relative(workspace, location);
+    const origins = await this.readOrigins();
+
     return {
       name: basename(location),
-      path: relative(workspace, location),
+      path,
+      sessionId: origins[path] ?? null,
       directory: entryStat.isDirectory(),
       size: entryStat.isDirectory() ? 0 : entryStat.size,
       modifiedAt: entryStat.mtime.toISOString(),
     };
+  }
+
+  /** Read from the file once, then held: this server is the only writer. */
+  private readOrigins(): Promise<FileOrigins> {
+    this.origins ??= readFile(this.config.originsFile, 'utf8')
+      .then((fileText) => parseSchema(fileOriginsSchema, JSON.parse(fileText))[0] ?? {})
+      .catch(() => ({}));
+
+    return this.origins;
+  }
+
+  private async writeOrigins(origins: FileOrigins): Promise<void> {
+    await mkdir(dirname(this.config.originsFile), { recursive: true });
+    await writeFile(this.config.originsFile, JSON.stringify(origins), 'utf8');
   }
 }

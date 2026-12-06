@@ -5,7 +5,8 @@ import { useReadAloud } from '../../hooks/use-read-aloud';
 import { useStickToBottom } from '../../hooks/use-stick-to-bottom';
 import type { Location, Message, SharedOpening, Voice } from '../../model';
 import { conversationTurns, isStored, turnsBeforeRun } from '../../utility/conversation';
-import { messageImageUrl } from '../../service';
+import { compactSession, messageImageUrl } from '../../service';
+import { contextUse } from '../../utility/context';
 import { Composer } from '../Composer';
 import { DraftBubble } from '../DraftBubble';
 import { MessageBubble } from '../MessageBubble';
@@ -19,6 +20,12 @@ interface ConversationProps {
   model: string | null;
   /** What a reply that has not started is waiting on. */
   waitingLabel: string;
+  /** How many other chats are being answered now. */
+  otherChatsRunning: number;
+  /** How many tokens the model's context holds; null until the model server has said. */
+  contextLimit: number | null;
+  /** Whether this chat's earlier turns are being replaced with a summary now. */
+  compacting: boolean;
   voice: Voice;
   locate: () => Promise<Location | null>;
   opening: SharedOpening | null;
@@ -86,7 +93,7 @@ export function Conversation(props: ConversationProps) {
         {empty ? (
           <Welcome
             projectName={props.openingProject?.name ?? null}
-            onPick={(prompt) => void send({ text: prompt, images: [], files: [] })}
+            onPick={(prompt) => void send({ text: prompt, images: [], files: [], mode: null })}
           />
         ) : (
           <div ref={stick.content} class="mx-auto flex max-w-3xl flex-col gap-7 py-6">
@@ -126,6 +133,7 @@ export function Conversation(props: ConversationProps) {
               <DraftBubble
                 draft={draft}
                 waitingLabel={waitingLabel}
+                otherChatsRunning={props.otherChatsRunning}
                 onAnswer={(choice) => void conversation.answer(choice)}
               />
             )}
@@ -145,6 +153,12 @@ export function Conversation(props: ConversationProps) {
           {error && <p class="px-2 pb-2 text-sm text-danger">{error}</p>}
           <Composer
             running={running}
+            context={contextUse(conversation.messages, {
+              limitTokens: props.contextLimit,
+              compacting: props.compacting,
+              running,
+            })}
+            onCompact={() => sessionId && void compactSession(sessionId)}
             opening={opening}
             onOpeningTaken={onOpeningTaken}
             editing={conversation.editing}

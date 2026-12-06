@@ -1,12 +1,15 @@
 import type { z } from 'zod';
 import type {
   fileEntrySchema,
+  fileOriginsSchema,
   fileListingSchema,
   fileQuerySchema,
   shareSchema,
 } from './files.schema.js';
 
 export type FileEntry = z.infer<typeof fileEntrySchema>;
+
+export type FileOrigins = z.infer<typeof fileOriginsSchema>;
 
 export type FileListing = z.infer<typeof fileListingSchema>;
 
@@ -35,3 +38,6 @@ export const MAX_UPLOAD_FILES = 10;
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 export const FILE_NAME_LENGTH = 120;
+
+/** In the data directory: which chat wrote each workspace file. */
+export const FILE_ORIGINS_FILE = 'file-origins.json';

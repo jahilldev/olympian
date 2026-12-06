@@ -1,7 +1,8 @@
-import type { ApprovalChoice, Draft } from '../../model';
+import { DRAFT_STALL_MS, type ApprovalChoice, type Draft } from '../../model';
 import { useModelActivity } from '../../hooks/use-model-activity';
+import { useSettled } from '../../hooks/use-settled';
 import { runningTool, workBlocks } from '../../utility/run';
-import { waitingLine } from '../../utility/system';
+import { sharedWaitingLine, stalledLine, waitingLine } from '../../utility/system';
 import { Icon } from '../Icon';
 import { WorkBlocks } from '../WorkLog/WorkBlocks';
 import { ApprovalCard } from './ApprovalCard';
@@ -10,18 +11,28 @@ interface DraftBubbleProps {
   draft: Draft;
   /** What to say while nothing has happened yet: working, or loading the model. */
   waitingLabel: string;
+  /** How many other chats are being answered now, by the same model. */
+  otherChatsRunning: number;
   onAnswer: (choice: ApprovalChoice) => void;
 }
 
 /** The reply as it is written: each thing in the order it happens, at full size. */
-export function DraftBubble({ draft, waitingLabel, onAnswer }: DraftBubbleProps) {
+export function DraftBubble(props: DraftBubbleProps) {
+  const { draft, waitingLabel, otherChatsRunning, onAnswer } = props;
   const lastEntry = draft.entries.at(-1);
-  // Between steps nothing on screen is moving, so a last step says the run is still going. A
-  // thought being written moves by itself.
-  const idle =
-    lastEntry?.kind !== 'text' && lastEntry?.kind !== 'thinking' && !runningTool(draft.entries);
+  const flowing = lastEntry?.kind === 'text' || lastEntry?.kind === 'thinking';
+  // Words and thoughts move by themselves while they arrive. Once they stop without the reply
+  // ending, the model is writing a tool's request, which shows nothing until it is whole.
+  const stalled = useSettled(
+    `${draft.entries.length}:${flowing ? lastEntry.text.length : 0}`,
+    DRAFT_STALL_MS,
+  );
+  const idle = (!flowing || stalled) && !runningTool(draft.entries);
   const waiting = idle && !draft.failure && !draft.approval;
   const modelSpeed = useModelActivity(waiting);
+  const waitingText = flowing
+    ? stalledLine(modelSpeed)
+    : waitingLine(modelSpeed, draft.entries.length === 0 ? waitingLabel : 'Working');
 
   return (
     <div class="flex flex-col gap-3" aria-live="polite">
@@ -31,11 +42,8 @@ export function DraftBubble({ draft, waitingLabel, onAnswer }: DraftBubbleProps)
         waiting={
           waiting
             ? {
-                icon: modelSpeed?.generating ? 'thought' : 'bolt',
-                label: waitingLine(
-                  modelSpeed,
-                  draft.entries.length === 0 ? waitingLabel : 'Working',
-                ),
+                icon: modelSpeed?.generating && !flowing ? 'thought' : 'bolt',
+                label: sharedWaitingLine(waitingText, otherChatsRunning),
               }
             : null
         }

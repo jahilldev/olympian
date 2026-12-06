@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Session } from '../model';
-import { compactCount, visibleSessions } from './sessions';
+import { compactCount, otherChatsRunning, visibleSessions } from './sessions';
 
 function session(overrides: Partial<Session>): Session {
   return {
@@ -9,6 +9,7 @@ function session(overrides: Partial<Session>): Session {
     preview: null,
     lastActiveAt: null,
     running: false,
+    compacting: false,
     pinned: false,
     projectId: null,
     tokens: 0,
@@ -37,5 +38,19 @@ describe('compactCount', () => {
   it('keeps small counts whole and shortens large ones', () => {
     expect(compactCount(950)).toBe('950');
     expect(compactCount(15_300)).toBe('15.3K');
+  });
+});
+
+describe('otherChatsRunning', () => {
+  it('counts the chats being answered, leaving out the one on screen', () => {
+    const sessions = [
+      session({ id: 'a', running: true }),
+      session({ id: 'b', running: true }),
+      session({ id: 'c', running: false }),
+    ];
+
+    expect(otherChatsRunning(sessions, 'a')).toBe(1);
+    expect(otherChatsRunning(sessions, null)).toBe(2);
+    expect(otherChatsRunning(null, 'a')).toBe(0);
   });
 });

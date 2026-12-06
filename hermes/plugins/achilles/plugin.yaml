@@ -5,4 +5,5 @@ version: 1.0.0
 description: >
   What the Achilles app needs from the session store that the gateway's API does not serve:
   `hermes achilles search` finds messages by their text, and `hermes achilles rewind` takes a
-  chat back to one of its user messages. Both print JSON.
+  chat back to one of its user messages. Both print JSON. It also holds a scheduled job before
+  each of its model calls while Achilles is answering a chat, so the two do not share the model.

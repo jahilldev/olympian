@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
-import { JOBS_POLL_INTERVAL_MS, type Job, type JobInput } from '../model';
+import {
+  JOBS_ACTIVE_POLL_INTERVAL_MS,
+  JOBS_POLL_INTERVAL_MS,
+  type Job,
+  type JobInput,
+  type WatchInput,
+} from '../model';
 import {
   createJob,
+  createWatch,
   deleteJob,
   errorMessage,
   keepJobRun,
@@ -16,6 +23,12 @@ import {
 export function useJobs() {
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A run asked for takes a few seconds to start, so the list is read often from the request
+  // until the run is seen, and then for as long as anything is running.
+  const [awaitingRun, setAwaitingRun] = useState(false);
+  const running = (jobs ?? []).some((job) => job.running);
+  const pollInterval =
+    running || awaitingRun ? JOBS_ACTIVE_POLL_INTERVAL_MS : JOBS_POLL_INTERVAL_MS;
 
   const refresh = useCallback(async () => {
     const { data, error: listError } = await listJobs().catch((reason: unknown) => ({
@@ -34,10 +47,16 @@ export function useJobs() {
   useEffect(() => {
     void refresh();
 
-    const timer = setInterval(refresh, JOBS_POLL_INTERVAL_MS);
+    const timer = setInterval(refresh, pollInterval);
 
     return () => clearInterval(timer);
-  }, [refresh]);
+  }, [refresh, pollInterval]);
+
+  useEffect(() => {
+    if (running) {
+      setAwaitingRun(false);
+    }
+  }, [running]);
 
   /** Runs one change, then reloads the list; resolves true when the change was accepted. */
   const change = useCallback(
@@ -73,10 +92,15 @@ export function useJobs() {
     keepRun,
     error,
     create: (job: JobInput) => change(() => createJob(job)),
+    createWatch: (watch: WatchInput) => change(() => createWatch(watch)),
     update: (jobId: string, job: Partial<JobInput>) => change(() => updateJob(jobId, job)),
     remove: (jobId: string) => change(() => deleteJob(jobId)),
     pause: (jobId: string) => change(() => pauseJob(jobId)),
     resume: (jobId: string) => change(() => resumeJob(jobId)),
-    runNow: (jobId: string) => change(() => runJobNow(jobId)),
+    runNow: (jobId: string) => {
+      setAwaitingRun(true);
+
+      return change(() => runJobNow(jobId));
+    },
   };
 }

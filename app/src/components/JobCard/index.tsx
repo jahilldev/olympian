@@ -17,7 +17,14 @@ export function JobCard({ job, onPause, onResume, onRunNow }: JobCardProps) {
     <li class="flex items-center gap-2 rounded-xl border border-line bg-surface p-2 pl-4">
       <Link href={`/schedule/${job.id}`} class="focus-ring min-w-0 flex-1 rounded-md py-1.5">
         <p class="flex items-center gap-2 text-[15px] font-medium">
+          {job.watch !== null && <Icon name="eye" class="size-4 shrink-0 text-accent" />}
           <span class="truncate">{job.name}</span>
+          {job.running && (
+            <span class="flex shrink-0 items-center gap-1.5 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-medium text-accent">
+              <span class="dot-pulse size-1.5 rounded-full bg-accent" />
+              Running
+            </span>
+          )}
           {job.paused && (
             <span class="shrink-0 rounded-full bg-raised px-2 py-0.5 text-[11px] font-medium text-muted">
               Paused
@@ -30,6 +37,7 @@ export function JobCard({ job, onPause, onResume, onRunNow }: JobCardProps) {
           )}
         </p>
         <p class="truncate text-sm text-muted">
+          {job.watch !== null && 'Watch · '}
           {job.schedule}
           {job.nextRunAt && !job.paused && ` · next ${dateTime(job.nextRunAt)}`}
           {job.repeat !== null && ` · ${job.runsCompleted} of ${job.repeat} runs`}

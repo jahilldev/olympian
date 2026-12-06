@@ -26,6 +26,7 @@ export function JobEditor({ job, error, onSave, onDelete, onAskRun }: JobEditorP
   const [skills, setSkills] = useState(job?.skills ?? []);
   const installedSkills = useSkills();
   const runs = useJobRuns(job?.id ?? null, job?.lastRunAt ?? null);
+  const watchedSubject = job?.watch ?? null;
   const complete = name.trim() && schedule.trim() && prompt.trim();
 
   return (
@@ -76,23 +77,39 @@ export function JobEditor({ job, error, onSave, onDelete, onAskRun }: JobEditorP
               ))}
             </div>
           </div>
-          <label class="flex flex-col gap-1.5 text-sm font-medium">
-            What to do
-            <textarea
-              class={`${FIELD_CLASS} min-h-32 resize-y leading-6`}
-              value={prompt}
-              placeholder="Search for today's top technology headlines and summarise the five most important."
-              onInput={(event) => setPrompt(event.currentTarget.value)}
-            />
-          </label>
-          <JobOptions
-            repeat={repeat}
-            skills={skills}
-            installedSkills={installedSkills ?? []}
-            runsCompleted={job?.runsCompleted ?? 0}
-            onRepeat={setRepeat}
-            onSkills={setSkills}
-          />
+          {watchedSubject !== null && (
+            <div class="flex flex-col gap-1.5 text-sm">
+              <p class="font-medium">Watching</p>
+              <p class="rounded-xl border border-line bg-raised px-3.5 py-2.5 text-[15px]">
+                {watchedSubject}
+              </p>
+              <p class="text-xs text-muted">
+                You hear about a check only when something changed. To watch something else, start a
+                new watch.
+              </p>
+            </div>
+          )}
+          {watchedSubject === null && (
+            <>
+              <label class="flex flex-col gap-1.5 text-sm font-medium">
+                What to do
+                <textarea
+                  class={`${FIELD_CLASS} min-h-32 resize-y leading-6`}
+                  value={prompt}
+                  placeholder="Search for today's top technology headlines and summarise the five most important."
+                  onInput={(event) => setPrompt(event.currentTarget.value)}
+                />
+              </label>
+              <JobOptions
+                repeat={repeat}
+                skills={skills}
+                installedSkills={installedSkills ?? []}
+                runsCompleted={job?.runsCompleted ?? 0}
+                onRepeat={setRepeat}
+                onSkills={setSkills}
+              />
+            </>
+          )}
           {error && <p class="text-sm text-danger">{error}</p>}
           <div class="flex items-center gap-2">
             <button
@@ -116,7 +133,15 @@ export function JobEditor({ job, error, onSave, onDelete, onAskRun }: JobEditorP
         </form>
         {job && (
           <section class="flex flex-col gap-3">
-            <h2 class="text-xs font-medium tracking-wide text-muted uppercase">Recent runs</h2>
+            <h2 class="text-xs font-medium tracking-wide text-muted uppercase">
+              {watchedSubject === null ? 'Recent runs' : 'Recent checks'}
+            </h2>
+            {job.running && (
+              <p class="flex items-center gap-2.5 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm font-medium">
+                <span class="dot-pulse size-2 shrink-0 rounded-full bg-accent" />
+                {watchedSubject === null ? 'Running now' : 'Checking now'}
+              </p>
+            )}
             {job.lastError && job.lastStatus === 'error' && (
               <p class="text-sm text-danger">{job.lastError}</p>
             )}

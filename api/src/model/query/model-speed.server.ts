@@ -35,6 +35,7 @@ export class ModelSpeedQuery {
       generating,
       liveTokensPerSecond: generating ? (stats.live?.estimated_tokens_per_second ?? 0) : 0,
       lastTokensPerSecond: stats.tokens_per_second,
+      lastContextTokens: (stats.prompt_tokens ?? 0) + (stats.output_tokens ?? 0),
       lastSecondsToFirstToken: stats.time_to_first_token ?? 0,
     };
   }

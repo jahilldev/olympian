@@ -7,6 +7,13 @@ export const replyStatsSchema = z.object({
     .describe('How fast the answer was written; null when the model server keeps no figure'),
   outputTokens: z.number().describe('Tokens the model wrote over the whole reply, tools included'),
   inputTokens: z.number().describe('Tokens the model read over the whole reply'),
+  contextTokens: z
+    .number()
+    .nullable()
+    .default(null)
+    .describe(
+      'How much of the context the conversation filled when the reply ended; null when it was not measured',
+    ),
   seconds: z.number().describe('From the message being sent to the reply being finished'),
 });
 

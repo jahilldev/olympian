@@ -32,6 +32,7 @@ import {
   SearchQueryDto,
   SessionCreateDto,
   SessionDetailDto,
+  RunningDto,
   SessionDto,
   SessionUpdateDto,
   SteerDto,
@@ -53,6 +54,12 @@ export class ChatAppController {
   @ApiCreatedResponse({ type: SessionDto })
   create(@Body() body: SessionCreateDto): Promise<SessionDto> {
     return this.chat.createSession(body);
+  }
+
+  @Get('running')
+  @ApiOkResponse({ type: RunningDto })
+  running(): RunningDto {
+    return { running: this.chat.runningCount() };
   }
 
   @Sse('changes')
@@ -119,6 +126,13 @@ export class ChatAppController {
   @ApiNoContentResponse()
   async rewind(@Param('sessionId') sessionId: string, @Body() body: RewindDto): Promise<void> {
     await this.chat.rewind(sessionId, body);
+  }
+
+  @Post(':sessionId/compact')
+  @HttpCode(202)
+  @ApiAcceptedResponse()
+  compact(@Param('sessionId') sessionId: string): void {
+    this.chat.compact(sessionId);
   }
 
   @Post(':sessionId/approval')

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { HermesMessage, ServerSentEvent } from './chat.model.js';
 import {
   conversationMessages,
+  latestReplyFiles,
   messageContent,
   messageWithFiles,
   locationInstructions,
@@ -315,5 +316,35 @@ describe('locationInstructions', () => {
     expect(locationInstructions({ latitude: 51.015494, longitude: -3.106812 })).toContain(
       'latitude 51.015, longitude -3.107.',
     );
+  });
+});
+
+describe('latestReplyFiles', () => {
+  it('gathers what the assistant wrote since the user last spoke', () => {
+    const transcript: HermesMessage[] = [
+      { id: 1, role: 'user', content: 'Earlier' },
+      {
+        id: 2,
+        role: 'assistant',
+        content: '',
+        tool_calls: [
+          { function: { name: 'write_file', arguments: '{"path":"/workspace/old.md"}' } },
+        ],
+      },
+      { id: 3, role: 'assistant', content: 'Done' },
+      { id: 4, role: 'user', content: 'Now the report' },
+      {
+        id: 5,
+        role: 'assistant',
+        content: 'Starting',
+        tool_calls: [
+          { function: { name: 'write_file', arguments: '{"path":"/workspace/report.md"}' } },
+          { function: { name: 'read_file', arguments: '{"path":"/workspace/notes.md"}' } },
+        ],
+      },
+      { id: 6, role: 'assistant', content: 'Saved' },
+    ];
+
+    expect(latestReplyFiles(conversationMessages(transcript))).toEqual(['/workspace/report.md']);
   });
 });

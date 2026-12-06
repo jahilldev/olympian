@@ -5,6 +5,7 @@ import { modelSummary, waitingLabel } from './model';
 const overview: ModelOverview = {
   reachable: true,
   default: 'large',
+  contextTokens: 131072,
   models: [
     { id: 'small', loaded: false, busy: false },
     { id: 'large', loaded: true, busy: true },

@@ -19,10 +19,13 @@ providers:
     stale_timeout_seconds: 1800
 
 # The default 30 seconds is too short for a local model to summarise a long conversation, and
-# the run dies with no reply when compression times out.
+# the run dies with no reply when compression times out. The summary is written without thinking
+# first: on a 49-message research chat that took 106 seconds, against 322 with thinking. The
+# summary it wrote was also under half as long.
 auxiliary:
   compression:
     timeout: 900
+    reasoning_effort: none
   vision:
     timeout: 900
 

@@ -69,6 +69,9 @@ export function FileBrowser({ place, rootLabel, emptyText }: FileBrowserProps) {
         <FilePreview
           filePath={openFilePath}
           preview={preview}
+          sessionId={
+            listing?.entries.find((entry) => entry.path === openFilePath)?.sessionId ?? null
+          }
           onDelete={async () =>
             (await remove(openFilePath)) && navigate(browseAddress(place, { folder: folderPath }))
           }

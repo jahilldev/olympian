@@ -7,6 +7,7 @@ import type {
   Location,
   MemoryStoreName,
   Outgoing,
+  WatchInput,
   ProjectChanges,
   RunEvent,
   SessionChanges,
@@ -97,6 +98,7 @@ export function sendMessage(
       ...(outgoing.files.length > 0 ? { files: outgoing.files } : {}),
       ...(context.model ? { model: context.model } : {}),
       ...(context.location ? { location: context.location } : {}),
+      ...(outgoing.mode ? { mode: outgoing.mode } : {}),
     },
   });
 }
@@ -104,6 +106,12 @@ export function sendMessage(
 /** Where the app loads one of a stored message's images from. */
 export function messageImageUrl(sessionId: string, messageId: string, index: number): string {
   return `/api/chat/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}/images/${index}`;
+}
+
+export function compactSession(sessionId: string) {
+  return client.POST('/api/chat/sessions/{sessionId}/compact', {
+    params: { path: { sessionId } },
+  });
 }
 
 export function steerRun(sessionId: string, message: string) {
@@ -141,6 +149,10 @@ export function listJobs() {
 
 export function createJob(job: JobInput) {
   return client.POST('/api/schedule/jobs', { body: job });
+}
+
+export function createWatch(watch: WatchInput) {
+  return client.POST('/api/schedule/jobs/watch', { body: watch });
 }
 
 export function updateJob(jobId: string, job: Partial<JobInput>) {

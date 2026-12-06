@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { Job } from './schedule.model.js';
+import { WATCH_NAME_LENGTH, type Job } from './schedule.model.js';
 import {
   jobsRunSince,
   runFileName,
   runResponse,
   runTimeFromFileName,
   toJob,
+  watchName,
+  watchOutcome,
+  watchPrompt,
+  watchStateFileName,
+  watchSubject,
 } from './schedule.utility.js';
 
 function job(overrides: Partial<Job>): Job {
@@ -22,6 +27,8 @@ function job(overrides: Partial<Job>): Job {
     repeat: null,
     runsCompleted: 0,
     skills: [],
+    running: false,
+    watch: null,
     ...overrides,
   };
 }
@@ -53,6 +60,12 @@ describe('jobsRunSince', () => {
 });
 
 describe('toJob', () => {
+  it('says a job is running only once its run has started', () => {
+    expect(toJob({ id: 'a', live_execution: { status: 'running' } }).running).toBe(true);
+    expect(toJob({ id: 'a', live_execution: { status: 'claimed' } }).running).toBe(false);
+    expect(toJob({ id: 'a' }).running).toBe(false);
+  });
+
   it('reads a paused state or a disabled job as paused', () => {
     expect(toJob({ id: 'a', state: 'paused' }).paused).toBe(true);
     expect(toJob({ id: 'a', enabled: false, state: 'scheduled' }).paused).toBe(true);
@@ -91,5 +104,66 @@ describe('runResponse', () => {
 
   it('shows a file without the layout as it is', () => {
     expect(runResponse('Yesterday\n')).toBe('Yesterday');
+  });
+});
+
+describe('watchPrompt and watchSubject', () => {
+  it('reads back what a watch was asked to watch', () => {
+    const prompt = watchPrompt('The price of\nthe Fuji X100VI', '/workspace/watches/fuji.md');
+
+    expect(watchSubject(prompt)).toBe('The price of the Fuji X100VI');
+    expect(prompt).toContain('/workspace/watches/fuji.md');
+  });
+
+  it('finds no subject in an ordinary task', () => {
+    expect(watchSubject('Summarise the news')).toBeNull();
+  });
+});
+
+describe('watchOutcome', () => {
+  it('finds nothing new in a reply that says so', () => {
+    expect(watchOutcome('**NO CHANGE**\n\nStill £1,599.')).toEqual({ changed: false });
+  });
+
+  it('reads the word Hermes teaches its jobs for nothing to report as no change', () => {
+    expect(watchOutcome('[SILENT]')).toEqual({ changed: false });
+  });
+
+  it('takes the change from the line that names it', () => {
+    expect(watchOutcome('CHANGED: The price fell to £1,499.\n\nSeen at example.com')).toEqual({
+      changed: true,
+      summary: 'The price fell to £1,499.',
+    });
+  });
+
+  it('counts a reply in neither form as a change, so a run gone wrong is seen', () => {
+    expect(watchOutcome('I could not reach the page.')).toEqual({
+      changed: true,
+      summary: 'I could not reach the page.',
+    });
+  });
+});
+
+describe('watchName', () => {
+  it('keeps a short subject whole', () => {
+    expect(watchName('Fuji X100VI price')).toBe('Fuji X100VI price');
+  });
+
+  it('cuts a long one at a word', () => {
+    const name = watchName(
+      'Whether the council has published the planning decision for the old mill site yet',
+    );
+
+    expect(name.endsWith('…')).toBe(true);
+    expect(name.length).toBeLessThanOrEqual(WATCH_NAME_LENGTH + 1);
+    expect(name).not.toMatch(/\s…$/);
+  });
+});
+
+describe('watchStateFileName', () => {
+  it('names a file for the subject that no other watch has', () => {
+    expect(watchStateFileName('Fuji X100VI: price!', new Date(1_800_000_000_000))).toBe(
+      `fuji-x100vi-price-${(1_800_000_000_000).toString(36)}.md`,
+    );
   });
 });

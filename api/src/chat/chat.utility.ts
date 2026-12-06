@@ -351,6 +351,32 @@ export function turnInstructions(parts: (string | null)[]): string | undefined {
   return parts.filter((part) => part !== null).join('\n\n') || undefined;
 }
 
+/**
+ * What the model is told for a turn that is research: the method, and that the report is a file.
+ * A chat in a project has that project's folder named in its own instructions, which is where
+ * its report belongs.
+ */
+export function researchInstructions(reportDirectory: string): string {
+  return [
+    'This message is a research request. Take the time to do it properly:',
+    '1. Break the question into the sub-questions that have to be answered, and say them in a line or two before you start.',
+    '2. Search for each one separately, and open and read the best sources: do not answer from the search results alone or from memory.',
+    '3. Where sources disagree, or a claim rests on one source, say so. Leave out what you could not confirm.',
+    `4. Write the findings up as a Markdown report and save it as a file: in the project's folder when this chat belongs to a project, otherwise in ${reportDirectory}. Name the file for its subject. Give it a short summary first, then a section for each sub-question, then the sources as a list of links.`,
+    "5. Reply with the summary and the report's full path. Keep the reply short: the detail is in the report.",
+  ].join('\n');
+}
+
+/**
+ * The workspace files the latest reply wrote, as the paths its tools were given: everything
+ * the assistant wrote since the user last spoke.
+ */
+export function latestReplyFiles(messages: Message[]): string[] {
+  const lastUserIndex = messages.findLastIndex((message) => message.role === 'user');
+
+  return messages.slice(lastUserIndex + 1).flatMap((message) => message.files);
+}
+
 /** What the model is told, for one turn, about where the phone is. */
 export function locationInstructions(location: Location): string {
   const latitude = location.latitude.toFixed(LOCATION_PRECISION);

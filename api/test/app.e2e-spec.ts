@@ -113,6 +113,7 @@ describe('Achilles API over a stub Hermes', () => {
         preview: 'Weather in Leeds?',
         lastActiveAt: '2027-01-15T08:00:00.000Z',
         running: false,
+        compacting: false,
         pinned: false,
         projectId: null,
         tokens: 1500,
@@ -325,6 +326,7 @@ describe('Achilles API over a stub Hermes', () => {
     expect(overview.body).toEqual({
       reachable: true,
       default: 'large-model',
+      contextTokens: 131072,
       models: [
         { id: 'small-model', loaded: false, busy: false },
         { id: 'large-model', loaded: true, busy: true },
@@ -384,6 +386,61 @@ describe('Achilles API over a stub Hermes', () => {
       },
       { ranAt: '2026-12-04T08:00:00', output: 'Yesterday', files: [] },
     ]);
+  });
+
+  it('starts a watch as a job told to say only what changed', async () => {
+    const created = await request(baseUrl)
+      .post('/api/schedule/jobs/watch')
+      .send({ subject: 'The price of the Fuji X100VI', schedule: 'every day 8am' })
+      .expect(201);
+
+    expect(created.body).toMatchObject({
+      name: 'The price of the Fuji X100VI',
+      watch: 'The price of the Fuji X100VI',
+    });
+    expect(created.body.prompt).toMatch(
+      /\/workspace\/watches\/the-price-of-the-fuji-x100vi-\w+\.md/,
+    );
+    await request(baseUrl).post('/api/schedule/jobs/watch').send({ subject: ' ' }).expect(400);
+  });
+
+  it('asks the model to skip thinking for a quick reply, and for a report when researching', async () => {
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/messages')
+      .send({ message: 'What is the capital of France?', mode: 'quick' })
+      .expect(202);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(hermes.lastChatBody()).toEqual({
+      message: 'What is the capital of France?',
+      model_options: { reasoning: { enabled: false } },
+    });
+    await request(baseUrl).post('/api/chat/sessions/api_1/stop').expect(204);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/messages')
+      .send({ message: 'How do heat pumps compare?', mode: 'research' })
+      .expect(202);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(hermes.lastChatBody()).toMatchObject({
+      model_options: { reasoning: { effort: 'high' } },
+      instructions: expect.stringContaining('/workspace/research'),
+    });
+    await request(baseUrl).post('/api/chat/sessions/api_1/stop').expect(204);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+
+  it('starts making a chat shorter, and refuses while a reply is being written', async () => {
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/messages')
+      .send({ message: 'Still there?' })
+      .expect(202);
+    await request(baseUrl).post('/api/chat/sessions/api_1/compact').expect(409);
+    await request(baseUrl).post('/api/chat/sessions/api_1/stop').expect(204);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await request(baseUrl).post('/api/chat/sessions/api_1/compact').expect(202);
   });
 
   it('refuses a job id that is not one of Hermes ids', async () => {
@@ -494,6 +551,7 @@ describe('Achilles API over a stub Hermes', () => {
       generating: true,
       liveTokensPerSecond: 48,
       lastTokensPerSecond: 51.3,
+      lastContextTokens: 36476,
       lastSecondsToFirstToken: 1.2,
     });
     expect(load.body.memory.totalBytes).toBe(system.body.memory.totalBytes);

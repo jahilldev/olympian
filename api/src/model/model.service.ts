@@ -29,6 +29,7 @@ export class ModelService {
     return {
       reachable: offeredIds !== null,
       default: this.config.defaultModel,
+      contextTokens: this.config.contextTokens,
       models: (offeredIds ?? []).map((id) => {
         const loadedModel = loadedModels.find((loaded) => loaded.id === id);
 

@@ -91,7 +91,65 @@ export interface Outgoing {
   images: string[];
   /** Workspace paths of files already uploaded. */
   files: string[];
+  /** How much work the reply is worth; null is the usual amount. */
+  mode: ReplyMode | null;
 }
+
+/** How full the model's context is in one chat, and whether the chat can be made shorter now. */
+export interface ContextUse {
+  /** Null while nothing has been measured: a new chat, or one just made shorter. */
+  usedTokens: number | null;
+  limitTokens: number;
+  /** From 0 to 1; null with `usedTokens`. */
+  share: number | null;
+  compacting: boolean;
+  compactable: boolean;
+}
+
+export type ContextLevel = 'roomy' | 'filling' | 'full';
+
+export const CONTEXT_FILLING_SHARE = 0.5;
+
+/** Hermes shortens a chat by itself a little past this, in the middle of a reply. */
+export const CONTEXT_FULL_SHARE = 0.75;
+
+/** In the ring's own 24-unit box. */
+export const CONTEXT_RING_RADIUS = 9;
+
+export type ReplyMode = NonNullable<components['schemas']['MessageSendDto']['mode']>;
+
+/** A choice the composer offers for how a message is answered. */
+export interface ReplyModeChoice {
+  mode: ReplyMode | null;
+  label: string;
+  hint: string;
+  icon: IconName;
+}
+
+export const REPLY_MODE_CHOICES: ReplyModeChoice[] = [
+  { mode: null, label: 'Standard', hint: 'Thinks as much as the question needs', icon: 'chat' },
+  {
+    mode: 'quick',
+    label: 'Quick',
+    hint: 'Answers straight away, without thinking first',
+    icon: 'bolt',
+  },
+  {
+    mode: 'thorough',
+    label: 'Thorough',
+    hint: 'Thinks it through before answering',
+    icon: 'thought',
+  },
+  {
+    mode: 'research',
+    label: 'Research',
+    hint: 'Reads the sources and writes a report to keep',
+    icon: 'search',
+  },
+];
+
+/** A mode asked for once: the message after it goes back to the usual amount of work. */
+export const ONE_MESSAGE_MODES: ReplyMode[] = ['research'];
 
 /** What another app shared into this one: the message to start and the files that came with it. */
 export interface SharedOpening {
@@ -113,6 +171,8 @@ export type Job = components['schemas']['JobDto'];
 export type JobRun = components['schemas']['JobRunDto'];
 
 export type JobInput = components['schemas']['JobCreateDto'];
+
+export type WatchInput = components['schemas']['WatchCreateDto'];
 
 /** One step of a reply in progress, as the server relays it. */
 export type RunEvent =
@@ -225,6 +285,13 @@ export const EMPTY_DRAFT: Draft = {
  */
 export const DRAFT_REDRAW_INTERVAL_MS = 80;
 
+/**
+ * How long a reply's words or thought may stand still before it is said to be working on what
+ * comes next. A tool's request is written by the model in full before it is shown, so a long
+ * one, such as a file's whole contents, is a minute of work with nothing arriving.
+ */
+export const DRAFT_STALL_MS = 2500;
+
 /** The tallest the message box grows before it scrolls. */
 export const COMPOSER_MAX_HEIGHT_PX = 200;
 
@@ -237,6 +304,9 @@ export const RUN_RETRY_DELAY_MS = 1500;
 export const HEALTH_POLL_INTERVAL_MS = 30_000;
 
 export const JOBS_POLL_INTERVAL_MS = 30_000;
+
+/** How often the jobs are read while one is running or has just been asked to run. */
+export const JOBS_ACTIVE_POLL_INTERVAL_MS = 4_000;
 
 /** What each Hermes tool is doing, in words. A tool not listed shows under its own name. */
 export const TOOL_LABELS: Record<string, string> = {
@@ -306,6 +376,24 @@ export const SCHEDULE_EXAMPLES = [
   'every 2h',
   '30m',
   '0 18 * * 1-5',
+];
+
+export const SCHEDULE_PAGE_TITLES: Record<string, string> = {
+  '/schedule/new': 'New task',
+  '/schedule/watch': 'New watch',
+};
+
+export const WATCH_SCHEDULE_EXAMPLES = [
+  'every 1h',
+  'every 6h',
+  'every day 8am',
+  'every monday 9am',
+];
+
+export const WATCH_EXAMPLES = [
+  'The price of the Fuji X100VI at UK retailers',
+  'New releases of the Hermes Agent project on GitHub',
+  'Whether tickets for the summer festival have gone on sale',
 ];
 
 export const STARTER_PROMPTS = [

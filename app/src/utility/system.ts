@@ -116,6 +116,29 @@ export function waitingLine(speed: Load['speed'] | undefined, fallback: string):
   return speed?.generating ? 'Reading the conversation' : fallback;
 }
 
+/**
+ * What a reply says when its words or thought have stopped arriving but it has not finished:
+ * the model is writing what it will do next, which is not shown until it is whole.
+ */
+export function stalledLine(speed: Load['speed'] | undefined): string {
+  return speed?.generating && speed.liveTokensPerSecond > 0
+    ? `Writing the next step · ${tokensPerSecond(speed.liveTokensPerSecond)}`
+    : 'Working on the next step';
+}
+
+/**
+ * The waiting line while other chats are being answered too. The model answers one at a time
+ * and re-reads a conversation it has set down, so a reply that shares it is slower than its own
+ * figures suggest, and saying so explains the wait.
+ */
+export function sharedWaitingLine(waiting: string, otherChatsRunning: number): string {
+  if (otherChatsRunning === 0) {
+    return waiting;
+  }
+
+  return `${waiting} · sharing the model with ${otherChatsRunning === 1 ? 'another chat' : `${otherChatsRunning} other chats`}`;
+}
+
 /** Rates as shares of the fastest among them, so the plot fills its height whatever the model's speed. */
 export function sharesOfPeak(rates: number[]): number[] {
   const peak = Math.max(0, ...rates);

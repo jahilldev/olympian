@@ -44,16 +44,26 @@ export function useFiles(path: string) {
     [path, refresh],
   );
 
-  /** Deletes a file and resolves true when it is gone. */
-  const remove = useCallback(async (filePath: string): Promise<boolean> => {
-    const { error: deleteError } = await deleteFile(filePath);
+  /**
+   * Deletes a file and resolves true when it is gone. The folder is read again: the file's own
+   * folder is the one on screen once it closes, so nothing else would take it off the list.
+   */
+  const remove = useCallback(
+    async (filePath: string): Promise<boolean> => {
+      const { error: deleteError } = await deleteFile(filePath);
 
-    if (deleteError) {
-      setError(errorMessage(deleteError));
-    }
+      if (deleteError) {
+        setError(errorMessage(deleteError));
 
-    return !deleteError;
-  }, []);
+        return false;
+      }
+
+      await refresh();
+
+      return true;
+    },
+    [refresh],
+  );
 
   return { listing, error, uploading, upload, remove };
 }

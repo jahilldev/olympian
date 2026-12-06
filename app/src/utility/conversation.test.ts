@@ -91,7 +91,13 @@ describe('conversationTurns', () => {
 
 describe('replyStatsLine', () => {
   it('says how fast, how much and how long, and leaves out a speed nobody measured', () => {
-    const stats = { tokensPerSecond: 51.3, outputTokens: 1610, inputTokens: 61325, seconds: 95 };
+    const stats = {
+      tokensPerSecond: 51.3,
+      outputTokens: 1610,
+      inputTokens: 61325,
+      contextTokens: null,
+      seconds: 95,
+    };
 
     expect(replyStatsLine(stats)).toBe('51 tokens/s · 1,610 tokens · 1m 35s');
     expect(replyStatsLine({ ...stats, tokensPerSecond: null, seconds: 8 })).toBe(

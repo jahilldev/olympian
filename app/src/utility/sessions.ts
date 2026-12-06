@@ -22,3 +22,12 @@ export function compactCount(count: number): string {
     count,
   );
 }
+
+/** How many chats other than the one on screen are being answered now. */
+export function otherChatsRunning(
+  sessions: Session[] | null,
+  activeSessionId: string | null,
+): number {
+  return (sessions ?? []).filter((session) => session.running && session.id !== activeSessionId)
+    .length;
+}

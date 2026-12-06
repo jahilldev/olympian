@@ -347,7 +347,12 @@ export function useConversation(options: ConversationOptions) {
 
       if (asked) {
         await deliver(
-          { text: asked.content, images: await storedImages(asked), files: asked.files },
+          {
+            text: asked.content,
+            images: await storedImages(asked),
+            files: asked.files,
+            mode: null,
+          },
           asked.id,
         );
       }

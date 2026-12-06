@@ -12,7 +12,7 @@ import {
 import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse } from '@nestjs/swagger';
 import { AccessGuard } from '../../access/access.guard.js';
 import { FileEntryDto } from '../../files/files.dto.js';
-import { JobCreateDto, JobDto, JobRunDto, JobUpdateDto } from '../schedule.dto.js';
+import { JobCreateDto, JobDto, JobRunDto, JobUpdateDto, WatchCreateDto } from '../schedule.dto.js';
 import { ScheduleService } from '../schedule.service.js';
 
 @Controller('api/schedule/jobs')
@@ -30,6 +30,12 @@ export class ScheduleAppController {
   @ApiCreatedResponse({ type: JobDto })
   create(@Body() body: JobCreateDto): Promise<JobDto> {
     return this.schedule.createJob(body);
+  }
+
+  @Post('watch')
+  @ApiCreatedResponse({ type: JobDto })
+  createWatch(@Body() body: WatchCreateDto): Promise<JobDto> {
+    return this.schedule.createWatch(body);
   }
 
   @Patch(':jobId')

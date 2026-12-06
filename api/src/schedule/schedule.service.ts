@@ -15,10 +15,12 @@ import {
   JOB_OUTPUT_PATH,
   JOB_RUN_LIMIT,
   JOB_WATCH_INTERVAL_MS,
+  WATCHES_DIRECTORY,
   type Job,
   type JobCreateInput,
   type JobRun,
   type JobUpdateInput,
+  type WatchCreateInput,
 } from './schedule.model.js';
 import {
   jobFailed,
@@ -26,6 +28,10 @@ import {
   runFileName,
   runResponse,
   runTimeFromFileName,
+  watchName,
+  watchOutcome,
+  watchPrompt,
+  watchStateFileName,
 } from './schedule.utility.js';
 
 /**
@@ -53,6 +59,22 @@ export class ScheduleService {
 
   createJob(input: JobCreateInput): Promise<Job> {
     return this.jobWrite.create(input);
+  }
+
+  /**
+   * Starts a watch: a job that checks one thing on a schedule, keeps what it found in a workspace
+   * file, and is only announced when that changes.
+   */
+  createWatch(input: WatchCreateInput): Promise<Job> {
+    const stateFile = this.files.agentPath(
+      join(WATCHES_DIRECTORY, watchStateFileName(input.subject, new Date())),
+    );
+
+    return this.jobWrite.create({
+      name: watchName(input.subject),
+      schedule: input.schedule,
+      prompt: watchPrompt(input.subject, stateFile),
+    });
   }
 
   updateJob(jobId: string, input: JobUpdateInput): Promise<Job> {
@@ -147,22 +169,37 @@ export class ScheduleService {
     }
 
     for (const job of finishedJobs) {
-      await this.notify.send({
-        title: jobFailed(job) ? `${job.name} failed` : job.name,
-        body: await this.runSummary(job),
-        path: `/schedule/${job.id}`,
-      });
+      const body = await this.runSummary(job);
+
+      if (body !== null) {
+        await this.notify.send({
+          title: jobFailed(job) ? `${job.name} failed` : job.name,
+          body,
+          path: `/schedule/${job.id}`,
+        });
+      }
     }
   }
 
-  private async runSummary(job: Job): Promise<string> {
+  /** What to say about a job's latest run; null for a watch that found nothing new. */
+  private async runSummary(job: Job): Promise<string | null> {
     if (jobFailed(job)) {
       return job.lastError ?? 'The run failed';
     }
 
     const [latestRun] = await this.listRuns(job.id);
 
-    return latestRun ? notificationBody(latestRun.output) : 'Finished';
+    if (!latestRun) {
+      return 'Finished';
+    }
+
+    if (job.watch === null) {
+      return notificationBody(latestRun.output);
+    }
+
+    const outcome = watchOutcome(latestRun.output);
+
+    return outcome.changed ? notificationBody(outcome.summary || latestRun.output) : null;
   }
 
   /** The id becomes a path segment on disk and in Hermes' URL, so it is checked before either. */

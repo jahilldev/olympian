@@ -3,15 +3,23 @@ import { useAttachments } from '../../hooks/use-attachments';
 import { useDictation } from '../../hooks/use-dictation';
 import {
   COMPOSER_MAX_HEIGHT_PX,
+  ONE_MESSAGE_MODES,
+  type ContextUse,
   type MessageEdit,
   type Outgoing,
+  type ReplyMode,
   type SharedOpening,
 } from '../../model';
 import { Icon } from '../Icon';
 import { Attachments } from './Attachments';
+import { ContextRing } from './ContextRing';
+import { ModePicker } from './ModePicker';
 
 interface ComposerProps {
   running: boolean;
+  /** How full the model's context is in this chat; null when that cannot be told. */
+  context: ContextUse | null;
+  onCompact: () => void;
   /** What another app shared, to start the message with; taken once. */
   opening: SharedOpening | null;
   onOpeningTaken: () => void;
@@ -42,6 +50,7 @@ export function Composer(props: ComposerProps) {
   const { running, opening, onOpeningTaken, editing, onCancelEdit, onSend, onSteer, onStop } =
     props;
   const [text, setText] = useState('');
+  const [mode, setMode] = useState<ReplyMode | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
   const attachments = useAttachments();
@@ -82,8 +91,12 @@ export function Composer(props: ComposerProps) {
     if (running) {
       onSteer(text.trim());
     } else {
-      onSend({ text: text.trim(), images: attachments.images, files: attachments.files });
+      onSend({ text: text.trim(), images: attachments.images, files: attachments.files, mode });
       attachments.clear();
+
+      if (mode && ONE_MESSAGE_MODES.includes(mode)) {
+        setMode(null);
+      }
     }
 
     setText('');
@@ -179,6 +192,9 @@ export function Composer(props: ComposerProps) {
         />
       </div>
       <div class="flex items-center justify-end gap-0.5">
+        {props.context && <ContextRing context={props.context} onCompact={props.onCompact} />}
+        {!running && <ModePicker mode={mode} onPick={setMode} />}
+        {running && <span class="mr-auto" />}
         {dictation.supported && (
           <button
             type="button"

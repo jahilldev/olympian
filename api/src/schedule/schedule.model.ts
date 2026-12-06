@@ -5,11 +5,14 @@ import type {
   jobRunSchema,
   jobSchema,
   jobUpdateSchema,
+  watchCreateSchema,
 } from './schedule.schema.js';
 
 export type JobCreateInput = z.infer<typeof jobCreateSchema>;
 
 export type JobUpdateInput = z.infer<typeof jobUpdateSchema>;
+
+export type WatchCreateInput = z.infer<typeof watchCreateSchema>;
 
 export type Job = z.infer<typeof jobSchema>;
 
@@ -33,5 +36,31 @@ export const PAUSED_STATE = 'paused';
 
 export const FAILED_STATUS = 'error';
 
+/** What Hermes calls a run that has started and not finished; one only claimed has yet to begin. */
+export const RUNNING_EXECUTION_STATUS = 'running';
+
 /** In a run's output file, everything after this heading is what the assistant replied. */
 export const RUN_RESPONSE_HEADING = '\n## Response\n';
+
+/** The first line of a watch's prompt, before what it watches: how a job is known to be one. */
+export const WATCH_PROMPT_MARK = 'WATCH: ';
+
+/** Where each watch keeps what it found last time, inside the workspace. */
+export const WATCHES_DIRECTORY = 'watches';
+
+/** The line a watch's reply begins with when what it watches is as it was. */
+export const WATCH_UNCHANGED_LINE = 'NO CHANGE';
+
+/**
+ * Hermes' own word for a run with nothing to report, which it teaches every job. A watch told
+ * to say NO CHANGE sometimes says this instead, and it means the same.
+ */
+export const HERMES_SILENT_MARK = '[SILENT]';
+
+/** What a watch's reply begins with when something changed, before a sentence saying what. */
+export const WATCH_CHANGED_MARK = 'CHANGED:';
+
+export const WATCH_NAME_LENGTH = 60;
+
+/** What one run of a watch found: nothing new, or a change in a sentence with the details after it. */
+export type WatchOutcome = { changed: false } | { changed: true; summary: string };

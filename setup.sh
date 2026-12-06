@@ -100,7 +100,9 @@ for plugin in "${REPO}"/hermes/plugins/*/; do
 done
 # Hermes' own file, which an update puts back: see the script for what it changes and why.
 node "${REPO}/scripts/patch-hermes.mjs" "${HOME}/.hermes/hermes-agent"
-# The profile's own .env: what Hermes reads at start. Rewritten whole on every run.
+# The profile's own .env: what Hermes reads at start. Rewritten whole on every run. A scheduled
+# job holds for up to 30 minutes while a chat is answered (the achilles plugin), so the time
+# Hermes lets a job sit idle before failing it is raised from 10 minutes to 40.
 cat > "${PROFILE_DIR}/.env" <<ENV
 API_SERVER_ENABLED=true
 API_SERVER_HOST=127.0.0.1
@@ -108,6 +110,8 @@ API_SERVER_PORT=${HERMES_API_URL##*:}
 API_SERVER_KEY=${HERMES_API_KEY}
 TAVILY_API_KEY=${TAVILY_API_KEY}
 CAMOFOX_URL=${CAMOFOX_URL}
+ACHILLES_URL=http://127.0.0.1:${PORT:-3040}
+HERMES_CRON_TIMEOUT=2400
 ENV
 chmod 600 "${PROFILE_DIR}/.env"
 if [ "${SEARCH_BACKEND}" = "ddgs" ]; then
@@ -121,17 +125,22 @@ fi
 if [ -n "${MODEL_PROMPT_CACHE_MB:-}" ] && command -v lemonade >/dev/null; then
   # Lemonade passes a backend's own arguments (llamacpp.vulkan_args) and then ignores the general
   # ones (llamacpp.args), so the limit is added to every set that has arguments, and to the
-  # general set only when none has. A set that already names a limit is left as it is.
+  # general set only when none has. A set that names another limit is changed to this one, so
+  # that the figure in .env is the one in force.
   llama_args="$(lemonade config 2>/dev/null | grep -E '^\s*llamacpp\.([a-z]+_)?args\s' || true)"
   if ! grep -qv '(empty)' <<<"${llama_args}"; then
     llama_args="  llamacpp.args  "
   fi
   while read -r args_key args_value; do
-    case "${args_value}" in
-      "(empty)" | *--cache-ram* | *-cram*) continue ;;
-    esac
     [ -n "${args_key}" ] || continue
-    lemonade config set "${args_key}=${args_value:+${args_value} }--cache-ram ${MODEL_PROMPT_CACHE_MB}" >/dev/null 2>&1 \
+    case "${args_value}" in
+      "(empty)" | *-cram*) continue ;;
+      *"--cache-ram ${MODEL_PROMPT_CACHE_MB}") continue ;;
+      *"--cache-ram ${MODEL_PROMPT_CACHE_MB} "*) continue ;;
+      *--cache-ram*) wanted_args="$(sed -E "s/--cache-ram +[0-9]+/--cache-ram ${MODEL_PROMPT_CACHE_MB}/" <<<"${args_value}")" ;;
+      *) wanted_args="${args_value:+${args_value} }--cache-ram ${MODEL_PROMPT_CACHE_MB}" ;;
+    esac
+    lemonade config set "${args_key}=${wanted_args}" >/dev/null 2>&1 \
       && note "The model server keeps at most ${MODEL_PROMPT_CACHE_MB} MiB of past prompts in memory; it applies when the model next loads."
   done <<<"${llama_args}"
 fi
