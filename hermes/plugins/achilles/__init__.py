@@ -35,6 +35,7 @@ SERVICE_TOOL_PREFIX = "mcp__"
 JOB_TASK_PREFIX = "cron:"
 JOB_TOOL_DETAIL_LENGTH = 400
 JOB_TOOL_ERROR_LENGTH = 1000
+CLIENT_SECRET_VARIABLE = "ACHILLES_OAUTH_CLIENT_SECRET"
 # The server takes no more than this for what a flow is started with.
 FLOW_INPUT_LIMIT = 12000
 HOLD_POLL_SECONDS = 5
@@ -111,6 +112,8 @@ def _setup(parser: argparse.ArgumentParser) -> None:
     sign_in = commands.add_parser("sign-in", help="Sign in to a service that asks for it in a browser")
     sign_in.add_argument("name")
     sign_in.add_argument("url")
+    sign_in.add_argument("--client-id", help="A client registered with the service by hand; its secret is read from the environment")
+    sign_in.add_argument("--redirect-port", type=int, help="The port of the return address registered with that client")
     sign_out = commands.add_parser("sign-out", help="Forget a service's sign-in")
     sign_out.add_argument("name")
 
@@ -308,14 +311,21 @@ def _connectors(_args: argparse.Namespace) -> dict:
         for entry in list_catalog() if entry.transport.type == "http" and entry.transport.url]}
 
 
-def _deliver_redirects(flow) -> None:
+def _deliver_redirects(flow, redirect_port: int | None) -> None:
     """Hands the sign-in each address typed on stdin: the page the browser was sent back to,
-    pasted by a person whose browser is on another device and so could not reach this machine."""
+    pasted by a person whose browser is on another device and so could not reach this machine.
+    A sign-in with a registered client listens on its own port, so the address is opened here,
+    on that port and no other, whatever host the pasted line names."""
     from tools.mcp.oauth import _parse_redirect_query
 
     for line in sys.stdin:
+        query = line.strip().partition("?")[2]
+
         try:
-            flow.deliver_callback(**_parse_redirect_query(line.strip().partition("?")[2]))
+            if redirect_port:
+                urllib.request.urlopen(f"http://127.0.0.1:{redirect_port}/callback?{query}", timeout=10).close()
+            else:
+                flow.deliver_callback(**_parse_redirect_query(query))
         except Exception as error:
             print(json.dumps({"refused": str(error) or type(error).__name__}), flush=True)
 
@@ -325,11 +335,14 @@ def _sign_in(args: argparse.Namespace) -> dict:
     address to open is printed first, as a line of its own, and the outcome when it is known."""
     from tools.connectors.mcp_oauth import cancel_attempt, start
 
+    if args.client_id:
+        return _sign_in_with_client(args)
+
     attempt = start(args.name, cfg={"url": args.url})
 
     if attempt.auth_url:
         print(json.dumps({"auth_url": attempt.auth_url}), flush=True)
-        threading.Thread(target=_deliver_redirects, args=(attempt.flow,), daemon=True).start()
+        threading.Thread(target=_deliver_redirects, args=(attempt.flow, None), daemon=True).start()
 
     waits_until = time.monotonic() + SIGN_IN_LIMIT_SECONDS
     outcome = attempt.poll()
@@ -344,6 +357,92 @@ def _sign_in(args: argparse.Namespace) -> dict:
     cancel_attempt(attempt.flow)
 
     return {"error": outcome["error"] or "Nobody finished signing in"}
+
+
+def _mcp_request(url: str, method: str, params: dict | None = None) -> dict:
+    """One MCP request as JSON, the same whether it goes out bare or through a sign-in."""
+    return {"url": url, "json": {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
+            "headers": {"accept": "application/json, text/event-stream"}}
+
+
+def _signed_in_only_tool(url: str) -> str:
+    """A tool of the service that only reads and takes nothing, to ask for before signing in."""
+    request = _mcp_request(url, "tools/list")
+    listing = urllib.request.Request(
+        url, method="POST", data=json.dumps(request["json"]).encode(),
+        headers={**request["headers"], "content-type": "application/json"})
+
+    with urllib.request.urlopen(listing, timeout=20) as response:
+        body = response.read().decode()
+
+    tools = json.loads(body[body.index("{"):body.rindex("}") + 1])["result"]["tools"]
+    harmless = [tool for tool in tools if (tool.get("annotations") or {}).get("readOnlyHint")
+                and not (tool.get("inputSchema") or {}).get("required")]
+
+    return (harmless or tools)[0]["name"]
+
+
+def _sign_in_with_client(args: argparse.Namespace) -> dict:
+    """Signs in with a client the person registered, to a service that answers a stranger and
+    asks who is calling only when a tool is used. Hermes' sign-in starts when a request is
+    refused, and connecting to such a service refuses nothing, so one of its tools is asked for
+    through Hermes' own sign-in handler: the refusal starts the sign-in, the grant lands in the
+    profile as from any other, and the request then goes through as a read that changes nothing.
+    What is asked for at the sign-in is what the service says its tools need, not a list kept here."""
+    import asyncio
+    import secrets
+
+    from hermes_cli.mcp_config import _oauth_tokens_present
+    from hermes_constants import get_hermes_home
+    from tools.mcp.client import sdk_httpx
+    from tools.mcp.dashboard_oauth import DashboardOAuthFlow, dashboard_oauth_flow
+    from tools.mcp.oauth import force_interactive_oauth, remove_oauth_tokens
+    from tools.mcp.oauth_manager import get_manager
+
+    # What an attempt that was given up left behind names a client that may not be this one.
+    remove_oauth_tokens(args.name)
+    oauth = {"client_id": args.client_id, "client_secret": os.environ.get(CLIENT_SECRET_VARIABLE, ""),
+             "redirect_port": args.redirect_port, "redirect_host": "localhost", "timeout": SIGN_IN_LIMIT_SECONDS}
+    request = _mcp_request(args.url, "tools/call", {"name": _signed_in_only_tool(args.url), "arguments": {}})
+    flow = DashboardOAuthFlow(
+        flow_id=secrets.token_urlsafe(24), server_name=args.name,
+        hermes_home=str(get_hermes_home().expanduser().resolve(strict=False)), redirect_uri="")
+    ended: dict = {}
+
+    async def ask() -> None:
+        get_manager().remove(args.name)
+        provider = get_manager().get_or_build_provider(args.name, args.url, oauth)
+
+        async with sdk_httpx().AsyncClient(auth=provider, timeout=SIGN_IN_LIMIT_SECONDS + 30) as client:
+            await client.post(request["url"], json=request["json"], headers=request["headers"])
+
+    def work() -> None:
+        try:
+            with force_interactive_oauth(), dashboard_oauth_flow(flow):
+                asyncio.run(ask())
+        except Exception as error:
+            ended["error"] = str(error) or type(error).__name__
+        finally:
+            ended["done"] = True
+
+    threading.Thread(target=work, daemon=True).start()
+    waits_until = time.monotonic() + SIGN_IN_LIMIT_SECONDS + 60
+    announced = False
+
+    while not ended.get("done") and time.monotonic() < waits_until:
+        if flow.authorization_url and not announced:
+            announced = True
+            print(json.dumps({"auth_url": flow.authorization_url}), flush=True)
+            threading.Thread(target=_deliver_redirects, args=(flow, args.redirect_port), daemon=True).start()
+
+        time.sleep(SIGN_IN_POLL_SECONDS)
+
+    if _oauth_tokens_present(args.name) and "error" not in ended:
+        return {"status": "approved"}
+
+    remove_oauth_tokens(args.name)
+
+    return {"error": ended.get("error") or "Nobody finished signing in"}
 
 
 def _sign_out(args: argparse.Namespace) -> dict:

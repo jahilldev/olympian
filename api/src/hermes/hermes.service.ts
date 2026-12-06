@@ -74,10 +74,16 @@ export class HermesService {
 
   /**
    * Starts one of the plugin's commands that goes on for a while and is spoken to as it runs: it
-   * prints a line of JSON for each thing it has to say, and reads lines typed to it.
+   * prints a line of JSON for each thing it has to say, and reads lines typed to it. A secret
+   * goes in `environment`, never in the arguments, which any process on the machine can list.
    */
-  spawnCommand(commandArguments: string[]): ChildProcessWithoutNullStreams {
-    return spawn(this.config.command, ['-p', HERMES_PROFILE, PLUGIN_COMMAND, ...commandArguments]);
+  spawnCommand(
+    commandArguments: string[],
+    environment: Record<string, string> = {},
+  ): ChildProcessWithoutNullStreams {
+    return spawn(this.config.command, ['-p', HERMES_PROFILE, PLUGIN_COMMAND, ...commandArguments], {
+      env: { ...process.env, ...environment },
+    });
   }
 
   /**

@@ -906,11 +906,18 @@ describe('Achilles API over a stub Hermes', () => {
     const suggestions = await request(baseUrl).get('/api/connections/suggestions').expect(200);
 
     expect(suggestions.body.map((suggestion: { name: string }) => suggestion.name)).toEqual([
+      'gmail',
+      'google-calendar',
       'github',
       'docs',
       'tasks',
     ]);
-    expect(suggestions.body[2]).toMatchObject({ signIn: true, tokenHint: null });
+    expect(suggestions.body[0]).toMatchObject({
+      name: 'gmail',
+      signIn: true,
+      client: { redirectUri: 'http://localhost:8976/callback' },
+    });
+    expect(suggestions.body[4]).toMatchObject({ signIn: true, tokenHint: null, client: null });
 
     const profileConfig = join(process.env.HERMES_HOME!, 'config.yaml');
     const written = await readFile(profileConfig, 'utf8');

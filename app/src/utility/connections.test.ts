@@ -9,6 +9,7 @@ function suggestion(overrides: Partial<ConnectionSuggestion>): ConnectionSuggest
     url: 'https://docs.example/mcp',
     tokenHint: null,
     signIn: false,
+    client: null,
     ...overrides,
   };
 }
@@ -39,5 +40,13 @@ describe('suggestionNeeds', () => {
     expect(suggestionNeeds(suggestion({}))).toBeNull();
     expect(suggestionNeeds(suggestion({ tokenHint: 'From settings' }))).toBe('Needs a token');
     expect(suggestionNeeds(suggestion({ signIn: true }))).toBe('Sign in');
+    expect(
+      suggestionNeeds(
+        suggestion({
+          signIn: true,
+          client: { setupUrl: 'https://setup', redirectUri: 'http://r' },
+        }),
+      ),
+    ).toBe('Sign in, after a one-time setup');
   });
 });

@@ -4921,6 +4921,25 @@
           "signIn": {
             "type": "boolean",
             "description": "Whether it is connected by signing in through a browser"
+          },
+          "client": {
+            "type": "object",
+            "properties": {
+              "setupUrl": {
+                "type": "string",
+                "description": "The page where the client is made"
+              },
+              "redirectUri": {
+                "type": "string",
+                "description": "The address to give that page as where sign-ins return"
+              }
+            },
+            "required": [
+              "setupUrl",
+              "redirectUri"
+            ],
+            "description": "Set when the sign-in needs a client the person registers; null otherwise",
+            "nullable": true
           }
         },
         "required": [
@@ -4928,7 +4947,8 @@
           "description",
           "url",
           "tokenHint",
-          "signIn"
+          "signIn",
+          "client"
         ]
       },
       "SignInStartDto": {
@@ -4947,6 +4967,25 @@
           "askFirst": {
             "default": true,
             "type": "boolean"
+          },
+          "client": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "secret": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "required": [
+              "id",
+              "secret"
+            ]
           }
         },
         "required": [

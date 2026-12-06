@@ -22,6 +22,10 @@ export function shownSuggestions(
 
 /** How a suggested service is connected, in a few words; null when an address is all it takes. */
 export function suggestionNeeds(suggestion: ConnectionSuggestion): string | null {
+  if (suggestion.client) {
+    return 'Sign in, after a one-time setup';
+  }
+
   if (suggestion.signIn) {
     return 'Sign in';
   }

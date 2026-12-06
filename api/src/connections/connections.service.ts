@@ -14,7 +14,10 @@ import { parseSchema } from '../common/schema.utility.js';
 import { HermesConfig } from '../hermes/hermes.config.js';
 import { ConnectionsConfig } from './connections.config.js';
 import {
+  OWN_CLIENT_MISSING,
+  OWN_CLIENT_SERVICES,
   PROBE_FAILURES,
+  SIGN_IN_REDIRECT_PORT,
   PROFILE_CONFIG_FILE,
   SIGN_IN_QUIET_POLL_MS,
   type Connection,
@@ -27,6 +30,7 @@ import {
   type StoredConnection,
 } from './connections.model.js';
 import { storedConnectionsSchema } from './connections.schema.js';
+import { needsOwnClient } from './connections.utility.js';
 import { ConnectionCatalogueQuery } from './query/connection-catalogue.hermes.js';
 import { ConnectionSignInMutation, type SignInAttempt } from './query/connection-sign-in.hermes.js';
 import { ConnectionSignOutMutation } from './query/connection-sign-out.hermes.js';
@@ -74,7 +78,7 @@ export class ConnectionsService {
     ]);
     const connectedUrls = new Set(storedConnections.map((stored) => stored.url));
 
-    return [...TOKEN_SUGGESTIONS, ...catalogueEntries].filter(
+    return [...OWN_CLIENT_SERVICES, ...TOKEN_SUGGESTIONS, ...catalogueEntries].filter(
       (suggestion) => !connectedUrls.has(suggestion.url),
     );
   }
@@ -113,7 +117,8 @@ export class ConnectionsService {
    *
    * @throws ConflictException when the name is taken, or the service needs nothing and a reply
    *   is being written.
-   * @throws BadRequestException when nothing answers at the address.
+   * @throws BadRequestException when nothing answers at the address, or the service takes a
+   *   registered client and none was given.
    */
   async startSignIn(input: SignInStartInput): Promise<SignIn> {
     const storedConnections = await this.readConnections();
@@ -122,7 +127,13 @@ export class ConnectionsService {
       throw new ConflictException('A connection already has that name');
     }
 
-    const probeOutcome = await this.connectionProbe.reach(input.url);
+    if (!input.client && needsOwnClient(input.url, OWN_CLIENT_SERVICES)) {
+      throw new BadRequestException(OWN_CLIENT_MISSING);
+    }
+
+    // A service that takes a registered client answers a stranger too, and asks who is calling
+    // only when a tool is used: asking it first would find nothing to sign in to.
+    const probeOutcome = input.client ? 'refused' : await this.connectionProbe.reach(input.url);
 
     if (probeOutcome === 'unreachable') {
       throw new BadRequestException(PROBE_FAILURES.unreachable);
@@ -140,7 +151,11 @@ export class ConnectionsService {
 
     this.signIns.get(input.name)?.attempt.cancel();
 
-    const attempt = await this.connectionSignIn.begin(input.name, input.url);
+    const attempt = await this.connectionSignIn.begin(
+      input.name,
+      input.url,
+      input.client ? { ...input.client, redirectPort: SIGN_IN_REDIRECT_PORT } : null,
+    );
     const state: SignIn = {
       name: input.name,
       authUrl: attempt.authUrl,
@@ -196,10 +211,23 @@ export class ConnectionsService {
     return signIn.state;
   }
 
-  /** Gives up a sign-in, or clears one that has ended. One that never began is left alone. */
-  cancelSignIn(name: string): void {
-    this.signIns.get(name)?.attempt.cancel();
+  /**
+   * Gives up a sign-in, or clears one that has ended. One that never began is left alone. One
+   * given up part-way has what Hermes kept for it forgotten: that holds the client's secret.
+   */
+  async cancelSignIn(name: string): Promise<void> {
+    const signIn = this.signIns.get(name);
+
+    if (!signIn) {
+      return;
+    }
+
+    signIn.attempt.cancel();
     this.signIns.delete(name);
+
+    if (signIn.state.status === 'pending') {
+      await this.connectionSignOut.forget(name);
+    }
   }
 
   /**

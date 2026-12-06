@@ -2,7 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { createInterface } from 'node:readline';
 import { parseSchema } from '../../common/schema.utility.js';
 import { HermesService } from '../../hermes/hermes.service.js';
-import { SIGN_IN_FAILED, type SignInOutcome } from '../connections.model.js';
+import {
+  CLIENT_SECRET_VARIABLE,
+  SIGN_IN_FAILED,
+  type SignInClient,
+  type SignInOutcome,
+} from '../connections.model.js';
 import { hermesSignInLineSchema } from '../connections.schema.js';
 
 /** A sign-in under way: the page to open, how it ends, and the two things it can be told. */
@@ -21,10 +26,24 @@ export class ConnectionSignInMutation {
 
   /**
    * Starts signing in to a service through Hermes, which keeps the grant in its profile. Resolves
-   * once Hermes names the page to open, or has ended without needing one.
+   * once Hermes names the page to open, or has ended without needing one. A service that
+   * registers no client by itself is signed in to with the one the person registered.
    */
-  begin(name: string, url: string): Promise<SignInAttempt> {
-    const command = this.hermes.spawnCommand(['sign-in', name, url]);
+  begin(name: string, url: string, client: SignInClient | null = null): Promise<SignInAttempt> {
+    const command = client
+      ? this.hermes.spawnCommand(
+          [
+            'sign-in',
+            name,
+            url,
+            '--client-id',
+            client.id,
+            '--redirect-port',
+            String(client.redirectPort),
+          ],
+          { [CLIENT_SECRET_VARIABLE]: client.secret },
+        )
+      : this.hermes.spawnCommand(['sign-in', name, url]);
     const lines = createInterface({ input: command.stdout });
 
     return new Promise((resolveAttempt) => {

@@ -65,6 +65,9 @@ In the app you can:
   being removed. A service that signs you in through a
   browser is connected from the same page: the app opens its sign-in page, and when the sign-in
   ends on an address that does not load, which it does on a phone, you paste that address back
+- connect Gmail and Google Calendar through Google's own servers. Google registers no assistant
+  by itself, so the page walks you through making a sign-in client in Google's console, once
+  for both; reading mail and calendar then goes ahead, and sending, changing or deleting asks
 - see what is waiting on you in one place: a reply stopped until you allow something, a flow
   waiting for your go-ahead, and a flow whose last run failed. The menu shows how many there
   are, and a go-ahead can be given or skipped from its notification

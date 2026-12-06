@@ -8,6 +8,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const MARKER = '# ── Connections, from data/connections.json (scripts/apply-connections.mjs) ──';
+// The same port as SIGN_IN_REDIRECT_PORT in the server's connections model.
+const REDIRECT_PORT = 8976;
 const [configFile, connectionsFile] = process.argv.slice(2);
 
 const connections = existsSync(connectionsFile)
@@ -51,6 +53,17 @@ const serverBlock = (connection) =>
     ...(connection.askFirst === false ? [] : ['    trust: untrusted']),
     // Signed in to through Hermes, which keeps the grant in the profile and renews it.
     ...(connection.signIn ? ['    auth: oauth'] : []),
+    // A client registered by hand, for a service that will not register Hermes itself. The port
+    // is the one in the return address that was registered with it.
+    ...(connection.client
+      ? [
+          '    oauth:',
+          `      client_id: ${JSON.stringify(connection.client.id)}`,
+          `      client_secret: ${JSON.stringify(connection.client.secret)}`,
+          `      redirect_port: ${REDIRECT_PORT}`,
+          '      redirect_host: localhost',
+        ]
+      : []),
     ...(connection.token
       ? ['    headers:', `      Authorization: ${JSON.stringify(`Bearer ${connection.token}`)}`]
       : []),

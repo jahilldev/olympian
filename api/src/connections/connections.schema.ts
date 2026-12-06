@@ -17,10 +17,17 @@ const connectionNameSchema = z
 
 const connectionUrlSchema = z.url({ protocol: /^https?$/ }).max(500);
 
+/** A sign-in client registered with the service by hand, for one that will not register Hermes itself. */
+export const ownClientSchema = z.object({
+  id: z.string().trim().min(1).max(300),
+  secret: z.string().trim().min(1).max(300),
+});
+
 export const signInStartSchema = z.object({
   name: connectionNameSchema,
   url: connectionUrlSchema,
   askFirst: z.boolean().default(true),
+  client: ownClientSchema.optional(),
 });
 
 export const signInSchema = z.object({
@@ -57,6 +64,13 @@ export const connectionSuggestionSchema = z.object({
   url: z.string(),
   tokenHint: z.string().nullable().describe('Where its token comes from; null when it needs none'),
   signIn: z.boolean().describe('Whether it is connected by signing in through a browser'),
+  client: z
+    .object({
+      setupUrl: z.string().describe('The page where the client is made'),
+      redirectUri: z.string().describe('The address to give that page as where sign-ins return'),
+    })
+    .nullable()
+    .describe('Set when the sign-in needs a client the person registers; null otherwise'),
 });
 
 /** As kept in `data/connections.json`. One saved before the switches existed has neither. */
@@ -68,6 +82,7 @@ export const storedConnectionsSchema = z.array(
     askFirst: z.boolean().default(true),
     enabled: z.boolean().default(true),
     signIn: z.boolean().default(false),
+    client: ownClientSchema.optional(),
   }),
 );
 

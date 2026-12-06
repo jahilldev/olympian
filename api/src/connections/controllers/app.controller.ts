@@ -61,8 +61,8 @@ export class ConnectionsAppController {
   @Delete('sign-ins/:name')
   @HttpCode(204)
   @ApiNoContentResponse()
-  cancelSignIn(@Param('name') name: string): void {
-    this.connections.cancelSignIn(name);
+  cancelSignIn(@Param('name') name: string): Promise<void> {
+    return this.connections.cancelSignIn(name);
   }
 
   @Post()

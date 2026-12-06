@@ -17,6 +17,13 @@ export type ConnectionUpdateInput = z.infer<typeof connectionUpdateSchema>;
 
 export type ConnectionSuggestion = z.infer<typeof connectionSuggestionSchema>;
 
+/** A registered client as a sign-in uses it: with the port its return address names. */
+export interface SignInClient {
+  id: string;
+  secret: string;
+  redirectPort: number;
+}
+
 export type SignInStartInput = z.infer<typeof signInStartSchema>;
 
 export type SignIn = z.infer<typeof signInSchema>;
@@ -68,8 +75,54 @@ export const TOKEN_SUGGESTIONS: ConnectionSuggestion[] = [
     url: 'https://api.githubcopilot.com/mcp/',
     tokenHint: 'A personal access token, from GitHub → Settings → Developer settings',
     signIn: false,
+    client: null,
   },
 ];
+
+/**
+ * The port a sign-in with a registered client returns to. Such a service matches the return
+ * address exactly against the one registered, so it cannot be a port chosen at the time.
+ */
+export const SIGN_IN_REDIRECT_PORT = 8976;
+
+/** `localhost`, since Google refuses an IP address as a web client's return address. */
+export const SIGN_IN_REDIRECT_URI = `http://localhost:${SIGN_IN_REDIRECT_PORT}/callback`;
+
+const GOOGLE_CLIENT = {
+  setupUrl:
+    'https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp&clientType=web&isAgent=true',
+  redirectUri: SIGN_IN_REDIRECT_URI,
+};
+
+/**
+ * Google's own servers for mail and calendar. Google registers no client by itself, so the
+ * person makes one in its console, once, and both services can share it. What each asks for at
+ * the sign-in is what Google's server says its tools need.
+ */
+export const OWN_CLIENT_SERVICES: ConnectionSuggestion[] = [
+  {
+    name: 'gmail',
+    description: 'Your mail: search and read it, draft, send, label and tidy.',
+    url: 'https://gmailmcp.googleapis.com/mcp/v1',
+    tokenHint: null,
+    signIn: true,
+    client: GOOGLE_CLIENT,
+  },
+  {
+    name: 'google-calendar',
+    description: 'Your calendar: what is on, free time, and making or changing events.',
+    url: 'https://calendarmcp.googleapis.com/mcp/v1',
+    tokenHint: null,
+    signIn: true,
+    client: GOOGLE_CLIENT,
+  },
+];
+
+/** The environment variable the plugin's `sign-in` command reads a client's secret from. */
+export const CLIENT_SECRET_VARIABLE = 'ACHILLES_OAUTH_CLIENT_SECRET';
+
+export const OWN_CLIENT_MISSING =
+  'That service needs a client ID and secret from its one-time setup. Pick it from the suggestions.';
 
 export const PROBE_FAILURES: Record<Exclude<ProbeOutcome, 'reachable'>, string> = {
   refused: 'That service refused the request. Check the token.',

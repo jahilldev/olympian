@@ -30,6 +30,7 @@ export class ConnectionCatalogueQuery {
         url,
         tokenHint: null,
         signIn: auth === CATALOGUE_SIGN_IN,
+        client: null,
       }));
   }
 }

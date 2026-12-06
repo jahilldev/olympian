@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { ConnectionInput, ConnectionSuggestion, SignInInput } from '../../model';
+import { OwnClientFields } from './OwnClientFields';
 
 interface ConnectionFormProps {
   working: boolean;
@@ -30,6 +31,10 @@ export function ConnectionForm({ working, suggestion, onAdd, onSignIn }: Connect
   const [url, setUrl] = useState(suggestion?.url ?? '');
   const [token, setToken] = useState('');
   const [askFirst, setAskFirst] = useState(true);
+  const [clientId, setClientId] = useState('');
+  const [clientSecret, setClientSecret] = useState('');
+  const ownClient = suggestion?.client ?? null;
+  const clientMissing = Boolean(ownClient) && !(clientId.trim() && clientSecret.trim());
   const bySignIn = suggestion?.signIn ?? false;
   const tokenMissing = Boolean(suggestion?.tokenHint) && !token.trim();
 
@@ -39,7 +44,12 @@ export function ConnectionForm({ working, suggestion, onAdd, onSignIn }: Connect
       onSubmit={async (event) => {
         event.preventDefault();
 
-        const service = { name: name.trim(), url: url.trim(), askFirst };
+        const service = {
+          name: name.trim(),
+          url: url.trim(),
+          askFirst,
+          ...(ownClient && { client: { id: clientId.trim(), secret: clientSecret.trim() } }),
+        };
         const connected = token.trim()
           ? await onAdd({ ...service, token: token.trim() })
           : await onSignIn(service);
@@ -48,6 +58,7 @@ export function ConnectionForm({ working, suggestion, onAdd, onSignIn }: Connect
           setName('');
           setUrl('');
           setToken('');
+          setClientSecret('');
         }
       }}
     >
@@ -71,6 +82,15 @@ export function ConnectionForm({ working, suggestion, onAdd, onSignIn }: Connect
         value={url}
         onInput={(event) => setUrl(event.currentTarget.value)}
       />
+      {ownClient && (
+        <OwnClientFields
+          client={ownClient}
+          clientId={clientId}
+          clientSecret={clientSecret}
+          onClientId={setClientId}
+          onClientSecret={setClientSecret}
+        />
+      )}
       {bySignIn ? (
         <p class="text-sm text-muted">Its own sign-in page opens next.</p>
       ) : (
@@ -105,7 +125,7 @@ export function ConnectionForm({ working, suggestion, onAdd, onSignIn }: Connect
       <button
         type="submit"
         class="focus-ring self-start rounded-full bg-accent px-5 py-2 text-sm font-medium text-white transition-opacity disabled:opacity-40"
-        disabled={working || !name.trim() || !url.trim() || tokenMissing}
+        disabled={working || !name.trim() || !url.trim() || tokenMissing || clientMissing}
       >
         {connectLabel(working, bySignIn)}
       </button>
