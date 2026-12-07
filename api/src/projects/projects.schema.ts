@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { replyModeSchema } from '../chat/chat.schema.js';
 
 const projectNameSchema = z.string().trim().min(1).max(60);
 
@@ -8,6 +9,12 @@ const projectApprovesUnaskedSchema = z
   .boolean()
   .describe(
     'Whether a chat started in the project approves what the assistant asks to do by itself',
+  );
+
+const projectReplyModeSchema = replyModeSchema
+  .nullable()
+  .describe(
+    'How much thinking a message in one of its chats asks for unless another is chosen; null is the usual amount',
   );
 
 const projectPinnedSchema = z
@@ -26,6 +33,7 @@ export const projectUpdateSchema = z
     notes: z.string().max(40_000),
     approvesUnasked: projectApprovesUnaskedSchema,
     pinned: projectPinnedSchema,
+    replyMode: projectReplyModeSchema,
   })
   .partial();
 
@@ -42,6 +50,7 @@ export const storedProjectSchema = z.object({
   jobIds: z.array(z.string()).default([]),
   approvesUnasked: z.boolean().default(false),
   pinned: z.boolean().default(false),
+  replyMode: projectReplyModeSchema.default(null),
   createdAt: z.string(),
 });
 
@@ -62,6 +71,7 @@ export const projectSchema = z.object({
   chats: z.number().describe('How many chats the project holds'),
   approvesUnasked: projectApprovesUnaskedSchema,
   pinned: projectPinnedSchema,
+  replyMode: projectReplyModeSchema,
   createdAt: z.string(),
 });
 

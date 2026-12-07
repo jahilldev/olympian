@@ -75,6 +75,7 @@ export class ProjectsService {
         jobIds: [],
         approvesUnasked: false,
         pinned: false,
+        replyMode: null,
         createdAt: new Date().toISOString(),
       },
     ]);
@@ -361,6 +362,7 @@ export class ProjectsService {
       chats: storedProject.sessionIds.length,
       approvesUnasked: storedProject.approvesUnasked,
       pinned: storedProject.pinned,
+      replyMode: storedProject.replyMode,
       createdAt: storedProject.createdAt,
     };
   }

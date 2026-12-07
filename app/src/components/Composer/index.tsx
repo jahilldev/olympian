@@ -3,7 +3,6 @@ import { useAttachments } from '../../hooks/use-attachments';
 import { useDictation } from '../../hooks/use-dictation';
 import {
   COMPOSER_MAX_HEIGHT_PX,
-  ONE_MESSAGE_MODES,
   type ContextUse,
   type MessageEdit,
   type ModelChoice,
@@ -34,6 +33,11 @@ interface ComposerProps {
   editing: MessageEdit | null;
   onCancelEdit: () => void;
   modelChoice: ModelChoice;
+  /** How much thinking the chat's messages ask for; null is Standard. */
+  mode: ReplyMode | null;
+  /** The project's default level, which the picker does not mark out; null is Standard. */
+  defaultMode: ReplyMode | null;
+  onPickMode: (mode: ReplyMode | null) => void;
   /** Whether speech is transcribed on the model server and not by the browser. */
   transcribeOnServer: boolean;
   onSend: (outgoing: Outgoing) => void;
@@ -58,7 +62,7 @@ export function Composer(props: ComposerProps) {
   const { running, opening, onOpeningTaken, editing, onCancelEdit, onSend, onSteer, onStop } =
     props;
   const [text, setText] = useState('');
-  const [mode, setMode] = useState<ReplyMode | null>(null);
+  const { mode } = props;
   const textarea = useRef<HTMLTextAreaElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
   const attachments = useAttachments();
@@ -101,10 +105,6 @@ export function Composer(props: ComposerProps) {
     } else {
       onSend({ text: text.trim(), images: attachments.images, files: attachments.files, mode });
       attachments.clear();
-
-      if (mode && ONE_MESSAGE_MODES.includes(mode)) {
-        setMode(null);
-      }
     }
 
     setText('');
@@ -205,7 +205,9 @@ export function Composer(props: ComposerProps) {
           onToggleApprovesUnasked={props.onToggleApprovesUnasked}
         />
         {props.context && <ContextRing context={props.context} onCompact={props.onCompact} />}
-        {!running && <ModePicker mode={mode} onPick={setMode} />}
+        {!running && (
+          <ModePicker mode={mode} defaultMode={props.defaultMode} onPick={props.onPickMode} />
+        )}
         {!running && <ModelPicker choice={props.modelChoice} />}
         {running && <span class="mr-auto" />}
         {dictation.supported && (

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Project, Session } from '../model';
 import {
   chatCount,
+  chatStartingMode,
   looseSessions,
   newChatAddress,
   openingProjectId,
@@ -35,6 +36,7 @@ function project(overrides: Partial<Project> = {}): Project {
     chats: 0,
     approvesUnasked: false,
     pinned: false,
+    replyMode: null,
     createdAt: '2026-12-05T10:00:00.000Z',
     ...overrides,
   };
@@ -74,5 +76,28 @@ describe('chatCount', () => {
     expect(chatCount(project())).toBe('No chats');
     expect(chatCount(project({ chats: 1 }))).toBe('1 chat');
     expect(chatCount(project({ chats: 4 }))).toBe('4 chats');
+  });
+});
+
+describe('chatStartingMode', () => {
+  it("opens a chat in the mode its last message was sent with, over its project's", () => {
+    expect(
+      chatStartingMode(session({ replyMode: 'quick' }), project({ replyMode: 'thorough' })),
+    ).toBe('quick');
+  });
+
+  it('keeps Standard when that is what the chat last sent with', () => {
+    expect(
+      chatStartingMode(session({ replyMode: null }), project({ replyMode: 'research' })),
+    ).toBeNull();
+  });
+
+  it("opens a chat with no mode kept, or a new one, in its project's default", () => {
+    expect(chatStartingMode(session(), project({ replyMode: 'thorough' }))).toBe('thorough');
+    expect(chatStartingMode(undefined, project({ replyMode: 'research' }))).toBe('research');
+  });
+
+  it('opens a chat outside any project in Standard', () => {
+    expect(chatStartingMode(undefined, null)).toBeNull();
   });
 });

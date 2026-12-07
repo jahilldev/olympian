@@ -1,4 +1,10 @@
-import { PROJECT_TABS, type Project, type ProjectTab, type Session } from '../model';
+import {
+  PROJECT_TABS,
+  type Project,
+  type ProjectTab,
+  type ReplyMode,
+  type Session,
+} from '../model';
 
 /** The address of a project's page; its chats are the page itself. */
 export function projectAddress(projectId: string, tab: ProjectTab = 'chats'): string {
@@ -38,4 +44,19 @@ export function chatCount(project: Project): string {
   }
 
   return project.chats === 1 ? '1 chat' : `${project.chats} chats`;
+}
+
+/**
+ * The mode a chat opens in: the one its last message was sent with, Standard included, else
+ * its project's default for a chat with none kept, else Standard.
+ */
+export function chatStartingMode(
+  session: Pick<Session, 'replyMode'> | undefined,
+  project: Pick<Project, 'replyMode'> | null,
+): ReplyMode | null {
+  if (session?.replyMode !== undefined) {
+    return session.replyMode;
+  }
+
+  return project?.replyMode ?? null;
 }

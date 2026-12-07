@@ -485,6 +485,12 @@ describe('Olympian API over a stub Hermes', () => {
     });
     await request(baseUrl).post('/api/chat/sessions/api_1/stop').expect(204);
     await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const sessions = (await request(baseUrl).get('/api/chat/sessions').expect(200)).body;
+
+    expect(sessions.find((session: { id: string }) => session.id === 'api_1')).toMatchObject({
+      replyMode: 'research',
+    });
   });
 
   it('starts making a chat shorter, and refuses while a reply is being written', async () => {
@@ -1289,6 +1295,15 @@ describe('Olympian API over a stub Hermes', () => {
     expect(listed.body).toMatchObject([{ id: 'kitchen-refit', name: 'Kitchen', chats: 1 }]);
     await request(baseUrl).post('/api/projects').send({ name: 'Garden' }).expect(201);
     await request(baseUrl).patch('/api/projects/garden').send({ pinned: true }).expect(200);
+    await request(baseUrl).patch('/api/projects/garden').send({ replyMode: 'loud' }).expect(400);
+    expect(
+      (
+        await request(baseUrl)
+          .patch('/api/projects/garden')
+          .send({ replyMode: 'thorough' })
+          .expect(200)
+      ).body,
+    ).toMatchObject({ replyMode: 'thorough' });
 
     const pinnedFirst = await request(baseUrl).get('/api/projects');
 

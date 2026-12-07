@@ -194,9 +194,6 @@ export const REPLY_MODE_CHOICES: ReplyModeChoice[] = [
   },
 ];
 
-/** A mode asked for once: the message after it goes back to the usual amount of work. */
-export const ONE_MESSAGE_MODES: ReplyMode[] = ['research'];
-
 /** What another app shared into this one: the message to start and the files that came with it. */
 export interface SharedOpening {
   text: string;

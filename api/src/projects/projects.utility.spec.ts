@@ -97,6 +97,7 @@ describe('withSessionMoved', () => {
     jobIds: [],
     approvesUnasked: false,
     pinned: false,
+    replyMode: null,
     createdAt: '2026-12-06T09:00:00.000Z',
   });
   const projects = [stored('house', ['api_1', 'api_2']), stored('garden', [])];
@@ -127,6 +128,7 @@ describe("a project folder's name", () => {
     jobIds: [],
     approvesUnasked: false,
     pinned: false,
+    replyMode: null,
     createdAt: '2026-12-06T09:00:00.000Z',
   });
 

@@ -44,6 +44,9 @@ export const locationSchema = z.object({
 
 export const replyModeSchema = z.enum(['quick', 'thorough', 'research']);
 
+/** The mode each chat's last message was sent with, null for Standard, as kept in the data folder. */
+export const chatModesSchema = z.record(z.string(), replyModeSchema.nullable());
+
 export const messageSendSchema = z.object({
   message: z.string().trim().min(1).max(20_000),
   images: z.array(imageDataUrlSchema).max(4).optional().describe('Images as data URLs'),
@@ -127,6 +130,12 @@ export const sessionSchema = z.object({
   pinned: z.boolean(),
   projectId: z.string().nullable().describe('The project the chat is in, if any'),
   approvesUnasked: approvesUnaskedSchema,
+  replyMode: replyModeSchema
+    .nullable()
+    .optional()
+    .describe(
+      'The mode its last message was sent with, null for Standard; absent for a chat with none kept, which starts in its project default',
+    ),
   tokens: z.number().describe('Tokens read and written across the session'),
 });
 

@@ -1,5 +1,6 @@
-import { PROJECT_NAME_MAX_LENGTH } from '../../model';
+import { PROJECT_NAME_MAX_LENGTH, type ReplyMode } from '../../model';
 import { Switch } from '../Switch';
+import { ReplyModeSetting } from './ReplyModeSetting';
 
 interface ProjectSettingsProps {
   name: string;
@@ -9,11 +10,14 @@ interface ProjectSettingsProps {
   approvesUnasked: boolean;
   /** Whether the project is kept at the top of the list of projects. */
   pinned: boolean;
+  /** How much thinking a message in the project's chats starts with; null is Standard. */
+  replyMode: ReplyMode | null;
   confirmingDelete: boolean;
   onName: (name: string) => void;
   onSave: () => void;
   onToggleApprovesUnasked: () => void;
   onTogglePinned: () => void;
+  onReplyMode: (replyMode: ReplyMode | null) => void;
   onConfirmDelete: (confirming: boolean) => void;
   onDelete: () => void;
 }
@@ -55,6 +59,7 @@ export function ProjectSettings(props: ProjectSettingsProps) {
           onToggle={props.onTogglePinned}
         />
       </div>
+      <ReplyModeSetting replyMode={props.replyMode} saving={saving} onPick={props.onReplyMode} />
       <div class="flex items-center gap-4 border-t border-line pt-5">
         <div class="flex min-w-0 flex-1 flex-col gap-1">
           <p class="text-sm font-medium">Approve everything in new chats</p>

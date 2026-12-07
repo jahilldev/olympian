@@ -2183,6 +2183,17 @@
             "type": "boolean",
             "description": "Whether everything a reply in this chat asks permission for is approved for the person"
           },
+          "replyMode": {
+            "type": "string",
+            "enum": [
+              "quick",
+              "thorough",
+              "research",
+              null
+            ],
+            "description": "The mode its last message was sent with, null for Standard; absent for a chat with none kept, which starts in its project default",
+            "nullable": true
+          },
           "tokens": {
             "type": "number",
             "description": "Tokens read and written across the session"
@@ -2329,6 +2340,17 @@
           "approvesUnasked": {
             "type": "boolean",
             "description": "Whether everything a reply in this chat asks permission for is approved for the person"
+          },
+          "replyMode": {
+            "type": "string",
+            "enum": [
+              "quick",
+              "thorough",
+              "research",
+              null
+            ],
+            "description": "The mode its last message was sent with, null for Standard; absent for a chat with none kept, which starts in its project default",
+            "nullable": true
           },
           "tokens": {
             "type": "number",
@@ -3232,6 +3254,17 @@
             "type": "boolean",
             "description": "Whether the project is kept at the top of the list of projects"
           },
+          "replyMode": {
+            "type": "string",
+            "enum": [
+              "quick",
+              "thorough",
+              "research",
+              null
+            ],
+            "description": "How much thinking a message in one of its chats asks for unless another is chosen; null is the usual amount",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string"
           }
@@ -3244,6 +3277,7 @@
           "chats",
           "approvesUnasked",
           "pinned",
+          "replyMode",
           "createdAt"
         ]
       },
@@ -3293,6 +3327,17 @@
             "type": "boolean",
             "description": "Whether the project is kept at the top of the list of projects"
           },
+          "replyMode": {
+            "type": "string",
+            "enum": [
+              "quick",
+              "thorough",
+              "research",
+              null
+            ],
+            "description": "How much thinking a message in one of its chats asks for unless another is chosen; null is the usual amount",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string"
           },
@@ -3309,6 +3354,7 @@
           "chats",
           "approvesUnasked",
           "pinned",
+          "replyMode",
           "createdAt",
           "notes"
         ]
@@ -3336,6 +3382,17 @@
           "pinned": {
             "type": "boolean",
             "description": "Whether the project is kept at the top of the list of projects"
+          },
+          "replyMode": {
+            "type": "string",
+            "enum": [
+              "quick",
+              "thorough",
+              "research",
+              null
+            ],
+            "description": "How much thinking a message in one of its chats asks for unless another is chosen; null is the usual amount",
+            "nullable": true
           }
         }
       },

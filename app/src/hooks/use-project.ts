@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import type { ProjectChanges, ProjectDetail } from '../model';
+import type { ProjectChanges, ProjectDetail, ReplyMode } from '../model';
 import { deleteProject, errorMessage, getProject, updateProject } from '../service';
 import { useChatChanges } from './use-chat-changes';
 
@@ -112,6 +112,7 @@ export function useProject(projectId: string) {
     saveInstructions: () => save({ instructions: instructions.trim() }),
     toggleApprovesUnasked: () => save({ approvesUnasked: !project?.approvesUnasked }),
     togglePinned: () => save({ pinned: !project?.pinned }),
+    chooseReplyMode: (replyMode: ReplyMode | null) => save({ replyMode }),
     saveNotes: () => save({ notes }),
     confirmingDelete,
     setConfirmingDelete,

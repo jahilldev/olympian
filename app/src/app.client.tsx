@@ -40,6 +40,7 @@ import { modelSummary, waitingLabel } from './utility/model';
 import {
   looseSessions,
   newChatAddress,
+  chatStartingMode,
   openingProjectId,
   projectAddress,
   projectTab,
@@ -404,6 +405,8 @@ function App() {
           <Conversation
             sessionId={activeSessionId}
             openingProject={openingProject}
+            startingMode={chatStartingMode(activeSession, sessionProject ?? openingProject)}
+            defaultMode={(sessionProject ?? openingProject)?.replyMode ?? null}
             modelChoice={modelChoice}
             waitingLabel={waitingLabel(model.overview, model.activeModel)}
             otherChatsRunning={otherChatsRunning(sessions, activeSessionId)}

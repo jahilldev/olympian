@@ -3,9 +3,18 @@ import { useChatApproval } from '../../hooks/use-chat-approval';
 import { useConversation } from '../../hooks/use-conversation';
 import { useCopied } from '../../hooks/use-copied';
 import { useReadAloud } from '../../hooks/use-read-aloud';
+import { useChatMode } from '../../hooks/use-chat-mode';
 import { useStickToBottom } from '../../hooks/use-stick-to-bottom';
 import { MAKING_ROOM_LABEL } from '../../model';
-import type { Location, Message, ModelChoice, SharedOpening, Voice, WatchedRun } from '../../model';
+import type {
+  Location,
+  Message,
+  ModelChoice,
+  ReplyMode,
+  SharedOpening,
+  Voice,
+  WatchedRun,
+} from '../../model';
 import { conversationTurns, isStored, turnsBeforeRun } from '../../utility/conversation';
 import { compactSession, messageImageUrl } from '../../service';
 import { contextUse } from '../../utility/context';
@@ -20,6 +29,10 @@ interface ConversationProps {
   sessionId: string | null;
   /** The project a chat started here joins, with its name for the welcome. */
   openingProject: { id: string; name: string } | null;
+  /** The mode the chat opens in: the one its last message was sent with, else its project's. */
+  startingMode: ReplyMode | null;
+  /** The level the chat's project defaults to; null is Standard. */
+  defaultMode: ReplyMode | null;
   modelChoice: ModelChoice;
   /** What a reply that has not started is waiting on. */
   waitingLabel: string;
@@ -51,7 +64,9 @@ export function Conversation(props: ConversationProps) {
     stored: props.approvesUnasked,
     onChange: props.onApprovesUnasked,
   });
+  const chatMode = useChatMode({ sessionId, starting: props.startingMode });
   const { noteCreated } = approval;
+  const { noteCreated: noteModeCreated } = chatMode;
   const conversation = useConversation({
     sessionId,
     projectId: props.openingProject?.id ?? null,
@@ -62,9 +77,10 @@ export function Conversation(props: ConversationProps) {
     onCreated: useCallback(
       (createdId: string) => {
         noteCreated(createdId);
+        noteModeCreated(createdId);
         onCreated(createdId);
       },
-      [noteCreated, onCreated],
+      [noteCreated, noteModeCreated, onCreated],
     ),
     onReplied: props.onReplied,
   });
@@ -212,6 +228,9 @@ export function Conversation(props: ConversationProps) {
               editing={conversation.editing}
               onCancelEdit={conversation.cancelEdit}
               modelChoice={modelChoice}
+              mode={chatMode.mode}
+              defaultMode={props.defaultMode}
+              onPickMode={chatMode.pick}
               transcribeOnServer={voice.transcription}
               onSend={send}
               onSteer={steer}

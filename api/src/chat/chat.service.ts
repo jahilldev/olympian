@@ -55,6 +55,8 @@ import {
   SESSION_DELETE_ATTEMPTS,
   SESSION_DELETE_RETRY_MS,
   type ChatChange,
+  type ChatModes,
+  type ReplyMode,
   type WaitingApproval,
   type CompactInput,
   REPLY_REASONING,
@@ -62,7 +64,7 @@ import {
   type ModelLoad,
 } from './chat.model.js';
 import { ChatConfig } from './chat.config.js';
-import { unaskedChatsSchema } from './chat.schema.js';
+import { chatModesSchema, unaskedChatsSchema } from './chat.schema.js';
 import { MessageImagesQuery } from './query/message-images.hermes.js';
 import { SessionCompactMutation } from './query/session-compact.hermes.js';
 import { MessageRewindMutation } from './query/message-rewind.hermes.js';
@@ -93,6 +95,7 @@ export class ChatService {
 
   /** The chats that approve by themselves, read once and kept as they change. */
   private unaskedChats: Promise<Set<string>> | null = null;
+  private chatModes: Promise<ChatModes> | null = null;
 
   constructor(
     private readonly config: ChatConfig,
@@ -375,6 +378,7 @@ export class ChatService {
         run.abort.signal,
       );
 
+      await this.keepChatMode(sessionId, input.mode ?? null);
       run.longRunNotice = setTimeout(
         () => void this.notifyStillWorking(sessionId, run),
         LONG_RUN_NOTICE_MS,
@@ -764,12 +768,13 @@ export class ChatService {
 
   /** What this server keeps about chats beside Hermes: the project each is in, and which approve by themselves. */
   private async sessionPlaces(): Promise<SessionPlaces> {
-    const [projectIds, unaskedIds] = await Promise.all([
+    const [projectIds, unaskedIds, chatModes] = await Promise.all([
       this.projects.sessionProjects(),
       this.readUnaskedChats(),
+      this.readChatModes(),
     ]);
 
-    return { projectIds, unaskedIds };
+    return { projectIds, unaskedIds, chatModes };
   }
 
   private session(storedSession: StoredSession, places: SessionPlaces): Session {
@@ -779,7 +784,29 @@ export class ChatService {
       compacting: this.compactions.has(storedSession.id),
       projectId: places.projectIds.get(storedSession.id) ?? null,
       approvesUnasked: places.unaskedIds.has(storedSession.id),
+      replyMode: places.chatModes[storedSession.id],
     };
+  }
+
+  private readChatModes(): Promise<ChatModes> {
+    this.chatModes ??= readFile(this.config.chatModesFile, 'utf8')
+      .then((fileText) => parseSchema(chatModesSchema, JSON.parse(fileText))[0] ?? {})
+      .catch(() => ({}));
+
+    return this.chatModes;
+  }
+
+  /** Keeps the mode a chat's message was sent with, so the chat opens in it next time. */
+  private async keepChatMode(sessionId: string, mode: ReplyMode | null): Promise<void> {
+    const chatModes = await this.readChatModes();
+
+    if (chatModes[sessionId] === mode) {
+      return;
+    }
+
+    chatModes[sessionId] = mode;
+    await mkdir(dirname(this.config.chatModesFile), { recursive: true });
+    await writeFile(this.config.chatModesFile, JSON.stringify(chatModes, null, 2));
   }
 
   private readUnaskedChats(): Promise<Set<string>> {

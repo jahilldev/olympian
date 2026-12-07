@@ -4,11 +4,13 @@ import { Icon } from '../Icon';
 
 interface ModePickerProps {
   mode: ReplyMode | null;
+  /** The project's default, which is not marked out; null is Standard. */
+  defaultMode: ReplyMode | null;
   onPick: (mode: ReplyMode | null) => void;
 }
 
 /** How much work the next reply is worth: the choice in force, and the others above it when opened. */
-export function ModePicker({ mode, onPick }: ModePickerProps) {
+export function ModePicker({ mode, defaultMode, onPick }: ModePickerProps) {
   const [open, setOpen] = useState(false);
   const picker = useRef<HTMLDivElement>(null);
   const current =
@@ -35,7 +37,7 @@ export function ModePicker({ mode, onPick }: ModePickerProps) {
       <button
         type="button"
         class={`focus-ring flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors ${
-          mode ? 'bg-accent/10 text-accent' : 'text-muted hover:text-ink'
+          mode === defaultMode ? 'text-muted hover:text-ink' : 'text-accent'
         }`}
         aria-haspopup="listbox"
         aria-expanded={open}

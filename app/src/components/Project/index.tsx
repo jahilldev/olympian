@@ -143,6 +143,8 @@ export function Project(props: ProjectProps) {
                 onName={state.setName}
                 onSave={() => void state.saveName()}
                 pinned={project.pinned}
+                replyMode={project.replyMode}
+                onReplyMode={(replyMode) => void state.chooseReplyMode(replyMode)}
                 onToggleApprovesUnasked={() => void state.toggleApprovesUnasked()}
                 onTogglePinned={() => void state.togglePinned()}
                 onConfirmDelete={state.setConfirmingDelete}
