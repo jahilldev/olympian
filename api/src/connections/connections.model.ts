@@ -108,16 +108,123 @@ export const SIGN_IN_REDIRECT_PORT = 8976;
 /** `localhost`, since Google refuses an IP address as a web client's return address. */
 export const SIGN_IN_REDIRECT_URI = `http://localhost:${SIGN_IN_REDIRECT_PORT}/callback`;
 
-const GOOGLE_CLIENT = {
-  setupUrl:
-    'https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp&clientType=web&isAgent=true',
+const GOOGLE_CONSOLE = 'https://console.cloud.google.com';
+
+const CLIENT_KEYS_STEP = {
+  instruction: 'Copy the Client ID and the Client secret it shows into the boxes below.',
+  url: null,
+  copy: null,
+};
+
+/** Google's personal setup: one page, and a client that only the account that made it can use. */
+const GOOGLE_SINGLE_ACCOUNT = [
+  {
+    instruction:
+      'Open the setup page, choose or make a project, give the client any name, and add this as the redirect address.',
+    url: `${GOOGLE_CONSOLE}/auth/overview/personal?apis=ws,wsmcp&clientType=web&isAgent=true`,
+    copy: SIGN_IN_REDIRECT_URI,
+  },
+  {
+    instruction: 'Leave “Use this client for an AI-powered agent” ticked, and continue.',
+    url: null,
+    copy: null,
+  },
+  CLIENT_KEYS_STEP,
+];
+
+const GOOGLE_PROJECT_STEP = {
+  instruction: 'Make a project, and keep it chosen at the top of the page for every step below.',
+  url: `${GOOGLE_CONSOLE}/projectcreate`,
+  copy: null,
+};
+
+/**
+ * External, since Internal lets in only the accounts of the organisation that owns the project.
+ * An app left in testing asks only the addresses listed, and Google may end its sign-ins after
+ * a week; publishing it on the same page stops that.
+ */
+const GOOGLE_CONSENT_STEPS = [
+  {
+    instruction:
+      'Set up the consent screen: any app name, your address for support, and External as the audience.',
+    url: `${GOOGLE_CONSOLE}/auth/branding`,
+    copy: null,
+  },
+  {
+    instruction:
+      'Add every address that will sign in as a test user. If sign-ins later lapse each week, publish the app on this page.',
+    url: `${GOOGLE_CONSOLE}/auth/audience`,
+    copy: null,
+  },
+];
+
+const GOOGLE_CLIENT_STEP = {
+  instruction:
+    'Create a client of the type Web application, tick “Use this client for an AI-powered agent”, and add this as its redirect address.',
+  url: `${GOOGLE_CONSOLE}/auth/clients/create`,
+  copy: SIGN_IN_REDIRECT_URI,
+};
+
+const GOOGLE_SCOPES_INSTRUCTION =
+  'Under “Add or remove scopes”, add these by hand, then update and save.';
+
+/** The APIs and scopes are the ones Google's guide to its mail server names. */
+const GMAIL_CLIENT = {
   redirectUri: SIGN_IN_REDIRECT_URI,
+  singleAccount: GOOGLE_SINGLE_ACCOUNT,
+  severalAccounts: [
+    GOOGLE_PROJECT_STEP,
+    {
+      instruction: 'Enable the Gmail API and the Gmail MCP API.',
+      url: `${GOOGLE_CONSOLE}/flows/enableapi?apiid=gmail.googleapis.com,gmailmcp.googleapis.com`,
+      copy: null,
+    },
+    ...GOOGLE_CONSENT_STEPS,
+    {
+      instruction: GOOGLE_SCOPES_INSTRUCTION,
+      url: `${GOOGLE_CONSOLE}/auth/scopes`,
+      copy: [
+        'https://www.googleapis.com/auth/gmail.readonly',
+        'https://www.googleapis.com/auth/gmail.compose',
+      ].join('\n'),
+    },
+    GOOGLE_CLIENT_STEP,
+    CLIENT_KEYS_STEP,
+  ],
+};
+
+/** The APIs and scopes are the ones Google's guide to its calendar server names. */
+const GOOGLE_CALENDAR_CLIENT = {
+  redirectUri: SIGN_IN_REDIRECT_URI,
+  singleAccount: GOOGLE_SINGLE_ACCOUNT,
+  severalAccounts: [
+    GOOGLE_PROJECT_STEP,
+    {
+      instruction: 'Enable the Google Calendar API and the Calendar MCP API.',
+      url: `${GOOGLE_CONSOLE}/flows/enableapi?apiid=calendar-json.googleapis.com,calendarmcp.googleapis.com`,
+      copy: null,
+    },
+    ...GOOGLE_CONSENT_STEPS,
+    {
+      instruction: GOOGLE_SCOPES_INSTRUCTION,
+      url: `${GOOGLE_CONSOLE}/auth/scopes`,
+      copy: [
+        'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+        'https://www.googleapis.com/auth/calendar.events.freebusy',
+        'https://www.googleapis.com/auth/calendar.events.readonly',
+        'https://www.googleapis.com/auth/calendar.events',
+      ].join('\n'),
+    },
+    GOOGLE_CLIENT_STEP,
+    CLIENT_KEYS_STEP,
+  ],
 };
 
 /**
  * Google's own servers for mail and calendar. Google registers no client by itself, so the
- * person makes one in its console, once, and both services can share it. What each asks for at
- * the sign-in is what Google's server says its tools need.
+ * person makes one in its console, once, and both services can share it: a client made for one
+ * needs the other's APIs and scopes added to the same project. What each asks for at the sign-in
+ * is what Google's server says its tools need.
  */
 export const OWN_CLIENT_SERVICES: ConnectionSuggestion[] = [
   {
@@ -126,7 +233,7 @@ export const OWN_CLIENT_SERVICES: ConnectionSuggestion[] = [
     url: 'https://gmailmcp.googleapis.com/mcp/v1',
     tokenHint: null,
     signIn: true,
-    client: GOOGLE_CLIENT,
+    client: GMAIL_CLIENT,
   },
   {
     name: 'google-calendar',
@@ -134,7 +241,7 @@ export const OWN_CLIENT_SERVICES: ConnectionSuggestion[] = [
     url: 'https://calendarmcp.googleapis.com/mcp/v1',
     tokenHint: null,
     signIn: true,
-    client: GOOGLE_CLIENT,
+    client: GOOGLE_CALENDAR_CLIENT,
   },
 ];
 

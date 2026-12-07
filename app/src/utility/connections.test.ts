@@ -68,7 +68,7 @@ describe('suggestionNeeds', () => {
       suggestionNeeds(
         suggestion({
           signIn: true,
-          client: { setupUrl: 'https://setup', redirectUri: 'http://r' },
+          client: { redirectUri: 'http://r', singleAccount: [], severalAccounts: [] },
         }),
       ),
     ).toBe('Sign in, after a one-time setup');

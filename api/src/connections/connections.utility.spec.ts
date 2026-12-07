@@ -37,9 +37,12 @@ describe('needsOwnClient', () => {
   it('lets any other service say what it needs itself', () => {
     expect(needsOwnClient('https://mcp.notion.com/mcp', OWN_CLIENT_SERVICES)).toBe(false);
     expect(clientSetup('https://mcp.notion.com/mcp', OWN_CLIENT_SERVICES)).toBeNull();
-    expect(
-      clientSetup('https://gmailmcp.googleapis.com/mcp/v1', OWN_CLIENT_SERVICES)?.setupUrl,
-    ).toContain('console.cloud.google.com');
+    const gmailSetup = clientSetup('https://gmailmcp.googleapis.com/mcp/v1', OWN_CLIENT_SERVICES);
+
+    expect(gmailSetup?.singleAccount[0].url).toContain('console.cloud.google.com');
+    expect(gmailSetup?.severalAccounts.map((step) => step.copy).join('\n')).toContain(
+      'gmail.readonly',
+    );
   });
 });
 

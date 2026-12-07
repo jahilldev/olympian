@@ -1,4 +1,7 @@
+import { useState } from 'preact/hooks';
 import type { ConnectionSuggestion } from '../../model';
+import { CheckOption } from '../CheckOption';
+import { ClientSetupSteps } from './ClientSetupSteps';
 
 interface OwnClientFieldsProps {
   client: NonNullable<ConnectionSuggestion['client']>;
@@ -17,28 +20,20 @@ const FIELD_CLASS =
  */
 export function OwnClientFields(props: OwnClientFieldsProps) {
   const { client } = props;
+  const [severalAccounts, setSeveralAccounts] = useState(false);
 
   return (
     <div class="flex flex-col gap-3 rounded-xl border border-line bg-canvas/50 p-3.5">
       <p class="text-sm font-medium">One-time setup</p>
-      <ol class="flex list-decimal flex-col gap-1.5 pl-5 text-sm text-muted">
-        <li>
-          <a href={client.setupUrl} target="_blank" rel="noreferrer" class="text-accent">
-            Open the setup page
-          </a>{' '}
-          and choose or make a project.
-        </li>
-        <li>
-          Give it any name, and add this as the redirect address:
-          <code class="mt-1 block rounded-md bg-raised px-2 py-1 text-xs break-all text-ink select-all">
-            {client.redirectUri}
-          </code>
-        </li>
-        <li>Leave “Use this client for an AI-powered agent” ticked, and continue.</li>
-        <li>Copy the Client ID and the Client secret it shows into the boxes below.</li>
-      </ol>
+      <CheckOption
+        title="More than one account will sign in"
+        description="A longer setup, for a client every account you add can use. The short one only takes the account that made it."
+        checked={severalAccounts}
+        onToggle={() => setSeveralAccounts(!severalAccounts)}
+      />
+      <ClientSetupSteps steps={severalAccounts ? client.severalAccounts : client.singleAccount} />
       <p class="text-xs text-muted">
-        The same ID and secret work for every service that shares this setup page.
+        The same ID and secret work for every service that shares this setup.
       </p>
       <input
         class={FIELD_CLASS}

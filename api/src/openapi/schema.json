@@ -4997,18 +4997,69 @@
           "clientSetup": {
             "type": "object",
             "properties": {
-              "setupUrl": {
-                "type": "string",
-                "description": "The page where the client is made"
-              },
               "redirectUri": {
                 "type": "string",
-                "description": "The address to give that page as where sign-ins return"
+                "description": "The address sign-ins return to, as the steps give it"
+              },
+              "singleAccount": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "instruction": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "description": "The page the step is done on; null when it has none",
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "copy": {
+                      "description": "What the step has the person paste; null when nothing",
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "instruction",
+                    "url",
+                    "copy"
+                  ]
+                },
+                "description": "The short way to make a client, which only the account that made it can use"
+              },
+              "severalAccounts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "instruction": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "description": "The page the step is done on; null when it has none",
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "copy": {
+                      "description": "What the step has the person paste; null when nothing",
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "instruction",
+                    "url",
+                    "copy"
+                  ]
+                },
+                "description": "The longer way, to a client every account the person adds can sign in with"
               }
             },
             "required": [
-              "setupUrl",
-              "redirectUri"
+              "redirectUri",
+              "singleAccount",
+              "severalAccounts"
             ],
             "description": "Where a sign-in client for the service is made, for an account that needs one of its own; null when the service needs none",
             "nullable": true
@@ -5051,18 +5102,69 @@
           "client": {
             "type": "object",
             "properties": {
-              "setupUrl": {
-                "type": "string",
-                "description": "The page where the client is made"
-              },
               "redirectUri": {
                 "type": "string",
-                "description": "The address to give that page as where sign-ins return"
+                "description": "The address sign-ins return to, as the steps give it"
+              },
+              "singleAccount": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "instruction": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "description": "The page the step is done on; null when it has none",
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "copy": {
+                      "description": "What the step has the person paste; null when nothing",
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "instruction",
+                    "url",
+                    "copy"
+                  ]
+                },
+                "description": "The short way to make a client, which only the account that made it can use"
+              },
+              "severalAccounts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "instruction": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "description": "The page the step is done on; null when it has none",
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "copy": {
+                      "description": "What the step has the person paste; null when nothing",
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "instruction",
+                    "url",
+                    "copy"
+                  ]
+                },
+                "description": "The longer way, to a client every account the person adds can sign in with"
               }
             },
             "required": [
-              "setupUrl",
-              "redirectUri"
+              "redirectUri",
+              "singleAccount",
+              "severalAccounts"
             ],
             "description": "Set when the sign-in needs a client the person registers; null otherwise",
             "nullable": true

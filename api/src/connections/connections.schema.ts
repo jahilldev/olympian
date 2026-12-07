@@ -30,10 +30,21 @@ const readsUnaskedSchema = z
     'Whether a question the service asks before a tool that only reads is answered yes for the person',
   );
 
+const clientSetupStepSchema = z.object({
+  instruction: z.string(),
+  url: z.string().nullable().describe('The page the step is done on; null when it has none'),
+  copy: z.string().nullable().describe('What the step has the person paste; null when nothing'),
+});
+
 const clientSetupSchema = z
   .object({
-    setupUrl: z.string().describe('The page where the client is made'),
-    redirectUri: z.string().describe('The address to give that page as where sign-ins return'),
+    redirectUri: z.string().describe('The address sign-ins return to, as the steps give it'),
+    singleAccount: z
+      .array(clientSetupStepSchema)
+      .describe('The short way to make a client, which only the account that made it can use'),
+    severalAccounts: z
+      .array(clientSetupStepSchema)
+      .describe('The longer way, to a client every account the person adds can sign in with'),
   })
   .nullable();
 
