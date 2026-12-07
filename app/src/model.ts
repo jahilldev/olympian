@@ -403,6 +403,11 @@ export const SERVER_ERROR_STATUS = 500;
 
 /** How long to wait before following a run again after the connection drops mid-reply. */
 export const RUN_RETRY_DELAY_MS = 1500;
+/**
+ * How long a reply followed again is rebuilt out of sight before it is shown however far it has
+ * got: long enough for the server's replay to arrive, short enough not to hide a new run.
+ */
+export const REPLAY_CATCH_UP_MS = 1000;
 
 export const HEALTH_POLL_INTERVAL_MS = 30_000;
 

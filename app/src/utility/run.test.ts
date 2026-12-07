@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_DRAFT, type Draft, type RunEvent } from '../model';
 import {
   applyRunEvent,
+  caughtUp,
   draftParts,
   groupStatus,
   runningTool,
@@ -178,5 +179,41 @@ describe('steps as they are drawn', () => {
   it('shows the line a thought has reached', () => {
     expect(thoughtTail('First idea.\nNow checking dates.\n')).toBe('Now checking dates.');
     expect(thoughtTail('')).toBe('');
+  });
+});
+
+describe('caughtUp', () => {
+  const draft = (entries: Draft['entries']): Draft => ({ ...EMPTY_DRAFT, entries });
+  const shown = draft([
+    { kind: 'thinking', text: 'Looking at listings' },
+    { kind: 'tool', name: 'browser_navigate', status: 'completed', detail: null },
+    { kind: 'text', text: 'Three houses' },
+  ]);
+
+  it('holds back a replay with fewer entries than the reply shown', () => {
+    expect(caughtUp(draft([{ kind: 'thinking', text: 'Looking at listings' }]), shown)).toBe(false);
+  });
+
+  it('holds back a replay whose last words are shorter than those shown', () => {
+    expect(
+      caughtUp(draft([...shown.entries.slice(0, 2), { kind: 'text', text: 'Three' }]), shown),
+    ).toBe(false);
+  });
+
+  it('shows a replay that has reached or passed the reply shown', () => {
+    expect(caughtUp(shown, shown)).toBe(true);
+    expect(caughtUp(draft([...shown.entries, { kind: 'thinking', text: 'Next' }]), shown)).toBe(
+      true,
+    );
+  });
+
+  it('shows a replay at once when nothing is shown, or when it waits on an approval', () => {
+    expect(caughtUp(EMPTY_DRAFT, null)).toBe(true);
+    expect(
+      caughtUp(
+        { ...EMPTY_DRAFT, approval: { command: 'rm', description: 'Deletes', choices: ['once'] } },
+        shown,
+      ),
+    ).toBe(true);
   });
 });

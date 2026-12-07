@@ -74,6 +74,7 @@ export function Conversation(props: ConversationProps) {
   const readAloud = useReadAloud(voice.speech);
   const stick = useStickToBottom<HTMLDivElement>();
   const openedSessionId = useRef<string | null | undefined>(undefined);
+  const shownSent = useRef({ pendingId: '', steerCount: 0 });
   const empty = messages.length === 0 && !draft && !loading;
   const turns = useMemo(() => {
     const storedTurns = conversationTurns(messages);
@@ -88,6 +89,13 @@ export function Conversation(props: ConversationProps) {
     );
 
   useEffect(() => {
+    const lastMessage = messages.at(-1);
+    const pendingId = lastMessage && !isStored(lastMessage) ? lastMessage.id : '';
+    const justSent =
+      (pendingId !== '' && pendingId !== shownSent.current.pendingId) ||
+      steers.length > shownSent.current.steerCount;
+
+    shownSent.current = { pendingId, steerCount: steers.length };
     // A search result opens the chat at the message it found; anything else opens at the end.
     const found = location.hash.startsWith('#message-')
       ? document.getElementById(location.hash.slice(1))
@@ -107,9 +115,11 @@ export function Conversation(props: ConversationProps) {
       found.scrollIntoView({ block: 'center' });
       // Taken once: later messages in this chat scroll to the end as usual.
       history.replaceState(null, '', location.pathname);
-    } else if (openedSessionId.current !== sessionId || messages.at(-1)?.role === 'user') {
+    } else if (openedSessionId.current !== sessionId || justSent) {
       // A chat opens at its end, and a message just sent is shown. From there the end is
-      // followed as the reply grows, unless the reader has scrolled up to read.
+      // followed as the reply grows, unless the reader has scrolled up to read. The messages
+      // are read again while a reply runs, with the question still last, so it is a message not
+      // yet stored, not the last message being the reader's, that means one was just sent.
       stick.toEnd();
     }
 

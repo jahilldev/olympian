@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import {
   EMPTY_DRAFT,
+  REPLAY_CATCH_UP_MS,
   RUN_RETRY_DELAY_MS,
   type ApprovalChoice,
   DRAFT_REDRAW_INTERVAL_MS,
@@ -27,7 +28,7 @@ import {
 } from '../service';
 import { retryTarget } from '../utility/conversation';
 import { imageDataUrl } from '../utility/image';
-import { applyRunEvent } from '../utility/run';
+import { applyRunEvent, caughtUp } from '../utility/run';
 import { useChatChanges } from './use-chat-changes';
 
 interface ConversationOptions {
@@ -70,6 +71,9 @@ export function useConversation(options: ConversationOptions) {
   // of that run is not mistaken for one begun on another device.
   const sending = useRef(false);
   const sessionIdRef = useRef(sessionId);
+  const shownDraft = useRef(draft);
+
+  shownDraft.current = draft;
 
   const load = useCallback(async (id: string): Promise<boolean> => {
     // The server restarting, or the proxy in front of it, fails a read for a moment; that is
@@ -111,6 +115,11 @@ export function useConversation(options: ConversationOptions) {
       let finished = false;
       let unshownEvents: RunEvent[] = [];
       let redraw: ReturnType<typeof setTimeout> | null = null;
+      // The server replays the run from its start, which would empty a reply already shown and
+      // draw it again batch by batch: the chat would shrink under a reader who had scrolled up,
+      // and the browser would drop them to the end. The replay is built here until it catches up.
+      let replay: Draft | null = EMPTY_DRAFT;
+      const replayDeadline = Date.now() + REPLAY_CATCH_UP_MS;
 
       const showEvents = () => {
         const events = unshownEvents;
@@ -119,6 +128,17 @@ export function useConversation(options: ConversationOptions) {
         redraw = null;
 
         if (events.length === 0) {
+          return;
+        }
+
+        if (replay) {
+          replay = events.reduce(applyRunEvent, replay);
+
+          if (caughtUp(replay, shownDraft.current) || Date.now() > replayDeadline) {
+            setDraft(replay);
+            replay = null;
+          }
+
           return;
         }
 

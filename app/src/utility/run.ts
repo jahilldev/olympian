@@ -206,3 +206,27 @@ export function workBlocks(work: WorkEntry[]): WorkBlock[] {
 
   return blocks;
 }
+
+/**
+ * Whether a reply being rebuilt from the server's replay has reached what is already shown, so it
+ * can replace it without the reply shrinking for a moment. The replay is the same run's events
+ * from its start, so it has caught up once it has as many entries and its last has as much text.
+ */
+export function caughtUp(replayed: Draft, shown: Draft | null): boolean {
+  if (!shown || replayed.approval || replayed.failure) {
+    return true;
+  }
+
+  if (replayed.entries.length !== shown.entries.length) {
+    return replayed.entries.length > shown.entries.length;
+  }
+
+  const replayedLast = replayed.entries.at(-1);
+  const shownLast = shown.entries.at(-1);
+
+  if (!replayedLast || !shownLast || replayedLast.kind === 'tool' || shownLast.kind === 'tool') {
+    return true;
+  }
+
+  return replayedLast.text.length >= shownLast.text.length;
+}
