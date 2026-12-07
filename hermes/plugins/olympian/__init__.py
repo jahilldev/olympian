@@ -38,6 +38,15 @@ JOB_TASK_PREFIX = "cron:"
 JOB_TOOL = "cronjob_manage"
 JOB_CREATE_ACTION = "create"
 JOB_RUN_ACTION = "run"
+# The character file says how a long answer is laid out, and a local model reading it sixteen
+# thousand tokens before the question writes running paragraphs all the same. Said again beside
+# the question, it is followed. It stands on its own and names no heading of that file, which the
+# person can rewrite from the app: reworded or without the section, the essentials still arrive.
+LAYOUT_REMINDER = ("[Layout: if your reply to this runs past three short paragraphs, or reports on several "
+                   "items, lay it out: one or two opening sentences, then a `##` heading for each part, "
+                   "lists for items of a kind, and a table where items share the same details. Bold text "
+                   "is never a heading. A short reply stays plain sentences. Where your Soul says more "
+                   "about laying out an answer, follow it.]")
 JOB_DELIVERY = "local"
 JOB_DELIVERY_REFUSED = ("Nothing was changed. A scheduled task here is always delivered locally: Olympian reads "
                         "each run's result and notifies the person itself, and no other channel is connected, so "
@@ -174,6 +183,11 @@ def _brief_job_on_its_project(task_id: str = "", **_turn) -> dict | None:
         return None
 
     return {"context": instructions} if instructions else None
+
+
+def _remind_of_layout(**_turn) -> dict:
+    """Says how a long answer is laid out, with each message the model answers."""
+    return {"context": LAYOUT_REMINDER}
 
 
 def _as_plugin(path: str, body: dict, timeout: int = 5) -> dict:
@@ -893,6 +907,7 @@ def register(ctx) -> None:
     ctx.register_hook("pre_api_request", _hold_job_for_chats)
     ctx.register_hook("pre_llm_call", _note_job_run_session)
     ctx.register_hook("pre_llm_call", _brief_job_on_its_project)
+    ctx.register_hook("pre_llm_call", _remind_of_layout)
     ctx.register_hook("pre_tool_call", _refuse_tool_out_of_place)
     ctx.register_hook("pre_tool_call", _keep_job_tool_in_bounds)
     ctx.register_hook("post_tool_call", _note_job_tool)

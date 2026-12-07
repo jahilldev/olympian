@@ -164,11 +164,33 @@ body {
     margin-bottom: 1.75em;
   }
 
-  /* A wide table scrolls inside the reply instead of widening the page. */
+  /*
+   * A table scrolls sideways inside the reply instead of squeezing its columns or widening the
+   * page. Markdown gives it no wrapper to scroll, and a table that scrolls by itself no longer
+   * lays its rows out as one, so each row is a grid of equal columns: equal, they line up from
+   * row to row, each at least wide enough for a few words, and together filling the reply when
+   * there is room to spare.
+   */
   table {
-    display: block;
+    display: grid;
     overflow-x: auto;
     font-size: 0.9em;
+  }
+
+  thead,
+  tbody {
+    display: contents;
+  }
+
+  tr {
+    display: grid;
+    grid-auto-columns: minmax(8.5rem, 1fr);
+    grid-auto-flow: column;
+  }
+
+  /* The line under the headings was the head's, which no longer draws a box of its own. */
+  thead tr {
+    border-bottom: 1px solid var(--tw-prose-th-borders);
   }
 
   /*
