@@ -111,6 +111,7 @@ export function useProject(projectId: string) {
     saveName: () => save({ name: name.trim() }),
     saveInstructions: () => save({ instructions: instructions.trim() }),
     toggleApprovesUnasked: () => save({ approvesUnasked: !project?.approvesUnasked }),
+    togglePinned: () => save({ pinned: !project?.pinned }),
     saveNotes: () => save({ notes }),
     confirmingDelete,
     setConfirmingDelete,

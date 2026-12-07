@@ -10,8 +10,9 @@ import {
 } from './projects.model.js';
 
 /**
- * A project's id, which is also its folder's name: the name in lower case with dashes, numbered
- * when another project already has it ("Kitchen refit" → "kitchen-refit", then "kitchen-refit-2").
+ * A project's id, and the name of its folder: the name in lower case with dashes, numbered when
+ * it is taken ("Kitchen refit" → "kitchen-refit", then "kitchen-refit-2"). The id is made once
+ * and kept; the folder is named again, the same way, when the project is renamed.
  */
 export function projectId(name: string, takenIds: string[]): string {
   const slug =
@@ -29,14 +30,46 @@ export function projectId(name: string, takenIds: string[]): string {
   return candidateId;
 }
 
+/** The projects with the pinned ones first, each group in the order the projects were made. */
+export function pinnedFirst(storedProjects: StoredProject[]): StoredProject[] {
+  return [
+    ...storedProjects.filter((storedProject) => storedProject.pinned),
+    ...storedProjects.filter((storedProject) => !storedProject.pinned),
+  ];
+}
+
+/** The name of a project's folder: its id until a rename gives the folder a name of its own. */
+export function projectFolderName(storedProject: Pick<StoredProject, 'id' | 'folder'>): string {
+  return storedProject.folder ?? storedProject.id;
+}
+
 /** A project's folder, as a workspace path. */
-export function projectFolder(id: string): string {
-  return `${PROJECTS_DIRECTORY}/${id}`;
+export function projectFolder(folderName: string): string {
+  return `${PROJECTS_DIRECTORY}/${folderName}`;
 }
 
 /** A project's notes file, as a workspace path. */
-export function projectNotesFile(id: string): string {
-  return `${projectFolder(id)}/${PROJECT_NOTES_FILE}`;
+export function projectNotesFile(folderName: string): string {
+  return `${projectFolder(folderName)}/${PROJECT_NOTES_FILE}`;
+}
+
+/**
+ * The folder names a project being made or renamed cannot take: every other project's id and
+ * folder, and every link an earlier rename left that leads to another project's folder. A link
+ * to its own folder is free, which is how a project gets a name back that it once had, and so is
+ * a link to a folder no project has, which a new project takes up as it would the folder.
+ */
+export function takenFolderNames(
+  otherProjects: StoredProject[],
+  links: Record<string, string>,
+): string[] {
+  const otherFolderNames = otherProjects.map(projectFolderName);
+
+  return [
+    ...otherProjects.map((storedProject) => storedProject.id),
+    ...otherFolderNames,
+    ...Object.keys(links).filter((linkName) => otherFolderNames.includes(links[linkName])),
+  ];
 }
 
 /**

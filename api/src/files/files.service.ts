@@ -1,6 +1,23 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { createReadStream, type ReadStream } from 'node:fs';
-import { mkdir, readFile, readdir, realpath, stat, unlink, writeFile } from 'node:fs/promises';
+import {
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  readlink,
+  realpath,
+  rename,
+  stat,
+  symlink,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { parseSchema } from '../common/schema.utility.js';
 import { FilesConfig } from './files.config.js';
@@ -161,6 +178,62 @@ export class FilesService {
     await this.directoryInside(directoryPath);
   }
 
+  /**
+   * Gives a workspace folder another name beside its old one, and leaves a link under the old
+   * name, so a path written down before the change still leads to what it led to. A link that
+   * already led to the folder is turned to its new name, and one under the new name itself gives
+   * way to the folder. A folder that is not there is made under the new name.
+   *
+   * @throws BadRequestException when either folder is outside the workspace, or they are not side by side.
+   * @throws ConflictException when something else already has the new name.
+   */
+  async renameDirectory(fromPath: string, toPath: string): Promise<void> {
+    const parent = await this.directoryInside(dirname(fromPath));
+    const fromName = basename(fromPath);
+    const toName = basename(toPath);
+
+    if (resolve(parent, toName) !== (await this.unresolvedInside(toPath))) {
+      throw new BadRequestException('A folder is renamed where it is, not moved');
+    }
+
+    const links = await this.linksIn(parent);
+
+    if (links[toName] === fromName) {
+      await unlink(join(parent, toName));
+    } else if (await lstat(join(parent, toName)).catch(() => null)) {
+      throw new ConflictException('Something in the workspace already has that name');
+    }
+
+    const moved = await rename(join(parent, fromName), join(parent, toName)).then(
+      () => true,
+      () => false,
+    );
+
+    if (!moved) {
+      await mkdir(join(parent, toName), { recursive: true });
+
+      return;
+    }
+
+    for (const linkName of Object.keys(links)) {
+      if (links[linkName] === fromName && linkName !== toName) {
+        await unlink(join(parent, linkName));
+        await symlink(toName, join(parent, linkName));
+      }
+    }
+
+    await symlink(toName, join(parent, fromName));
+    await this.moveOrigins(fromPath, toPath);
+  }
+
+  /**
+   * The links a workspace folder holds, each with the name beside it that it leads to. A link is
+   * never listed among a folder's entries: what it leads to is listed where it is.
+   */
+  async links(directoryPath: string): Promise<Record<string, string>> {
+    return this.linksIn(await this.directoryInside(directoryPath));
+  }
+
   /** A workspace text file's words, or null when there is no such file. */
   async readText(path: string): Promise<string | null> {
     const workspace = await this.workspaceRoot();
@@ -292,7 +365,8 @@ export class FilesService {
   }
 
   private async entry(workspace: string, location: string): Promise<FileEntry | null> {
-    const entryStat = await stat(location).catch(() => null);
+    const ownStat = await lstat(location).catch(() => null);
+    const entryStat = ownStat?.isSymbolicLink() ? null : await stat(location).catch(() => null);
 
     if (!entryStat) {
       return null;
@@ -309,6 +383,49 @@ export class FilesService {
       size: entryStat.isDirectory() ? 0 : entryStat.size,
       modifiedAt: entryStat.mtime.toISOString(),
     };
+  }
+
+  private async linksIn(directory: string): Promise<Record<string, string>> {
+    const links: Record<string, string> = {};
+
+    for (const name of await readdir(directory)) {
+      const target = await readlink(join(directory, name)).catch(() => null);
+
+      if (target !== null) {
+        links[name] = target;
+      }
+    }
+
+    return links;
+  }
+
+  /** Where a workspace path would be, whether or not anything is there yet. */
+  private async unresolvedInside(path: string): Promise<string> {
+    const workspace = await realpath(this.config.workspace);
+    const location = resolve(workspace, path);
+
+    if (!isInside(workspace, location)) {
+      throw new BadRequestException('That folder is outside the workspace');
+    }
+
+    return location;
+  }
+
+  /** Keeps the record of which chat wrote a file with the file, when its folder is renamed. */
+  private async moveOrigins(fromPath: string, toPath: string): Promise<void> {
+    const origins = await this.readOrigins();
+    const movedPaths = Object.keys(origins).filter((path) => path.startsWith(`${fromPath}/`));
+
+    if (movedPaths.length === 0) {
+      return;
+    }
+
+    for (const path of movedPaths) {
+      origins[`${toPath}${path.slice(fromPath.length)}`] = origins[path];
+      delete origins[path];
+    }
+
+    await this.writeOrigins(origins);
   }
 
   /** Read from the file once, then held: this server is the only writer. */

@@ -3228,6 +3228,10 @@
             "type": "boolean",
             "description": "Whether a chat started in the project approves what the assistant asks to do by itself"
           },
+          "pinned": {
+            "type": "boolean",
+            "description": "Whether the project is kept at the top of the list of projects"
+          },
           "createdAt": {
             "type": "string"
           }
@@ -3239,6 +3243,7 @@
           "folder",
           "chats",
           "approvesUnasked",
+          "pinned",
           "createdAt"
         ]
       },
@@ -3284,6 +3289,10 @@
             "type": "boolean",
             "description": "Whether a chat started in the project approves what the assistant asks to do by itself"
           },
+          "pinned": {
+            "type": "boolean",
+            "description": "Whether the project is kept at the top of the list of projects"
+          },
           "createdAt": {
             "type": "string"
           },
@@ -3299,6 +3308,7 @@
           "folder",
           "chats",
           "approvesUnasked",
+          "pinned",
           "createdAt",
           "notes"
         ]
@@ -3322,6 +3332,10 @@
           "approvesUnasked": {
             "type": "boolean",
             "description": "Whether a chat started in the project approves what the assistant asks to do by itself"
+          },
+          "pinned": {
+            "type": "boolean",
+            "description": "Whether the project is kept at the top of the list of projects"
           }
         }
       },

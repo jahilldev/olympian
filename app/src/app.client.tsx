@@ -87,7 +87,7 @@ function App() {
     () => withoutFlowRuns(allSessions, flows.flows ?? []),
     [allSessions, flows.flows],
   );
-  const { projects, create: createProject } = useProjects();
+  const { projects, create: createProject, togglePinned: toggleProjectPinned } = useProjects();
   const push = usePush();
   const model = useModel();
   const modelChoice: ModelChoice = {
@@ -188,6 +188,7 @@ function App() {
       activeSessionId={activeSessionId}
       projects={projects}
       activeProjectId={activeProject?.id ?? null}
+      onToggleProjectPinned={(project) => void toggleProjectPinned(project)}
       onCreateProject={async (name) => {
         const projectId = await createProject(name);
 

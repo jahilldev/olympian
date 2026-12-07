@@ -142,7 +142,9 @@ export function Project(props: ProjectProps) {
                 confirmingDelete={state.confirmingDelete}
                 onName={state.setName}
                 onSave={() => void state.saveName()}
+                pinned={project.pinned}
                 onToggleApprovesUnasked={() => void state.toggleApprovesUnasked()}
+                onTogglePinned={() => void state.togglePinned()}
                 onConfirmDelete={state.setConfirmingDelete}
                 onDelete={async () => (await state.remove()) && navigate('/')}
               />

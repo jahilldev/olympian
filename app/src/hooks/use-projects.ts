@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { Project } from '../model';
-import { createProject, listProjects } from '../service';
+import { createProject, listProjects, updateProject } from '../service';
 import { useChatChanges } from './use-chat-changes';
 
-/** Every project, kept current as chats join and leave them on any device, and making a new one. */
+/**
+ * Every project, kept current as chats join and leave them on any device, with making a new one
+ * and pinning one to the top.
+ */
 export function useProjects() {
   const [projects, setProjects] = useState<Project[]>([]);
 
@@ -27,6 +30,14 @@ export function useProjects() {
     [refresh],
   );
 
+  const togglePinned = useCallback(
+    async (project: Project) => {
+      await updateProject(project.id, { pinned: !project.pinned });
+      await refresh();
+    },
+    [refresh],
+  );
+
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -37,5 +48,5 @@ export function useProjects() {
     }
   });
 
-  return { projects, create };
+  return { projects, create, togglePinned };
 }

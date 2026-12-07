@@ -1225,12 +1225,28 @@ describe('Olympian API over a stub Hermes', () => {
       .patch('/api/projects/kitchen-refit')
       .send({ name: 'Kitchen', notes: '5 Dec: oak worktops chosen.' })
       .expect(200);
-    expect(
-      await readFile(
-        join(process.env.WORKSPACE_DIR!, 'projects', 'kitchen-refit', 'NOTES.md'),
-        'utf8',
-      ),
-    ).toBe('5 Dec: oak worktops chosen.');
+    for (const folderName of ['kitchen', 'kitchen-refit']) {
+      expect(
+        await readFile(
+          join(process.env.WORKSPACE_DIR!, 'projects', folderName, 'NOTES.md'),
+          'utf8',
+        ),
+      ).toBe('5 Dec: oak worktops chosen.');
+    }
+
+    const renamed = await request(baseUrl).get('/api/projects/kitchen-refit');
+    const renamedWorkspace = await request(baseUrl).get('/api/files').query({ path: 'projects' });
+
+    expect(renamed.body).toMatchObject({ name: 'Kitchen', folder: 'projects/kitchen' });
+    expect(renamedWorkspace.body.entries).toMatchObject([{ name: 'kitchen', directory: true }]);
+    await request(baseUrl)
+      .patch('/api/projects/kitchen-refit')
+      .send({ name: 'Kitchen refit' })
+      .expect(200);
+    expect((await request(baseUrl).get('/api/projects/kitchen-refit')).body.folder).toBe(
+      'projects/kitchen-refit',
+    );
+    await request(baseUrl).patch('/api/projects/kitchen-refit').send({ name: 'Kitchen' });
 
     const session = await request(baseUrl)
       .post('/api/chat/sessions')
@@ -1267,6 +1283,16 @@ describe('Olympian API over a stub Hermes', () => {
     const listed = await request(baseUrl).get('/api/projects').expect(200);
 
     expect(listed.body).toMatchObject([{ id: 'kitchen-refit', name: 'Kitchen', chats: 1 }]);
+    await request(baseUrl).post('/api/projects').send({ name: 'Garden' }).expect(201);
+    await request(baseUrl).patch('/api/projects/garden').send({ pinned: true }).expect(200);
+
+    const pinnedFirst = await request(baseUrl).get('/api/projects');
+
+    expect(pinnedFirst.body).toMatchObject([
+      { id: 'garden', pinned: true },
+      { id: 'kitchen-refit', pinned: false },
+    ]);
+    await request(baseUrl).delete('/api/projects/garden').expect(204);
 
     await request(baseUrl)
       .post('/api/chat/sessions/api_1/messages')
@@ -1277,7 +1303,7 @@ describe('Olympian API over a stub Hermes', () => {
     const instructions = hermes.lastChatBody().instructions as string;
 
     expect(instructions).toContain('the project "Kitchen"');
-    expect(instructions).toContain('starting with /workspace/projects/kitchen-refit/,');
+    expect(instructions).toContain('starting with /workspace/projects/kitchen/,');
     expect(instructions).toContain('Prices in pounds.');
     expect(instructions).toContain('5 Dec: oak worktops chosen.');
     hermes.finishStream();

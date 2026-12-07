@@ -5,6 +5,7 @@ import { type Observable, Subject } from 'rxjs';
 import { parseSchema } from '../common/schema.utility.js';
 import { FilesService } from '../files/files.service.js';
 import { ProjectsConfig } from './projects.config.js';
+import { PROJECTS_DIRECTORY } from './projects.model.js';
 import type {
   Project,
   ProjectCreateInput,
@@ -14,10 +15,13 @@ import type {
 } from './projects.model.js';
 import { storedProjectsSchema } from './projects.schema.js';
 import {
+  pinnedFirst,
   projectFolder,
+  projectFolderName,
   projectId,
   projectInstructions,
   projectNotesFile,
+  takenFolderNames,
   withSessionMoved,
 } from './projects.utility.js';
 
@@ -40,7 +44,7 @@ export class ProjectsService {
   async list(): Promise<Project[]> {
     const storedProjects = await this.read();
 
-    return storedProjects.map((storedProject) => this.project(storedProject));
+    return pinnedFirst(storedProjects).map((storedProject) => this.project(storedProject));
   }
 
   /** @throws NotFoundException when there is no such project. */
@@ -49,17 +53,15 @@ export class ProjectsService {
 
     return {
       ...this.project(storedProject),
-      notes: (await this.files.readText(projectNotesFile(id))) ?? '',
+      notes: (await this.files.readText(projectNotesFile(projectFolderName(storedProject)))) ?? '',
     };
   }
 
   /** Makes a project and its folder. A folder a deleted project of the same name left is taken up again. */
   async create(input: ProjectCreateInput): Promise<ProjectDetail> {
     const storedProjects = await this.read();
-    const id = projectId(
-      input.name,
-      storedProjects.map((storedProject) => storedProject.id),
-    );
+    const links = await this.files.links(PROJECTS_DIRECTORY);
+    const id = projectId(input.name, takenFolderNames(storedProjects, links));
 
     await this.files.makeDirectory(projectFolder(id));
     await this.write([
@@ -72,6 +74,7 @@ export class ProjectsService {
         workSessionIds: [],
         jobIds: [],
         approvesUnasked: false,
+        pinned: false,
         createdAt: new Date().toISOString(),
       },
     ]);
@@ -80,8 +83,9 @@ export class ProjectsService {
   }
 
   /**
-   * Changes a project's name, its instructions, its notes or how its new chats start. The id and the folder stay as they
-   * were made, so a rename breaks no path the assistant has written down.
+   * Changes a project's name, its instructions, its notes or how its new chats start. The id
+   * stays as it was made. A new name renames the folder to match, and a link is left under the
+   * folder's old name, so the rename breaks no path the assistant has written down.
    *
    * @throws NotFoundException when there is no such project.
    */
@@ -89,15 +93,19 @@ export class ProjectsService {
     const { notes, ...changes } = input;
     const storedProject = await this.stored(id);
     const storedProjects = await this.read();
+    const folder =
+      changes.name === undefined
+        ? projectFolderName(storedProject)
+        : await this.folderRenamed(storedProject, changes.name, storedProjects);
 
     await this.write(
       storedProjects.map((candidate) =>
-        candidate.id === id ? { ...storedProject, ...changes } : candidate,
+        candidate.id === id ? { ...storedProject, ...changes, folder } : candidate,
       ),
     );
 
     if (notes !== undefined) {
-      await this.files.writeText(projectNotesFile(id), notes);
+      await this.files.writeText(projectNotesFile(folder), notes);
     }
 
     return this.get(id);
@@ -287,7 +295,9 @@ export class ProjectsService {
   }
 
   private async instructions(storedProject: StoredProject): Promise<string> {
-    const folder = await this.files.list(projectFolder(storedProject.id)).catch(() => null);
+    const folder = await this.files
+      .list(projectFolder(projectFolderName(storedProject)))
+      .catch(() => null);
 
     return projectInstructions({
       name: storedProject.name,
@@ -295,10 +305,35 @@ export class ProjectsService {
         entry.directory ? `${entry.name}/` : entry.name,
       ),
       instructions: storedProject.instructions,
-      notes: (await this.files.readText(projectNotesFile(storedProject.id))) ?? '',
-      folderPath: this.files.agentPath(projectFolder(storedProject.id)),
-      notesPath: this.files.agentPath(projectNotesFile(storedProject.id)),
+      notes: (await this.files.readText(projectNotesFile(projectFolderName(storedProject)))) ?? '',
+      folderPath: this.files.agentPath(projectFolder(projectFolderName(storedProject))),
+      notesPath: this.files.agentPath(projectNotesFile(projectFolderName(storedProject))),
     });
+  }
+
+  /** Names a project's folder after the project's new name, and answers with the folder's name. */
+  private async folderRenamed(
+    storedProject: StoredProject,
+    name: string,
+    storedProjects: StoredProject[],
+  ): Promise<string> {
+    const folderName = projectFolderName(storedProject);
+    const otherProjects = storedProjects.filter((candidate) => candidate.id !== storedProject.id);
+    const links = await this.files.links(PROJECTS_DIRECTORY);
+    const renamedFolderName = projectId(name, takenFolderNames(otherProjects, links));
+
+    if (renamedFolderName === folderName) {
+      return folderName;
+    }
+
+    // Something no project owns can hold the name, such as the folder of a project that was
+    // ended: the project is renamed all the same, and its folder keeps the name it had.
+    return this.files
+      .renameDirectory(projectFolder(folderName), projectFolder(renamedFolderName))
+      .then(
+        () => renamedFolderName,
+        () => folderName,
+      );
   }
 
   /** Fires whenever a project is made, changed or ended, or a chat joins or leaves one. */
@@ -322,9 +357,10 @@ export class ProjectsService {
       id: storedProject.id,
       name: storedProject.name,
       instructions: storedProject.instructions,
-      folder: projectFolder(storedProject.id),
+      folder: projectFolder(projectFolderName(storedProject)),
       chats: storedProject.sessionIds.length,
       approvesUnasked: storedProject.approvesUnasked,
+      pinned: storedProject.pinned,
       createdAt: storedProject.createdAt,
     };
   }

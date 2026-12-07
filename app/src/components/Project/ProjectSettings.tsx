@@ -7,17 +7,20 @@ interface ProjectSettingsProps {
   saving: boolean;
   /** Whether a chat started in the project approves what the assistant asks to do by itself. */
   approvesUnasked: boolean;
+  /** Whether the project is kept at the top of the list of projects. */
+  pinned: boolean;
   confirmingDelete: boolean;
   onName: (name: string) => void;
   onSave: () => void;
   onToggleApprovesUnasked: () => void;
+  onTogglePinned: () => void;
   onConfirmDelete: (confirming: boolean) => void;
   onDelete: () => void;
 }
 
 /** A project's name, how its chats start, and the way to end it. */
 export function ProjectSettings(props: ProjectSettingsProps) {
-  const { name, unsaved, saving, approvesUnasked, confirmingDelete } = props;
+  const { name, unsaved, saving, approvesUnasked, pinned, confirmingDelete } = props;
 
   return (
     <div class="flex flex-col gap-5">
@@ -39,6 +42,18 @@ export function ProjectSettings(props: ProjectSettingsProps) {
         >
           Save
         </button>
+      </div>
+      <div class="flex items-center gap-4 border-t border-line pt-5">
+        <div class="flex min-w-0 flex-1 flex-col gap-1">
+          <p class="text-sm font-medium">Pin to the top</p>
+          <p class="text-sm text-muted">Keeps the project above the others in the sidebar.</p>
+        </div>
+        <Switch
+          label="Pin to the top"
+          on={pinned}
+          disabled={saving}
+          onToggle={props.onTogglePinned}
+        />
       </div>
       <div class="flex items-center gap-4 border-t border-line pt-5">
         <div class="flex min-w-0 flex-1 flex-col gap-1">

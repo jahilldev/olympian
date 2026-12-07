@@ -10,6 +10,10 @@ const projectApprovesUnaskedSchema = z
     'Whether a chat started in the project approves what the assistant asks to do by itself',
   );
 
+const projectPinnedSchema = z
+  .boolean()
+  .describe('Whether the project is kept at the top of the list of projects');
+
 export const projectCreateSchema = z.object({
   name: projectNameSchema,
   instructions: projectInstructionsSchema.optional(),
@@ -21,17 +25,23 @@ export const projectUpdateSchema = z
     instructions: projectInstructionsSchema,
     notes: z.string().max(40_000),
     approvesUnasked: projectApprovesUnaskedSchema,
+    pinned: projectPinnedSchema,
   })
   .partial();
 
 export const storedProjectSchema = z.object({
   id: z.string(),
   name: z.string(),
+  folder: z
+    .string()
+    .optional()
+    .describe('The name of its workspace folder; one never renamed has none, and its id is it'),
   instructions: z.string(),
   sessionIds: z.array(z.string()),
   workSessionIds: z.array(z.string()).default([]),
   jobIds: z.array(z.string()).default([]),
   approvesUnasked: z.boolean().default(false),
+  pinned: z.boolean().default(false),
   createdAt: z.string(),
 });
 
@@ -51,6 +61,7 @@ export const projectSchema = z.object({
   folder: z.string().describe("The project's folder, as a workspace path"),
   chats: z.number().describe('How many chats the project holds'),
   approvesUnasked: projectApprovesUnaskedSchema,
+  pinned: projectPinnedSchema,
   createdAt: z.string(),
 });
 

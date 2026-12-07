@@ -22,6 +22,7 @@ interface ShellProps {
   projects: Project[];
   activeProjectId: string | null;
   onCreateProject: (name: string) => void;
+  onToggleProjectPinned: (project: Project) => void;
   reachable: boolean | null;
   /** How many things are waiting to be answered. */
   waitingCount: number;
@@ -87,6 +88,7 @@ export function Shell(props: ShellProps) {
             projects={props.projects}
             activeProjectId={props.activeProjectId}
             naming={namingProject}
+            onTogglePinned={props.onToggleProjectPinned}
             onStartNaming={() => setNamingProject(true)}
             onName={(name) => {
               setNamingProject(false);

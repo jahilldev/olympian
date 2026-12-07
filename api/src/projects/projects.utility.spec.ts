@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { PROJECT_NOTES_TURN_LIMIT, type ProjectBriefing } from './projects.model.js';
 import {
+  pinnedFirst,
   projectFolder,
+  projectFolderName,
   projectId,
   projectInstructions,
   projectNotesFile,
+  takenFolderNames,
   withSessionMoved,
 } from './projects.utility.js';
 
@@ -93,6 +96,7 @@ describe('withSessionMoved', () => {
     workSessionIds: [],
     jobIds: [],
     approvesUnasked: false,
+    pinned: false,
     createdAt: '2026-12-06T09:00:00.000Z',
   });
   const projects = [stored('house', ['api_1', 'api_2']), stored('garden', [])];
@@ -108,6 +112,54 @@ describe('withSessionMoved', () => {
     expect(withSessionMoved(projects, 'api_1', null).map((project) => project.sessionIds)).toEqual([
       ['api_2'],
       [],
+    ]);
+  });
+});
+
+describe("a project folder's name", () => {
+  const stored = (id: string, folder?: string) => ({
+    id,
+    name: id,
+    folder,
+    instructions: '',
+    sessionIds: [],
+    workSessionIds: [],
+    jobIds: [],
+    approvesUnasked: false,
+    pinned: false,
+    createdAt: '2026-12-06T09:00:00.000Z',
+  });
+
+  it('is the id until a rename gives the folder a name of its own', () => {
+    expect(projectFolderName(stored('house'))).toBe('house');
+    expect(projectFolderName(stored('house', 'home'))).toBe('home');
+  });
+
+  it("cannot be another project's id or folder, or a link that leads to one", () => {
+    expect(takenFolderNames([stored('garden', 'allotment')], { shed: 'allotment' })).toEqual([
+      'garden',
+      'allotment',
+      'shed',
+    ]);
+  });
+
+  it('can be a link to its own folder, or to a folder no project has', () => {
+    expect(takenFolderNames([], { house: 'home', shed: 'allotment' })).toEqual([]);
+  });
+
+  it('lists the pinned projects first, each group in the order it was made', () => {
+    const projects = [
+      stored('house'),
+      { ...stored('garden'), pinned: true },
+      stored('shed'),
+      { ...stored('car'), pinned: true },
+    ];
+
+    expect(pinnedFirst(projects).map((project) => project.id)).toEqual([
+      'garden',
+      'car',
+      'house',
+      'shed',
     ]);
   });
 });

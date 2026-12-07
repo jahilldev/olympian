@@ -34,6 +34,7 @@ function project(overrides: Partial<Project> = {}): Project {
     folder: 'projects/kitchen-refit',
     chats: 0,
     approvesUnasked: false,
+    pinned: false,
     createdAt: '2026-12-05T10:00:00.000Z',
     ...overrides,
   };
