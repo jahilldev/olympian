@@ -5,6 +5,7 @@ import type { Project, Session, SessionChanges, Theme } from '../../model';
 import { pageIcon } from '../../utility/navigation';
 import { newChatAddress } from '../../utility/projects';
 import { Icon } from '../Icon';
+import { OfflineBanner } from '../OfflineBanner';
 import { ProjectList } from '../ProjectList';
 import { SessionList } from '../SessionList';
 import { StatusDot } from '../StatusDot';
@@ -171,11 +172,7 @@ export function Shell(props: ShellProps) {
             <Icon name="plus" />
           </Link>
         </header>
-        {reachable === false && (
-          <p class="border-b border-line bg-raised px-4 py-2 text-center text-xs text-danger">
-            The assistant is offline. Messages will not send until it is back.
-          </p>
-        )}
+        {reachable === false && <OfflineBanner />}
         {children}
       </main>
     </div>
