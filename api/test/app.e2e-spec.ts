@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { serverSentEvents } from '../src/chat/chat.utility.js';
 import { startStubHermes, type StubHermes } from './stub-hermes.js';
 
@@ -716,15 +716,19 @@ describe('Olympian API over a stub Hermes', () => {
 
     expect(guarded.body.steps[1].continueIf).toBeNull();
     await request(baseUrl).post(`/api/flows/${guardedId}/run`).send({}).expect(201);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    hermes.finishStream();
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(hermes.lastChatBody().message).toContain('decide whether this holds');
+    await hermes.finishNextStream();
+    await vi.waitFor(() =>
+      expect(hermes.lastChatBody().message).toContain('decide whether this holds'),
+    );
     expect(hermes.lastChatBody().message).toContain('\n\nit rained\n\n');
-    hermes.finishStream();
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await hermes.finishNextStream();
 
-    const [unclear] = (await request(baseUrl).get(`/api/flows/${guardedId}/runs`).expect(200)).body;
+    const guardedRuns = async () =>
+      (await request(baseUrl).get(`/api/flows/${guardedId}/runs`).expect(200)).body;
+
+    await vi.waitFor(async () => expect((await guardedRuns())[0].status).toBe('failed'));
+
+    const [unclear] = await guardedRuns();
 
     expect(unclear).toMatchObject({
       status: 'failed',

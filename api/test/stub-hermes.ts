@@ -19,6 +19,8 @@ export interface StubHermes {
   streamClosed: Promise<void>;
   /** Lets the held chat stream finish. */
   finishStream: () => void;
+  /** Finishes the next reply once its stream is open, however long the server takes to ask for it. */
+  finishNextStream: () => Promise<void>;
   close: () => Promise<void>;
 }
 
@@ -55,6 +57,8 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
   const releaseTag = { value: 'v1' };
   let lastChatBody: Record<string, unknown> = {};
   let finishStream = (): void => undefined;
+  let streamsOpened = 0;
+  let streamsFinished = 0;
   let markStreamClosed = (): void => undefined;
   const streamClosed = new Promise<void>((resolve) => (markStreamClosed = resolve));
 
@@ -121,6 +125,7 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
         }
 
         request.socket.on('close', markStreamClosed);
+        streamsOpened += 1;
         finishStream = () => {
           response.write(frame('assistant.delta', { delta: 'until noon.' }));
           response.write(frame('assistant.completed', { content: 'Rain until noon.' }));
@@ -232,7 +237,18 @@ export async function startStubHermes(apiKey: string): Promise<StubHermes> {
     deleteRefusals,
     releaseTag,
     streamClosed,
-    finishStream: () => finishStream(),
+    finishStream: () => {
+      streamsFinished = streamsOpened;
+      finishStream();
+    },
+    finishNextStream: async () => {
+      while (streamsOpened === streamsFinished) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+
+      streamsFinished = streamsOpened;
+      finishStream();
+    },
     close: () =>
       new Promise((resolve) => {
         server.closeAllConnections();
