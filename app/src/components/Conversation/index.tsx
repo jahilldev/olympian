@@ -15,7 +15,12 @@ import type {
   Voice,
   WatchedRun,
 } from '../../model';
-import { conversationTurns, isStored, turnsBeforeRun } from '../../utility/conversation';
+import {
+  conversationTurns,
+  isStored,
+  storedReplyDraft,
+  turnsBeforeRun,
+} from '../../utility/conversation';
 import { compactSession, messageImageUrl } from '../../service';
 import { contextUse } from '../../utility/context';
 import { Composer } from '../Composer';
@@ -94,11 +99,20 @@ export function Conversation(props: ConversationProps) {
   const openedSessionId = useRef<string | null | undefined>(undefined);
   const shownSent = useRef({ pendingId: '', steerCount: 0 });
   const empty = messages.length === 0 && !draft && !loading;
-  const turns = useMemo(() => {
+  // A scheduled run is not streamed here but read again as it stores each message; while it goes
+  // on, its reply is drawn as a live one would be, in order and open, and not as a finished reply
+  // whose latest message stands alone under a closed list of everything before it.
+  const watchingRun = !running && (props.watchedRun?.running ?? false);
+  const { turns, watchedDraft } = useMemo(() => {
     const storedTurns = conversationTurns(messages);
 
-    return running ? turnsBeforeRun(storedTurns) : storedTurns;
-  }, [messages, running]);
+    if (watchingRun) {
+      return { turns: turnsBeforeRun(storedTurns), watchedDraft: storedReplyDraft(storedTurns) };
+    }
+
+    return { turns: running ? turnsBeforeRun(storedTurns) : storedTurns, watchedDraft: null };
+  }, [messages, running, watchingRun]);
+  const shownDraft = draft ?? watchedDraft;
 
   const imageUrls = (message: Message): string[] =>
     sentImages[message.id] ??
@@ -190,9 +204,9 @@ export function Conversation(props: ConversationProps) {
                 />
               ),
             )}
-            {draft && (
+            {shownDraft && (
               <DraftBubble
-                draft={draft}
+                draft={shownDraft}
                 waitingLabel={props.compacting ? MAKING_ROOM_LABEL : waitingLabel}
                 otherChatsRunning={props.otherChatsRunning}
                 onAnswer={(choice) => void conversation.answer(choice)}

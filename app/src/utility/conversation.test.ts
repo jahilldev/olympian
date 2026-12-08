@@ -6,6 +6,7 @@ import {
   replyParts,
   replyStatsLine,
   retryTarget,
+  storedReplyDraft,
 } from './conversation';
 
 function message(overrides: Partial<Message>): Message {
@@ -134,5 +135,36 @@ describe('replyParts', () => {
     expect(
       replyParts('Done.\nMEDIA:/workspace/reports/week.pdf\nMEDIA:/workspace/gone.png', files),
     ).toEqual([{ kind: 'text', text: 'Done.' }]);
+  });
+});
+
+describe('storedReplyDraft', () => {
+  const tool = (name: string) => ({ name, detail: null });
+
+  it("lays out a run's stored messages in the order they happened, its latest words last", () => {
+    const turns = conversationTurns([
+      message({ id: '20', role: 'user', content: 'Write the digest' }),
+      message({
+        id: '21',
+        role: 'assistant',
+        content: 'Reading the inbox',
+        tools: [tool('skill_view')],
+      }),
+      message({ id: '22', role: 'assistant', content: 'Sorting it', tools: [tool('terminal')] }),
+    ]);
+
+    expect(storedReplyDraft(turns).entries).toEqual([
+      { kind: 'tool', name: 'skill_view', status: 'completed', detail: null },
+      { kind: 'text', text: 'Reading the inbox' },
+      { kind: 'tool', name: 'terminal', status: 'completed', detail: null },
+      { kind: 'text', text: 'Sorting it' },
+    ]);
+  });
+
+  it('is empty while the run has stored nothing after its prompt', () => {
+    expect(
+      storedReplyDraft(conversationTurns([message({ id: '20', role: 'user', content: 'Go' })]))
+        .entries,
+    ).toEqual([]);
   });
 });

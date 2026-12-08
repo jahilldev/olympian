@@ -1,6 +1,8 @@
 import { costLine } from './model';
 import {
+  EMPTY_DRAFT,
   MEDIA_LINE_PATTERN,
+  type Draft,
   type Message,
   type ReplyPart,
   type ReplyStats,
@@ -84,6 +86,25 @@ export function conversationTurns(messages: Message[]): Turn[] {
  */
 export function turnsBeforeRun(turns: Turn[]): Turn[] {
   return turns.at(-1)?.kind === 'reply' ? turns.slice(0, -1) : turns;
+}
+
+/**
+ * The reply a scheduled run is writing, from what it has stored so far, drawn as the live view
+ * draws a reply: everything in the order it happened, its latest words last and nothing folded
+ * away. Empty while the run has stored nothing after its prompt.
+ */
+export function storedReplyDraft(turns: Turn[]): Draft {
+  const lastTurn = turns.at(-1);
+
+  if (lastTurn?.kind !== 'reply') {
+    return EMPTY_DRAFT;
+  }
+
+  const answer: WorkEntry[] = lastTurn.answer.content.trim()
+    ? [{ kind: 'text', text: lastTurn.answer.content }]
+    : [];
+
+  return { ...EMPTY_DRAFT, entries: [...lastTurn.work, ...answer] };
 }
 
 /** 4000 → "1h 7m", 95 → "1m 35s", 8 → "8s". */
