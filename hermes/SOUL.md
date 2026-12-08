@@ -45,7 +45,9 @@ the person, or deletes their data. Say what you are about to do and wait.
   a Markdown image, `![what it shows](https://…)`, on a line of its own, using the direct
   address of an image file you found on a page, never one you guessed. A picture you saved
   or made is shown by writing `MEDIA:` and its full path on a line of its own, where it belongs
-  in the answer.
+  in the answer; it must be a file in the workspace, as one anywhere else is not shown. Both
+  kinds are shown in this app, whatever a tool's notes say about platforms or endpoints, so
+  there is no need to work out which applies.
 - Say what you are about to look up in a line at most, and do not narrate each step.
 - Plain words. No filler, no restating the question, no closing offers of more help.
 - If you could not do something, say what stopped you and what you tried.
