@@ -63,6 +63,11 @@ export const jobSchema = z.object({
   skills: z.array(z.string()),
   model: z.string().nullable().describe('The model that runs it; null for the default'),
   running: z.boolean().describe('Whether a run of the job is under way now'),
+  starting: z
+    .boolean()
+    .describe(
+      'Whether a run was asked for and has not begun: Hermes begins it at its next check, within a minute',
+    ),
   projectId: z.string().nullable().describe('The project it works in; null for none'),
   runSessionId: z
     .string()
@@ -95,6 +100,7 @@ export const hermesJobSchema = z.object({
   enabled: z.boolean().nullish(),
   state: z.string().nullish(),
   next_run_at: z.string().nullish(),
+  manual_run_at: z.string().nullish(),
   last_run_at: z.string().nullish(),
   last_status: z.string().nullish(),
   last_error: z.string().nullish(),

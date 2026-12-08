@@ -26,7 +26,7 @@ export function useJobs() {
   // A run asked for takes a few seconds to start, so the list is read often from the request
   // until the run is seen, and then for as long as anything is running.
   const [awaitingRun, setAwaitingRun] = useState(false);
-  const running = (jobs ?? []).some((job) => job.running);
+  const running = (jobs ?? []).some((job) => job.running || job.starting);
   const pollInterval =
     running || awaitingRun ? JOBS_ACTIVE_POLL_INTERVAL_MS : JOBS_POLL_INTERVAL_MS;
 

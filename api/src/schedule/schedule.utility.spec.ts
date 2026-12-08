@@ -29,6 +29,7 @@ function job(overrides: Partial<Job>): Job {
     skills: [],
     model: null,
     running: false,
+    starting: false,
     watch: null,
     projectId: null,
     runSessionId: null,
@@ -67,6 +68,16 @@ describe('toJob', () => {
     expect(toJob({ id: 'a', live_execution: { status: 'running' } }).running).toBe(true);
     expect(toJob({ id: 'a', live_execution: { status: 'claimed' } }).running).toBe(false);
     expect(toJob({ id: 'a' }).running).toBe(false);
+  });
+
+  it('says a job is starting from a run being asked for until the run begins', () => {
+    const asked = '2026-12-08T00:59:55+00:00';
+
+    expect(toJob({ id: 'a', manual_run_at: asked, next_run_at: asked }).starting).toBe(true);
+    expect(
+      toJob({ id: 'a', manual_run_at: asked, next_run_at: '2026-12-08T07:00:00+00:00' }).starting,
+    ).toBe(false);
+    expect(toJob({ id: 'a', next_run_at: asked }).starting).toBe(false);
   });
 
   it('reads a paused state or a disabled job as paused', () => {

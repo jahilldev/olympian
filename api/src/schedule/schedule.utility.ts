@@ -33,6 +33,9 @@ export function toJob(hermesJob: HermesJob): Job {
     skills: hermesJob.skills ?? [],
     model: hermesJob.model || null,
     running: hermesJob.live_execution?.status === RUNNING_EXECUTION_STATUS,
+    // Hermes keeps the run-now mark until the run ends; it is still waiting only while the next
+    // run is the one the mark asked for, since beginning the run puts the schedule back.
+    starting: hermesJob.manual_run_at != null && hermesJob.manual_run_at === hermesJob.next_run_at,
     watch: watchSubject(hermesJob.prompt ?? ''),
     projectId: null,
     runSessionId: null,

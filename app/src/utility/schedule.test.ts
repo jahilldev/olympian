@@ -18,6 +18,7 @@ function job(overrides: Partial<Job>): Job {
     skills: [],
     model: null,
     running: false,
+    starting: false,
     watch: null,
     projectId: null,
     runSessionId: null,

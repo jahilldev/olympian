@@ -14,6 +14,8 @@ interface JobCardProps {
 
 export function JobCard({ job, projectName, onPause, onResume, onRunNow }: JobCardProps) {
   const failed = job.lastStatus === 'error';
+  // A press while a run is under way would queue another after it.
+  const busy = job.running || job.starting;
 
   return (
     <li class="flex items-center gap-2 rounded-xl border border-line bg-surface p-2 pl-4">
@@ -21,10 +23,10 @@ export function JobCard({ job, projectName, onPause, onResume, onRunNow }: JobCa
         <p class="flex items-center gap-2 text-[15px] font-medium">
           {job.watch !== null && <Icon name="eye" class="size-4 shrink-0 text-accent" />}
           <span class="truncate">{job.name}</span>
-          {job.running && (
+          {(job.running || job.starting) && (
             <span class="flex shrink-0 items-center gap-1.5 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-medium text-accent">
               <span class="dot-pulse size-1.5 rounded-full bg-accent" />
-              Running
+              {job.running ? 'Running' : 'Starting'}
             </span>
           )}
           {job.paused && (
@@ -42,14 +44,16 @@ export function JobCard({ job, projectName, onPause, onResume, onRunNow }: JobCa
           {projectName && `${projectName} · `}
           {job.watch !== null && 'Watch · '}
           {job.schedule}
-          {job.nextRunAt && !job.paused && ` · next ${dateTime(job.nextRunAt)}`}
+          {job.nextRunAt && !job.paused && !job.starting && ` · next ${dateTime(job.nextRunAt)}`}
           {job.repeat !== null && ` · ${job.runsCompleted} of ${job.repeat} runs`}
         </p>
       </Link>
       <button
         type="button"
-        class="focus-ring rounded-lg p-2 text-muted hover:text-ink"
-        aria-label={`Run ${job.name} now`}
+        class="focus-ring rounded-lg p-2 text-muted hover:text-ink disabled:opacity-30 disabled:hover:text-muted"
+        aria-label={busy ? `${job.name} is already running` : `Run ${job.name} now`}
+        title={busy ? 'Already running' : 'Run now'}
+        disabled={busy}
         onClick={onRunNow}
       >
         <Icon name="play" class="size-[18px]" />
@@ -58,6 +62,7 @@ export function JobCard({ job, projectName, onPause, onResume, onRunNow }: JobCa
         type="button"
         class="focus-ring rounded-lg p-2 text-muted hover:text-ink"
         aria-label={job.paused ? `Resume ${job.name}` : `Pause ${job.name}`}
+        title={job.paused ? 'Resume its schedule' : 'Pause its schedule'}
         onClick={job.paused ? onResume : onPause}
       >
         <Icon name={job.paused ? 'check' : 'pause'} class="size-[18px]" />

@@ -2785,6 +2785,10 @@
             "type": "boolean",
             "description": "Whether a run of the job is under way now"
           },
+          "starting": {
+            "type": "boolean",
+            "description": "Whether a run was asked for and has not begun: Hermes begins it at its next check, within a minute"
+          },
           "projectId": {
             "description": "The project it works in; null for none",
             "type": "string",
@@ -2816,6 +2820,7 @@
           "skills",
           "model",
           "running",
+          "starting",
           "projectId",
           "runSessionId",
           "watch"
