@@ -172,6 +172,10 @@ if [ -n "${MODEL_PROMPT_CACHE_MB:-}" ] && command -v lemonade >/dev/null; then
   set_llama_flag --cache-ram "${MODEL_PROMPT_CACHE_MB}" \
     && note "The model server keeps at most ${MODEL_PROMPT_CACHE_MB} MiB of past prompts in memory; it applies when the model next loads."
 fi
+if [ -n "${MODEL_PRESENCE_PENALTY:-}" ] && command -v lemonade >/dev/null; then
+  set_llama_flag --presence-penalty "${MODEL_PRESENCE_PENALTY}" \
+    && note "The model is held back from repeating itself by ${MODEL_PRESENCE_PENALTY}; it applies when the model next loads."
+fi
 if [ -n "${MODEL_SLOTS:-}" ] && command -v lemonade >/dev/null; then
   # llama.cpp shares the context it is loaded with between its slots, so Lemonade is given the
   # window times the slots for each conversation to have the whole window.
