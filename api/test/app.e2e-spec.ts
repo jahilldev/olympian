@@ -136,6 +136,7 @@ describe('Olympian API over a stub Hermes', () => {
         projectId: null,
         approvesUnasked: false,
         tokens: 1500,
+        estimatedContextTokens: null,
       },
     ]);
 

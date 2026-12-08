@@ -342,6 +342,7 @@ def _rewind(args: argparse.Namespace) -> dict:
 def _compact(args: argparse.Namespace) -> dict:
     from agent.auxiliary_task_config import session_auxiliary_scope
     from agent.context_compressor import ContextCompressor
+    from agent.model_metadata import estimate_messages_tokens_rough
     from hermes_cli.config import load_config
     from hermes_cli.runtime_provider import resolve_runtime_provider
     from hermes_constants import get_hermes_home
@@ -382,8 +383,12 @@ def _compact(args: argparse.Namespace) -> dict:
     persistence.messages.replace_transcript(
         args.session_id, [NewMessage.from_live(message) for message in compacted],
         ReplaceMode.ARCHIVE_DROPPED, reject_active_turn_lease=True)
+    # Only an estimate of the turns is to hand here, not of the system prompt and tools the model
+    # also reads; those are the same before and after, so what was taken away is what is told.
+    tokens_removed = estimate_messages_tokens_rough(turns) - estimate_messages_tokens_rough(compacted)
 
-    return {"compacted": True, "before": len(turns), "after": len(compacted)}
+    return {"compacted": True, "before": len(turns), "after": len(compacted),
+            "tokensRemoved": max(0, tokens_removed)}
 
 
 def _job_model(args: argparse.Namespace) -> dict:

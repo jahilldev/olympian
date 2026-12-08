@@ -42,6 +42,8 @@ interface ConversationProps {
   contextLimit: number | null;
   /** Whether this chat's earlier turns are being replaced with a summary now. */
   compacting: boolean;
+  /** About how full the chat is since it was made shorter, until a reply measures it. */
+  estimatedContextTokens: number | null;
   /** Whether this chat approves what the assistant asks to do by itself. */
   approvesUnasked: boolean;
   onApprovesUnasked: (sessionId: string, approvesUnasked: boolean) => void;
@@ -218,6 +220,7 @@ export function Conversation(props: ConversationProps) {
               context={contextUse(conversation.messages, {
                 limitTokens: props.contextLimit,
                 compacting: props.compacting,
+                estimatedTokens: props.estimatedContextTokens,
                 running,
               })}
               onCompact={(thorough) => sessionId && void compactSession(sessionId, thorough)}

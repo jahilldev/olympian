@@ -4,6 +4,7 @@ import type {
   approvalChoiceSchema,
   approvalSchema,
   chatModesSchema,
+  contextEstimatesSchema,
   hermesMessageSchema,
   locationSchema,
   compactSchema,
@@ -24,6 +25,8 @@ import type {
 export type SessionCreateInput = z.infer<typeof sessionCreateSchema>;
 
 export type ChatModes = z.infer<typeof chatModesSchema>;
+
+export type ContextEstimates = z.infer<typeof contextEstimatesSchema>;
 
 export type SessionUpdateInput = z.infer<typeof sessionUpdateSchema>;
 
@@ -258,9 +261,13 @@ export const UNASKED_CHATS_FILE = 'unasked-chats.json';
 /** The mode each chat's last message was sent with, kept in the data folder. */
 export const CHAT_MODES_FILE = 'chat-modes.json';
 
+/** About how much of the context each chat made shorter fills, kept in the data folder. */
+export const CONTEXT_ESTIMATES_FILE = 'context-estimates.json';
+
 /** What this server keeps about chats beside Hermes: the project each is in, and which approve by themselves. */
 export interface SessionPlaces {
   projectIds: Map<string, string>;
   unaskedIds: Set<string>;
   chatModes: ChatModes;
+  contextEstimates: ContextEstimates;
 }

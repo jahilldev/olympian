@@ -47,6 +47,9 @@ export const replyModeSchema = z.enum(['quick', 'thorough', 'research']);
 /** The mode each chat's last message was sent with, null for Standard, as kept in the data folder. */
 export const chatModesSchema = z.record(z.string(), replyModeSchema.nullable());
 
+/** About how much of the context each chat made shorter fills, until a reply measures it. */
+export const contextEstimatesSchema = z.record(z.string(), z.number());
+
 export const messageSendSchema = z.object({
   message: z.string().trim().min(1).max(20_000),
   images: z.array(imageDataUrlSchema).max(4).optional().describe('Images as data URLs'),
@@ -109,6 +112,7 @@ export const compactSchema = z.object({
 export const hermesCompactSchema = z.object({
   compacted: z.boolean().optional(),
   error: z.string().optional(),
+  tokensRemoved: z.number().optional(),
 });
 
 export const runningSchema = z.object({
@@ -137,6 +141,12 @@ export const sessionSchema = z.object({
       'The mode its last message was sent with, null for Standard; absent for a chat with none kept, which starts in its project default',
     ),
   tokens: z.number().describe('Tokens read and written across the session'),
+  estimatedContextTokens: z
+    .number()
+    .nullable()
+    .describe(
+      'About how much of the context the chat fills since it was made shorter, until its next reply measures it; null when there is no such estimate',
+    ),
 });
 
 export const toolUseSchema = z.object({

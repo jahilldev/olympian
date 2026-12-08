@@ -30,6 +30,8 @@ import {
   latestReplyFiles,
   researchInstructions,
   isFillingContext,
+  latestContextTokens,
+  contextAfterCompaction,
 } from './chat.utility.js';
 import {
   APPROVAL_NOTICE_TITLE,
@@ -56,6 +58,7 @@ import {
   SESSION_DELETE_RETRY_MS,
   type ChatChange,
   type ChatModes,
+  type ContextEstimates,
   type ReplyMode,
   type WaitingApproval,
   type CompactInput,
@@ -64,7 +67,7 @@ import {
   type ModelLoad,
 } from './chat.model.js';
 import { ChatConfig } from './chat.config.js';
-import { chatModesSchema, unaskedChatsSchema } from './chat.schema.js';
+import { chatModesSchema, contextEstimatesSchema, unaskedChatsSchema } from './chat.schema.js';
 import { MessageImagesQuery } from './query/message-images.hermes.js';
 import { SessionCompactMutation } from './query/session-compact.hermes.js';
 import { MessageRewindMutation } from './query/message-rewind.hermes.js';
@@ -96,6 +99,7 @@ export class ChatService {
   /** The chats that approve by themselves, read once and kept as they change. */
   private unaskedChats: Promise<Set<string>> | null = null;
   private chatModes: Promise<ChatModes> | null = null;
+  private contextEstimates: Promise<ContextEstimates> | null = null;
 
   constructor(
     private readonly config: ChatConfig,
@@ -218,14 +222,23 @@ export class ChatService {
 
   /** Never rejects: a message sent meanwhile waits on this, and is answered either way. */
   private async finishCompaction(sessionId: string, thorough: boolean): Promise<void> {
-    const refusal = await this.sessionCompact
+    const contextTokens = latestContextTokens(
+      await this.usage.forSession(sessionId).catch(() => ({})),
+    );
+    const outcome = await this.sessionCompact
       .compact(sessionId, thorough)
-      .catch((error: Error) => error.message);
+      .catch((error: Error) => ({ refusal: error.message, tokensRemoved: null }));
 
-    if (refusal) {
-      this.logger.warn(`Could not compact ${sessionId}: ${refusal}`);
+    if (outcome.refusal) {
+      this.logger.warn(`Could not compact ${sessionId}: ${outcome.refusal}`);
     } else {
+      // The figures kept describe the chat before it was made shorter, so they go, and an
+      // estimate stands in for how full it is until the next reply measures it.
       await this.usage.forget(sessionId).catch(() => null);
+      await this.keepContextEstimate(
+        sessionId,
+        contextAfterCompaction(contextTokens, outcome.tokensRemoved),
+      ).catch(() => null);
     }
 
     this.compactions.delete(sessionId);
@@ -699,6 +712,8 @@ export class ChatService {
         seconds: Math.round((Date.now() - run.startedAt) / 1000),
       },
     });
+    // A reply moves the chat on from any estimate, even one it could not measure itself.
+    await this.keepContextEstimate(sessionId, null);
 
     return contextTokens;
   }
@@ -768,13 +783,14 @@ export class ChatService {
 
   /** What this server keeps about chats beside Hermes: the project each is in, and which approve by themselves. */
   private async sessionPlaces(): Promise<SessionPlaces> {
-    const [projectIds, unaskedIds, chatModes] = await Promise.all([
+    const [projectIds, unaskedIds, chatModes, contextEstimates] = await Promise.all([
       this.projects.sessionProjects(),
       this.readUnaskedChats(),
       this.readChatModes(),
+      this.readContextEstimates(),
     ]);
 
-    return { projectIds, unaskedIds, chatModes };
+    return { projectIds, unaskedIds, chatModes, contextEstimates };
   }
 
   private session(storedSession: StoredSession, places: SessionPlaces): Session {
@@ -785,7 +801,34 @@ export class ChatService {
       projectId: places.projectIds.get(storedSession.id) ?? null,
       approvesUnasked: places.unaskedIds.has(storedSession.id),
       replyMode: places.chatModes[storedSession.id],
+      estimatedContextTokens: places.contextEstimates[storedSession.id] ?? null,
     };
+  }
+
+  private readContextEstimates(): Promise<ContextEstimates> {
+    this.contextEstimates ??= readFile(this.config.contextEstimatesFile, 'utf8')
+      .then((fileText) => parseSchema(contextEstimatesSchema, JSON.parse(fileText))[0] ?? {})
+      .catch(() => ({}));
+
+    return this.contextEstimates;
+  }
+
+  /** Keeps about how full a chat made shorter is, or with null lets go of the estimate. */
+  private async keepContextEstimate(sessionId: string, tokens: number | null): Promise<void> {
+    const contextEstimates = await this.readContextEstimates();
+
+    if (tokens === null && !(sessionId in contextEstimates)) {
+      return;
+    }
+
+    if (tokens === null) {
+      delete contextEstimates[sessionId];
+    } else {
+      contextEstimates[sessionId] = tokens;
+    }
+
+    await mkdir(dirname(this.config.contextEstimatesFile), { recursive: true });
+    await writeFile(this.config.contextEstimatesFile, JSON.stringify(contextEstimates, null, 2));
   }
 
   private readChatModes(): Promise<ChatModes> {

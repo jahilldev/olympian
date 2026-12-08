@@ -14,20 +14,28 @@ import { percent } from './system';
  */
 export function contextUse(
   messages: Message[],
-  chat: { limitTokens: number | null; compacting: boolean; running: boolean },
+  chat: {
+    limitTokens: number | null;
+    compacting: boolean;
+    running: boolean;
+    /** The server's estimate for a chat made shorter whose next reply has not measured it. */
+    estimatedTokens: number | null;
+  },
 ): ContextUse | null {
   if (!chat.limitTokens) {
     return null;
   }
 
-  const usedTokens =
+  const measuredTokens =
     messages.findLast((message) => message.stats?.contextTokens != null)?.stats?.contextTokens ??
     null;
+  const usedTokens = measuredTokens ?? chat.estimatedTokens;
 
   return {
     usedTokens,
     limitTokens: chat.limitTokens,
     share: usedTokens === null ? null : Math.min(1, usedTokens / chat.limitTokens),
+    estimated: measuredTokens === null && usedTokens !== null,
     compacting: chat.compacting,
     compactable: !chat.compacting && !chat.running && messages.length > 0,
   };
@@ -52,5 +60,7 @@ export function contextSummary(context: ContextUse): string {
     return 'Context not measured yet';
   }
 
-  return `Context ${percent(context.share)} full · ${compactCount(context.usedTokens)} of ${compactCount(context.limitTokens)} tokens`;
+  const fullness = context.estimated ? `about ${percent(context.share)}` : percent(context.share);
+
+  return `Context ${fullness} full · ${compactCount(context.usedTokens)} of ${compactCount(context.limitTokens)} tokens`;
 }

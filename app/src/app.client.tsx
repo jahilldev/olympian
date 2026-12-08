@@ -412,6 +412,7 @@ function App() {
             otherChatsRunning={otherChatsRunning(sessions, activeSessionId)}
             contextLimit={model.overview?.contextTokens ?? null}
             compacting={activeSession?.compacting ?? false}
+            estimatedContextTokens={activeSession?.estimatedContextTokens ?? null}
             approvesUnasked={
               activeSession?.approvesUnasked ?? openingProject?.approvesUnasked ?? false
             }

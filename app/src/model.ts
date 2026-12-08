@@ -143,11 +143,13 @@ export interface Outgoing {
 
 /** How full the model's context is in one chat, and whether the chat can be made shorter now. */
 export interface ContextUse {
-  /** Null while nothing has been measured: a new chat, or one just made shorter. */
+  /** Null while nothing has been measured or estimated: a new chat, or one just made shorter. */
   usedTokens: number | null;
   limitTokens: number;
   /** From 0 to 1; null with `usedTokens`. */
   share: number | null;
+  /** Whether `usedTokens` is the server's estimate after the chat was made shorter, not a measure. */
+  estimated: boolean;
   compacting: boolean;
   compactable: boolean;
 }

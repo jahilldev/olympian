@@ -2197,6 +2197,11 @@
           "tokens": {
             "type": "number",
             "description": "Tokens read and written across the session"
+          },
+          "estimatedContextTokens": {
+            "description": "About how much of the context the chat fills since it was made shorter, until its next reply measures it; null when there is no such estimate",
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [
@@ -2209,7 +2214,8 @@
           "pinned",
           "projectId",
           "approvesUnasked",
-          "tokens"
+          "tokens",
+          "estimatedContextTokens"
         ]
       },
       "SessionCreateDto": {
@@ -2356,6 +2362,11 @@
             "type": "number",
             "description": "Tokens read and written across the session"
           },
+          "estimatedContextTokens": {
+            "description": "About how much of the context the chat fills since it was made shorter, until its next reply measures it; null when there is no such estimate",
+            "type": "number",
+            "nullable": true
+          },
           "messages": {
             "type": "array",
             "items": {
@@ -2483,6 +2494,7 @@
           "projectId",
           "approvesUnasked",
           "tokens",
+          "estimatedContextTokens",
           "messages"
         ]
       },

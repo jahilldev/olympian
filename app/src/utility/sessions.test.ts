@@ -12,6 +12,7 @@ function session(overrides: Partial<Session>): Session {
     compacting: false,
     pinned: false,
     approvesUnasked: false,
+    estimatedContextTokens: null,
     projectId: null,
     tokens: 0,
     ...overrides,

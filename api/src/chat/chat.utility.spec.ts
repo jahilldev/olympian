@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { HermesMessage, ServerSentEvent } from './chat.model.js';
 import {
+  contextAfterCompaction,
+  latestContextTokens,
   conversationMessages,
   latestReplyFiles,
   isFillingContext,
@@ -368,5 +370,46 @@ describe('isFillingContext', () => {
 
   it('is false while the figure is not known', () => {
     expect(isFillingContext(null, 100_000)).toBe(false);
+  });
+});
+
+describe('latestContextTokens', () => {
+  const stats = (contextTokens: number | null) => ({
+    tokensPerSecond: null,
+    outputTokens: 10,
+    inputTokens: 100,
+    contextTokens,
+    cost: null,
+    seconds: 3,
+  });
+
+  it("reads the figure of the chat's latest measured reply, by message order", () => {
+    expect(latestContextTokens({ '9': stats(9000), '12': stats(12000), '10': stats(10000) })).toBe(
+      12000,
+    );
+  });
+
+  it('passes over a later reply that was not measured', () => {
+    expect(latestContextTokens({ '9': stats(9000), '12': stats(null) })).toBe(9000);
+  });
+
+  it('is null for a chat with no measured reply', () => {
+    expect(latestContextTokens({})).toBeNull();
+    expect(latestContextTokens({ '3': stats(null) })).toBeNull();
+  });
+});
+
+describe('contextAfterCompaction', () => {
+  it('takes what the summary removed off the last measure', () => {
+    expect(contextAfterCompaction(200_000, 150_000)).toBe(50_000);
+  });
+
+  it('never goes below nothing', () => {
+    expect(contextAfterCompaction(20_000, 30_000)).toBe(0);
+  });
+
+  it('is null when either figure is not known', () => {
+    expect(contextAfterCompaction(null, 1000)).toBeNull();
+    expect(contextAfterCompaction(1000, null)).toBeNull();
   });
 });

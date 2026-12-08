@@ -1,3 +1,4 @@
+import type { ReplyStats } from '../usage/usage.model.js';
 import {
   APPROVAL_CHOICES,
   APPROVAL_FALLBACK_DESCRIPTION,
@@ -395,4 +396,30 @@ export function locationInstructions(location: Location): string {
  */
 export function isFillingContext(contextTokens: number | null, windowTokens: number): boolean {
   return contextTokens !== null && contextTokens >= windowTokens * SELF_COMPACT_SHARE;
+}
+
+/** How full the chat's latest measured reply left its context; null when none was measured. */
+export function latestContextTokens(stats: Record<string, ReplyStats>): number | null {
+  const latestMeasured = Object.entries(stats)
+    .filter(([, replyStats]) => replyStats.contextTokens !== null)
+    .sort(([firstId], [secondId]) => Number(secondId) - Number(firstId))
+    .at(0);
+
+  return latestMeasured?.[1].contextTokens ?? null;
+}
+
+/**
+ * About how full a chat's context is once it has been made shorter: the last measure, less what
+ * the summary took out. Null when either is not known, and never below nothing, since the
+ * estimate of what was taken out is rough.
+ */
+export function contextAfterCompaction(
+  contextTokens: number | null,
+  tokensRemoved: number | null,
+): number | null {
+  if (contextTokens === null || tokensRemoved === null) {
+    return null;
+  }
+
+  return Math.max(0, contextTokens - tokensRemoved);
 }
