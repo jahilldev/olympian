@@ -63,6 +63,7 @@ import {
   type WaitingApproval,
   type CompactInput,
   REPLY_REASONING,
+  STANDARD_REASONING,
   RESEARCH_DIRECTORY,
   type ModelLoad,
 } from './chat.model.js';
@@ -386,7 +387,7 @@ export class ChatService {
               ? researchInstructions(this.files.agentPath(RESEARCH_DIRECTORY))
               : null,
           ]),
-          reasoning: input.mode ? REPLY_REASONING[input.mode] : undefined,
+          reasoning: input.mode ? REPLY_REASONING[input.mode] : STANDARD_REASONING,
         },
         run.abort.signal,
       );

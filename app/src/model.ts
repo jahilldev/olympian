@@ -175,7 +175,7 @@ export interface ReplyModeChoice {
 }
 
 export const REPLY_MODE_CHOICES: ReplyModeChoice[] = [
-  { mode: null, label: 'Standard', hint: 'Thinks as much as the question needs', icon: 'chat' },
+  { mode: null, label: 'Standard', hint: 'Thinks briefly before answering', icon: 'chat' },
   {
     mode: 'quick',
     label: 'Quick',

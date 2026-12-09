@@ -230,6 +230,13 @@ export const REPLY_REASONING: Record<ReplyMode, TurnReasoning> = {
   research: { effort: 'high' },
 };
 
+/**
+ * What Standard asks of the model. Sent rather than left to Hermes' configured level, which is
+ * `high` and so made Standard the same as Thorough: at `high`, Qwen spends much of a reply
+ * second-guessing its plan before it acts.
+ */
+export const STANDARD_REASONING: TurnReasoning = { effort: 'low' };
+
 /** Where a research report is kept in the workspace when its chat belongs to no project. */
 export const RESEARCH_DIRECTORY = 'research';
 

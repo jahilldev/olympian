@@ -148,9 +148,10 @@ fi
 # passes a backend's own arguments (llamacpp.vulkan_args) and then ignores the general ones
 # (llamacpp.args), so the flag is added to every set that has arguments, and to the general set
 # only when none has. A set that gives the flag another value is changed to this one, so that
-# the figure in .env is the one in force.
+# the figure in .env is the one in force. A switch is given with no value.
 set_llama_flag() {
-  local flag="$1" value="$2" changed=1 llama_args args_key args_value wanted_args
+  local flag="$1" value="${2:-}" changed=1 llama_args args_key args_value wanted_args
+  local setting="${flag}${value:+ ${value}}"
   llama_args="$(lemonade config 2>/dev/null | grep -E '^\s*llamacpp\.([a-z]+_)?args\s' || true)"
   if ! grep -qv '(empty)' <<<"${llama_args}"; then
     llama_args="  llamacpp.args  "
@@ -158,9 +159,9 @@ set_llama_flag() {
   while read -r args_key args_value; do
     [ -n "${args_key}" ] || continue
     case " ${args_value} " in
-      " (empty) " | *" ${flag} ${value} "*) continue ;;
-      *" ${flag} "*) wanted_args="$(sed -E "s/${flag} +[^ ]+/${flag} ${value}/" <<<"${args_value}")" ;;
-      *) wanted_args="${args_value:+${args_value} }${flag} ${value}" ;;
+      " (empty) " | *" ${setting} "*) continue ;;
+      *" ${flag} "*) wanted_args="$(sed -E "s/${flag} +[^ ]+/${setting}/" <<<"${args_value}")" ;;
+      *) wanted_args="${args_value:+${args_value} }${setting}" ;;
     esac
     if lemonade config set "${args_key}=${wanted_args}" >/dev/null 2>&1; then
       changed=0
@@ -175,6 +176,13 @@ fi
 if [ -n "${MODEL_PRESENCE_PENALTY:-}" ] && command -v lemonade >/dev/null; then
   set_llama_flag --presence-penalty "${MODEL_PRESENCE_PENALTY}" \
     && note "The model is held back from repeating itself by ${MODEL_PRESENCE_PENALTY}; it applies when the model next loads."
+fi
+# Qwen's template keeps every earlier turn's thinking in the prompt, and Hermes sends it back to
+# a local server, so in a chat that thinks most of the context was old thinking (60% in one).
+# Without it a turn sees its own thinking between tool calls and only the answers before it.
+if command -v lemonade >/dev/null; then
+  set_llama_flag --no-reasoning-preserve \
+    && note "The model no longer rereads the thinking of earlier turns; it applies when the model next loads."
 fi
 if [ -n "${MODEL_SLOTS:-}" ] && command -v lemonade >/dev/null; then
   # llama.cpp shares the context it is loaded with between its slots, so Lemonade is given the

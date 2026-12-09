@@ -34,7 +34,7 @@ export function FilePreview({ filePath, preview, sessionId, onDelete }: FilePrev
             class="focus-ring flex items-center gap-1.5 rounded-full border border-line px-4 py-2 text-sm font-medium transition-colors hover:border-accent/50"
           >
             <Icon name="chat" class="size-4" />
-            Open its chat
+            Chat
           </Link>
         )}
         <button

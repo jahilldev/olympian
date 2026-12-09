@@ -311,6 +311,7 @@ describe('Olympian API over a stub Hermes', () => {
       model: 'small-model',
       provider: 'custom',
       require_model_lock: true,
+      model_options: { reasoning: { effort: 'low' } },
     });
     await request(baseUrl).post('/api/chat/sessions/api_1/stop').expect(204);
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -460,7 +461,20 @@ describe('Olympian API over a stub Hermes', () => {
     await request(baseUrl).post('/api/schedule/jobs/watch').send({ subject: ' ' }).expect(400);
   });
 
-  it('asks the model to skip thinking for a quick reply, and for a report when researching', async () => {
+  it('asks the model to think a little for Standard, skip thinking for a quick reply, and write a report when researching', async () => {
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/messages')
+      .send({ message: 'Which is nearer, Bath or Bristol?' })
+      .expect(202);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(hermes.lastChatBody()).toEqual({
+      message: 'Which is nearer, Bath or Bristol?',
+      model_options: { reasoning: { effort: 'low' } },
+    });
+    await request(baseUrl).post('/api/chat/sessions/api_1/stop').expect(204);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
     await request(baseUrl)
       .post('/api/chat/sessions/api_1/messages')
       .send({ message: 'What is the capital of France?', mode: 'quick' })
