@@ -229,6 +229,12 @@ hermes -p "${PROFILE}" gateway install --force < <(yes)
 cat > "${UNIT_DIR}/olympian.service" <<UNIT
 [Unit]
 Description=Olympian
+# A drop-in, not the unit: the installer above writes the unit again each time.
+mkdir -p "${UNIT_DIR}/hermes-gateway-${PROFILE}.service.d"
+cat > "${UNIT_DIR}/hermes-gateway-${PROFILE}.service.d/docker.conf" <<UNIT
+[Service]
+Environment=DOCKER_HOST=${DOCKER_HOST}
+UNIT
 After=network-online.target hermes-gateway-${PROFILE}.service
 Wants=hermes-gateway-${PROFILE}.service
 
