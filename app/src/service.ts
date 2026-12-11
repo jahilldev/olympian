@@ -412,6 +412,14 @@ export function stopFlowRun(flowId: string, runId: string) {
   });
 }
 
+export function getThinking() {
+  return client.GET('/api/thinking');
+}
+
+export function saveThinking(keepEarlierThinking: boolean) {
+  return client.PUT('/api/thinking', { body: { keepEarlierThinking } });
+}
+
 export function searchCloudModels(query: string) {
   return client.GET('/api/model/cloud/search', { params: { query: { query } } });
 }

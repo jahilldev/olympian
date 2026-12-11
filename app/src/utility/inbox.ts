@@ -1,4 +1,5 @@
 import type { InboxItem } from '../model';
+import { projectAddress } from './projects';
 
 /** What an item is waiting for, in a line. */
 export function inboxTitle(item: InboxItem): string {
@@ -10,18 +11,32 @@ export function inboxTitle(item: InboxItem): string {
     return `${item.flowName} is ready to start ${item.targetName}`;
   }
 
+  if (item.kind === 'instructions') {
+    return `New instructions are proposed for ${item.projectName}`;
+  }
+
   return `${item.flowName} failed`;
 }
 
-/** Where an item is looked at in full: the chat it stopped in, or the flow it belongs to. */
+/** Where an item is looked at in full: its chat, its project's instructions, or its flow. */
 export function inboxPath(item: InboxItem): string {
-  return item.kind === 'approval' ? `/chat/${item.sessionId}` : `/flows/${item.flowId}`;
+  if (item.kind === 'approval') {
+    return `/chat/${item.sessionId}`;
+  }
+
+  return item.kind === 'instructions'
+    ? projectAddress(item.projectId, 'instructions')
+    : `/flows/${item.flowId}`;
 }
 
 /** What tells one item from another, for a list that is read again as items come and go. */
 export function inboxKey(item: InboxItem): string {
   if (item.kind === 'approval') {
     return `approval:${item.sessionId}`;
+  }
+
+  if (item.kind === 'instructions') {
+    return `instructions:${item.projectId}`;
   }
 
   return item.kind === 'handover'

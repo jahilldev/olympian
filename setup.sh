@@ -105,6 +105,7 @@ else
   cp "${REPO}/hermes/SOUL.md" "${PROFILE_DIR}/SOUL.md"
 fi
 node "${REPO}/scripts/apply-connections.mjs" "${PROFILE_DIR}/config.yaml" "${REPO}/data/connections.json"
+node "${REPO}/scripts/apply-thinking.mjs" "${PROFILE_DIR}/config.yaml" "${REPO}/data/thinking.json"
 for plugin in "${REPO}"/hermes/plugins/*/; do
   rm -rf "${PROFILE_DIR}/plugins/$(basename "${plugin}")"
   cp -r "${plugin%/}" "${PROFILE_DIR}/plugins/$(basename "${plugin}")"
@@ -180,6 +181,8 @@ fi
 # Qwen's template keeps every earlier turn's thinking in the prompt, and Hermes sends it back to
 # a local server, so in a chat that thinks most of the context was old thinking (60% in one).
 # Without it a turn sees its own thinking between tool calls and only the answers before it.
+# This is the default for a caller that does not say; Hermes always says, from the app's
+# "Keep earlier thinking" setting (scripts/apply-thinking.mjs).
 if command -v lemonade >/dev/null; then
   set_llama_flag --no-reasoning-preserve \
     && note "The model no longer rereads the thinking of earlier turns; it applies when the model next loads."
@@ -226,15 +229,15 @@ step "Installing the services"
 mkdir -p "${UNIT_DIR}"
 # The installer asks whether to start the gateway now and at boot; both answers are yes.
 hermes -p "${PROFILE}" gateway install --force < <(yes)
-cat > "${UNIT_DIR}/olympian.service" <<UNIT
-[Unit]
-Description=Olympian
 # A drop-in, not the unit: the installer above writes the unit again each time.
 mkdir -p "${UNIT_DIR}/hermes-gateway-${PROFILE}.service.d"
 cat > "${UNIT_DIR}/hermes-gateway-${PROFILE}.service.d/docker.conf" <<UNIT
 [Service]
 Environment=DOCKER_HOST=${DOCKER_HOST}
 UNIT
+cat > "${UNIT_DIR}/olympian.service" <<UNIT
+[Unit]
+Description=Olympian
 After=network-online.target hermes-gateway-${PROFILE}.service
 Wants=hermes-gateway-${PROFILE}.service
 

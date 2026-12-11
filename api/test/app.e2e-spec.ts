@@ -93,7 +93,19 @@ describe('Olympian API over a stub Hermes', () => {
         '2026-12-05 09:00:02,100 ERROR gateway.run: Model call failed',
       ].join('\n'),
     );
-    await writeFile(join(hermesHome, 'config.yaml'), 'model:\n  default: large-model\n');
+    await writeFile(
+      join(hermesHome, 'config.yaml'),
+      [
+        'model:',
+        '  default: large-model',
+        'providers:',
+        '  custom:',
+        '    extra_body:',
+        '      chat_template_kwargs:',
+        '        preserve_thinking: false',
+        '',
+      ].join('\n'),
+    );
     await writeFile(join(hermesHome, 'hermes-stub'), PLUGIN_STUB);
     await chmod(join(hermesHome, 'hermes-stub'), 0o755);
     process.env.HERMES_COMMAND = join(hermesHome, 'hermes-stub');
@@ -506,6 +518,32 @@ describe('Olympian API over a stub Hermes', () => {
     expect(sessions.find((session: { id: string }) => session.id === 'api_1')).toMatchObject({
       replyMode: 'research',
     });
+  });
+
+  it("keeps whether the model rereads earlier turns' thinking, and refuses while a reply is being written", async () => {
+    const profileConfig = join(process.env.HERMES_HOME!, 'config.yaml');
+
+    await request(baseUrl).get('/api/thinking').expect(200, { keepEarlierThinking: false });
+    await request(baseUrl)
+      .put('/api/thinking')
+      .send({ keepEarlierThinking: true })
+      .expect(200, { keepEarlierThinking: true });
+
+    expect(await readFile(profileConfig, 'utf8')).toContain('        preserve_thinking: true\n');
+    await request(baseUrl).get('/api/thinking').expect(200, { keepEarlierThinking: true });
+    await request(baseUrl).put('/api/thinking').send({ keepEarlierThinking: 'yes' }).expect(400);
+
+    await request(baseUrl)
+      .post('/api/chat/sessions/api_1/messages')
+      .send({ message: 'Still there?' })
+      .expect(202);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await request(baseUrl).put('/api/thinking').send({ keepEarlierThinking: false }).expect(409);
+    await request(baseUrl).post('/api/chat/sessions/api_1/stop').expect(204);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    await request(baseUrl).put('/api/thinking').send({ keepEarlierThinking: false }).expect(200);
+    expect(await readFile(profileConfig, 'utf8')).toContain('        preserve_thinking: false\n');
   });
 
   it('starts making a chat shorter, and refuses while a reply is being written', async () => {
@@ -1079,7 +1117,19 @@ describe('Olympian API over a stub Hermes', () => {
     await writeFile(profileConfig, rewrittenByHermes);
     await request(baseUrl).delete('/api/connections/notes').expect(200, []);
     expect(await readFile(profileConfig, 'utf8')).toBe(
-      'model:\n  default: large-model\n\ngateway:\n  mode: x\n',
+      [
+        'model:',
+        '  default: large-model',
+        'providers:',
+        '  custom:',
+        '    extra_body:',
+        '      chat_template_kwargs:',
+        '        preserve_thinking: false',
+        '',
+        'gateway:',
+        '  mode: x',
+        '',
+      ].join('\n'),
     );
     await request(baseUrl).delete('/api/connections/notes').expect(404);
   });
@@ -1355,6 +1405,73 @@ describe('Olympian API over a stub Hermes', () => {
         'utf8',
       ),
     ).toBe('5 Dec: oak worktops chosen.');
+  });
+
+  it("keeps a chat's proposed instructions from every chat until they are approved", async () => {
+    const address = '/api/projects/reading';
+
+    await request(baseUrl)
+      .post('/api/projects')
+      .send({ name: 'Reading', instructions: 'Be brief.' })
+      .expect(201);
+
+    const chat = await request(baseUrl)
+      .post('/api/chat/sessions')
+      .send({ projectId: 'reading' })
+      .expect(201);
+    const propose = (sessionId: string, instructions: string) =>
+      request(baseUrl)
+        .post('/api/projects/hooks/instructions-proposed')
+        .set({ authorization: `Bearer ${API_KEY}` })
+        .send({ sessionId, instructions });
+    const proposeInChat = (instructions: string) =>
+      propose(chat.body.id as string, instructions).expect(200);
+
+    await request(baseUrl)
+      .post('/api/projects/hooks/instructions-proposed')
+      .send({ sessionId: chat.body.id, instructions: 'Unsigned.' })
+      .expect(403);
+    await propose(chat.body.id as string, 'x'.repeat(8001)).expect(400);
+    expect((await propose('api_no_project', 'Be long.').expect(200)).body).toEqual({
+      projectId: null,
+    });
+    expect((await proposeInChat('Use headings.')).body).toEqual({ projectId: 'reading' });
+    expect((await request(baseUrl).get(address)).body).toMatchObject({
+      instructions: 'Be brief.',
+      proposedInstructions: 'Use headings.',
+    });
+    expect((await request(baseUrl).get('/api/inbox')).body.items).toContainEqual({
+      kind: 'instructions',
+      projectId: 'reading',
+      projectName: 'Reading',
+      detail: 'Use headings.',
+    });
+
+    const declined = await request(baseUrl).patch(address).send({ declineProposal: true });
+
+    expect(declined.body).toMatchObject({
+      instructions: 'Be brief.',
+      proposedInstructions: null,
+    });
+    await proposeInChat('Use headings.');
+    await proposeInChat('Use tables.');
+
+    const olderApproved = await request(baseUrl)
+      .patch(address)
+      .send({ instructions: 'Use headings.' });
+
+    expect(olderApproved.body).toMatchObject({
+      instructions: 'Use headings.',
+      proposedInstructions: 'Use tables.',
+    });
+
+    const approved = await request(baseUrl).patch(address).send({ instructions: 'Use tables.' });
+
+    expect(approved.body).toMatchObject({
+      instructions: 'Use tables.',
+      proposedInstructions: null,
+    });
+    await request(baseUrl).delete(address).expect(204);
   });
 
   it('puts a job in a project, briefs its runs on it, and lets it use what the project may', async () => {

@@ -1691,6 +1691,56 @@
         ]
       }
     },
+    "/api/thinking": {
+      "get": {
+        "operationId": "ThinkingAppController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThinkingSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ThinkingApp"
+        ]
+      },
+      "put": {
+        "operationId": "ThinkingAppController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThinkingSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThinkingSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ThinkingApp"
+        ]
+      }
+    },
     "/api/character": {
       "get": {
         "operationId": "CharacterAppController_read",
@@ -3361,6 +3411,11 @@
           "notes": {
             "type": "string",
             "description": "What the assistant has written down for later chats"
+          },
+          "proposedInstructions": {
+            "description": "What a chat would have the instructions be, until the person approves or declines",
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -3373,7 +3428,8 @@
           "pinned",
           "replyMode",
           "createdAt",
-          "notes"
+          "notes",
+          "proposedInstructions"
         ]
       },
       "ProjectUpdateDto": {
@@ -3410,6 +3466,10 @@
             ],
             "description": "How much thinking a message in one of its chats asks for unless another is chosen; null is the usual amount",
             "nullable": true
+          },
+          "declineProposal": {
+            "type": "boolean",
+            "description": "Turns down the instructions a chat proposed"
           }
         }
       },
@@ -4846,6 +4906,34 @@
                     "kind": {
                       "type": "string",
                       "enum": [
+                        "instructions"
+                      ]
+                    },
+                    "projectId": {
+                      "type": "string"
+                    },
+                    "projectName": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "The start of the instructions proposed"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "projectId",
+                    "projectName",
+                    "detail"
+                  ],
+                  "description": "New instructions a chat proposes for its project"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
                         "failure"
                       ]
                     },
@@ -4982,6 +5070,18 @@
           "name",
           "description",
           "category"
+        ]
+      },
+      "ThinkingSettingsDto": {
+        "type": "object",
+        "properties": {
+          "keepEarlierThinking": {
+            "type": "boolean",
+            "description": "Whether the local model rereads its earlier turns' thinking; off, it sees only their answers"
+          }
+        },
+        "required": [
+          "keepEarlierThinking"
         ]
       },
       "CharacterDto": {

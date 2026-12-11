@@ -15,8 +15,8 @@ export function Inbox({ items, onApproval, onHandover }: InboxProps) {
     <div class="min-h-0 flex-1 overflow-y-auto px-4">
       <div class="mx-auto flex max-w-2xl flex-col gap-4 py-6">
         <p class="text-sm text-muted">
-          What is waiting on you: a reply that wants permission, a flow that wants a go-ahead, and
-          flows whose last run failed.
+          What is waiting on you: a reply that wants permission, a flow that wants a go-ahead, new
+          instructions proposed for a project, and flows whose last run failed.
         </p>
         {items.length === 0 ? (
           <div class="flex flex-col items-center gap-2 rounded-xl border border-line bg-surface px-4 py-10 text-center">

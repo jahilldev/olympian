@@ -127,6 +127,9 @@ export function Project(props: ProjectProps) {
             {activeTab === 'instructions' && (
               <ProjectInstructions
                 instructions={state.instructions}
+                proposal={project.proposedInstructions}
+                onApprove={(proposal) => void state.approveProposal(proposal)}
+                onDecline={() => void state.declineProposal()}
                 unsaved={state.instructionsUnsaved}
                 saving={state.saving}
                 onInstructions={state.setInstructions}

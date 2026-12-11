@@ -13,6 +13,7 @@ interface InboxRowProps {
 const ICONS: Record<InboxItem['kind'], IconName> = {
   approval: 'shield',
   handover: 'flow',
+  instructions: 'folder',
   failure: 'alert',
 };
 
@@ -68,7 +69,7 @@ export function InboxRow({ item, onApproval, onHandover }: InboxRowProps) {
           </>
         )}
         <Link href={inboxPath(item)} class={QUIET_BUTTON}>
-          Open
+          {item.kind === 'instructions' ? 'Review' : 'Open'}
         </Link>
       </div>
     </li>

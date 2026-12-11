@@ -110,6 +110,8 @@ export function useProject(projectId: string) {
     notesUnsaved: project !== null && notes !== project.notes,
     saveName: () => save({ name: name.trim() }),
     saveInstructions: () => save({ instructions: instructions.trim() }),
+    approveProposal: (proposedInstructions: string) => save({ instructions: proposedInstructions }),
+    declineProposal: () => save({ declineProposal: true }),
     toggleApprovesUnasked: () => save({ approvesUnasked: !project?.approvesUnasked }),
     togglePinned: () => save({ pinned: !project?.pinned }),
     chooseReplyMode: (replyMode: ReplyMode | null) => save({ replyMode }),

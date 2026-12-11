@@ -34,6 +34,7 @@ export const projectUpdateSchema = z
     approvesUnasked: projectApprovesUnaskedSchema,
     pinned: projectPinnedSchema,
     replyMode: projectReplyModeSchema,
+    declineProposal: z.boolean().describe('Turns down the instructions a chat proposed'),
   })
   .partial();
 
@@ -45,6 +46,7 @@ export const storedProjectSchema = z.object({
     .optional()
     .describe('The name of its workspace folder; one never renamed has none, and its id is it'),
   instructions: z.string(),
+  proposedInstructions: z.string().nullable().default(null),
   sessionIds: z.array(z.string()),
   workSessionIds: z.array(z.string()).default([]),
   jobIds: z.array(z.string()).default([]),
@@ -59,6 +61,11 @@ export const jobBriefingRequestSchema = z.object({ jobId: z.string().min(1).max(
 export const jobCreatedSchema = z.object({
   jobId: z.string().min(1).max(100),
   sessionId: z.string().max(300).default('').describe('The chat the job was made in'),
+});
+
+export const instructionsProposedSchema = z.object({
+  sessionId: z.string().min(1).max(300).describe('The chat that proposes them'),
+  instructions: projectInstructionsSchema.min(1),
 });
 
 export const storedProjectsSchema = z.array(storedProjectSchema);
@@ -77,4 +84,8 @@ export const projectSchema = z.object({
 
 export const projectDetailSchema = projectSchema.extend({
   notes: z.string().describe('What the assistant has written down for later chats'),
+  proposedInstructions: z
+    .string()
+    .nullable()
+    .describe('What a chat would have the instructions be, until the person approves or declines'),
 });

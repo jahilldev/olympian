@@ -7,6 +7,8 @@ import { FilesService } from '../files/files.service.js';
 import { ProjectsConfig } from './projects.config.js';
 import { PROJECTS_DIRECTORY } from './projects.model.js';
 import type {
+  InstructionsProposal,
+  InstructionsProposedInput,
   Project,
   ProjectCreateInput,
   ProjectDetail,
@@ -22,6 +24,7 @@ import {
   projectInstructions,
   projectNotesFile,
   takenFolderNames,
+  withProposalSettled,
   withSessionMoved,
 } from './projects.utility.js';
 
@@ -54,6 +57,7 @@ export class ProjectsService {
     return {
       ...this.project(storedProject),
       notes: (await this.files.readText(projectNotesFile(projectFolderName(storedProject)))) ?? '',
+      proposedInstructions: storedProject.proposedInstructions,
     };
   }
 
@@ -70,6 +74,7 @@ export class ProjectsService {
         id,
         name: input.name,
         instructions: input.instructions ?? '',
+        proposedInstructions: null,
         sessionIds: [],
         workSessionIds: [],
         jobIds: [],
@@ -91,9 +96,10 @@ export class ProjectsService {
    * @throws NotFoundException when there is no such project.
    */
   async update(id: string, input: ProjectUpdateInput): Promise<ProjectDetail> {
-    const { notes, ...changes } = input;
+    const { notes, declineProposal, ...changes } = input;
     const storedProject = await this.stored(id);
     const storedProjects = await this.read();
+    const proposedInstructions = declineProposal ? null : storedProject.proposedInstructions;
     const folder =
       changes.name === undefined
         ? projectFolderName(storedProject)
@@ -101,7 +107,9 @@ export class ProjectsService {
 
     await this.write(
       storedProjects.map((candidate) =>
-        candidate.id === id ? { ...storedProject, ...changes, folder } : candidate,
+        candidate.id === id
+          ? withProposalSettled({ ...storedProject, ...changes, folder, proposedInstructions })
+          : candidate,
       ),
     );
 
@@ -168,6 +176,36 @@ export class ProjectsService {
           ? { ...storedProject, workSessionIds: [...storedProject.workSessionIds, sessionId] }
           : candidate,
       ),
+    );
+  }
+
+  /**
+   * Keeps new instructions a chat proposes for its project until the person approves them. They
+   * replace any it proposed before; until approved, no chat is told them. Says which project
+   * they are for, or null for a chat that is in none.
+   */
+  async proposeInstructions(input: InstructionsProposedInput): Promise<string | null> {
+    const id = await this.sessionProject(input.sessionId);
+
+    if (id !== null) {
+      await this.write(
+        (await this.read()).map((storedProject) =>
+          storedProject.id === id
+            ? withProposalSettled({ ...storedProject, proposedInstructions: input.instructions })
+            : storedProject,
+        ),
+      );
+    }
+
+    return id;
+  }
+
+  /** Every project's proposed instructions that wait for the person. */
+  async waitingProposals(): Promise<InstructionsProposal[]> {
+    return (await this.read()).flatMap(({ id, name, proposedInstructions }) =>
+      proposedInstructions === null
+        ? []
+        : [{ projectId: id, projectName: name, instructions: proposedInstructions }],
     );
   }
 

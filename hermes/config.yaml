@@ -17,6 +17,14 @@ providers:
   custom:
     request_timeout_seconds: 3600
     stale_timeout_seconds: 1800
+    # Hermes adds extra_body to every request it sends to the address named here. Hermes sends
+    # each earlier turn's thinking back to a local server, and Qwen's template keeps it unless
+    # told otherwise. The value is set from the app (data/thinking.json), by
+    # scripts/apply-thinking.mjs.
+    base_url: '${MODEL_URL}'
+    extra_body:
+      chat_template_kwargs:
+        preserve_thinking: false
 
 # The default 30 seconds is too short for a local model to summarise a long conversation, and
 # the run dies with no reply when compression times out. The summary is written without thinking

@@ -23,6 +23,14 @@ export const inboxItemSchema = z.discriminatedUnion('kind', [
     .describe('A flow that finished and waits for a go-ahead to start the next'),
   z
     .object({
+      kind: z.literal('instructions'),
+      projectId: z.string(),
+      projectName: z.string(),
+      detail: z.string().describe('The start of the instructions proposed'),
+    })
+    .describe('New instructions a chat proposes for its project'),
+  z
+    .object({
       kind: z.literal('failure'),
       flowId: z.string(),
       flowName: z.string(),

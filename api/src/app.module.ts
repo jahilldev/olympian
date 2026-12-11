@@ -22,6 +22,7 @@ import { NotifyModule } from './notify/notify.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { ScheduleModule } from './schedule/schedule.module.js';
 import { SkillsModule } from './skills/skills.module.js';
+import { ThinkingModule } from './thinking/thinking.module.js';
 import { VoiceModule } from './voice/voice.module.js';
 
 @Module({
@@ -46,6 +47,7 @@ import { VoiceModule } from './voice/voice.module.js';
     MemoryModule,
     ModelModule,
     SkillsModule,
+    ThinkingModule,
     CharacterModule,
     ConnectionsModule,
     VoiceModule,

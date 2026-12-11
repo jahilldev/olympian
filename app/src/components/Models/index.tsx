@@ -2,6 +2,7 @@ import { CLOUD_MODELS_LABEL, LOCAL_MODELS_LABEL, type ModelChoice } from '../../
 import { cloudChoices, cloudPriceLine, modelState } from '../../utility/model';
 import { BackLink } from '../BackLink';
 import { CloudModels } from './CloudModels';
+import { EarlierThinking } from './EarlierThinking';
 import { ModelRow } from './ModelRow';
 
 interface ModelsProps {
@@ -66,6 +67,7 @@ export function Models({ choice, onChanged }: ModelsProps) {
             </ul>
           </section>
         </div>
+        <EarlierThinking />
         {overview && <CloudModels cloud={overview.cloud} onChanged={onChanged} />}
       </div>
     </div>

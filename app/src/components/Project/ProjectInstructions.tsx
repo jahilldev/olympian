@@ -1,19 +1,32 @@
 import { PROJECT_INSTRUCTIONS_MAX_LENGTH } from '../../model';
+import { InstructionsProposal } from './InstructionsProposal';
 
 interface ProjectInstructionsProps {
   instructions: string;
+  /** What a chat would have them be, when one waits to be approved. */
+  proposal: string | null;
   unsaved: boolean;
   saving: boolean;
   onInstructions: (instructions: string) => void;
   onSave: () => void;
+  onApprove: (proposal: string) => void;
+  onDecline: () => void;
 }
 
 /** What everything that works in the project is told. */
 export function ProjectInstructions(props: ProjectInstructionsProps) {
-  const { instructions, unsaved, saving } = props;
+  const { instructions, proposal, unsaved, saving } = props;
 
   return (
     <div class="flex flex-col gap-3">
+      {proposal && (
+        <InstructionsProposal
+          proposal={proposal}
+          saving={saving}
+          onApprove={() => props.onApprove(proposal)}
+          onDecline={props.onDecline}
+        />
+      )}
       <p class="text-sm text-muted">
         What every chat, flow and scheduled task in this project is told: what it is for, what to
         assume, how you want the work done. A change applies from the next message.

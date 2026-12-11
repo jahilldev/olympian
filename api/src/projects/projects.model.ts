@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import type {
+  instructionsProposedSchema,
   projectCreateSchema,
   projectDetailSchema,
   projectSchema,
@@ -10,6 +11,8 @@ import type {
 export type ProjectCreateInput = z.infer<typeof projectCreateSchema>;
 
 export type ProjectUpdateInput = z.infer<typeof projectUpdateSchema>;
+
+export type InstructionsProposedInput = z.infer<typeof instructionsProposedSchema>;
 
 export type StoredProject = z.infer<typeof storedProjectSchema>;
 
@@ -37,6 +40,13 @@ export interface JobBriefing {
 /** Where a job the assistant made in a chat was put: the chat's project, or none. */
 export interface JobPlace {
   projectId: string | null;
+}
+
+/** Instructions a chat has proposed for its project, waiting for the person to approve them. */
+export interface InstructionsProposal {
+  projectId: string;
+  projectName: string;
+  instructions: string;
 }
 
 export const PROJECTS_FILE = 'projects.json';
