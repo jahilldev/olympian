@@ -1,13 +1,15 @@
 import { Link } from 'wouter-preact';
-import type { FilePreview as Preview } from '../../model';
+import type { BrowsePlace, FilePreview as Preview } from '../../model';
 import { fileUrl } from '../../service';
-import { codeLanguage, tableDelimiter } from '../../utility/files';
+import { codeLanguage, linkedAddress, tableDelimiter } from '../../utility/files';
 import { Icon } from '../Icon';
 import { Markdown } from '../Markdown';
 import { CodeView } from './CodeView';
 import { TableView } from './TableView';
 
 interface FilePreviewProps {
+  /** The browser the file is shown in, where the files its links name open too. */
+  place: BrowsePlace;
   filePath: string;
   /** Null while the file loads. */
   preview: Preview | null;
@@ -16,7 +18,7 @@ interface FilePreviewProps {
   onDelete: () => void;
 }
 
-export function FilePreview({ filePath, preview, sessionId, onDelete }: FilePreviewProps) {
+export function FilePreview({ place, filePath, preview, sessionId, onDelete }: FilePreviewProps) {
   return (
     <div class="flex flex-col gap-3">
       <div class="flex items-center gap-2">
@@ -54,7 +56,11 @@ export function FilePreview({ filePath, preview, sessionId, onDelete }: FilePrev
       )}
       {preview?.kind === 'markdown' && (
         <div class="rounded-xl border border-line bg-surface px-4 py-3">
-          <Markdown text={preview.text} />
+          <Markdown
+            key={filePath}
+            text={preview.text}
+            linkAddress={(href) => linkedAddress(place, filePath, href)}
+          />
         </div>
       )}
       {preview?.kind === 'text' && (

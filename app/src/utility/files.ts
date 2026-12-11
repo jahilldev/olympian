@@ -1,8 +1,10 @@
 import {
   CODE_LANGUAGES,
   IMAGE_FILE_TYPES,
+  OUTSIDE_LINK_PATTERN,
   TABLE_FILE_DELIMITERS,
   TEXT_FILE_EXTENSIONS,
+  WORKSPACE_PLACE,
   type BrowsePlace,
   type BrowseTarget,
   type PreviewKind,
@@ -57,6 +59,70 @@ export function browseAddress(place: BrowsePlace, target: BrowseTarget): string 
   return target.folder === place.rootPath
     ? place.pagePath
     : `${place.pagePath}?path=${encodeURIComponent(target.folder)}`;
+}
+
+/**
+ * The workspace file or folder a document's link names, or null for a link out of the workspace.
+ * A path is read from the document's folder, as Markdown means it, unless it starts with the
+ * document's own top folder: the assistant writes paths from the workspace root, since that is
+ * where it works. A path ending in `/` names a folder.
+ */
+export function linkedTarget(documentPath: string, href: string): BrowseTarget | null {
+  if (!href || href.startsWith('//') || OUTSIDE_LINK_PATTERN.test(href)) {
+    return null;
+  }
+
+  const linkPath = safeDecode(href.split(/[?#]/)[0]);
+  const topFolder = documentPath.includes('/') ? documentPath.split('/')[0] : '';
+  const fromRoot = topFolder !== '' && linkPath.startsWith(`${topFolder}/`);
+  const segments = fromRoot ? [] : parentPath(documentPath).split('/').filter(Boolean);
+
+  for (const segment of linkPath.split('/')) {
+    if (segment === '..') {
+      if (!segments.length) {
+        return null;
+      }
+
+      segments.pop();
+    } else if (segment && segment !== '.') {
+      segments.push(segment);
+    }
+  }
+
+  const path = segments.join('/');
+
+  return linkPath.endsWith('/') || !path ? { folder: path } : { file: path };
+}
+
+/**
+ * The address that opens what a document's link names: in the browser the document is shown in
+ * when it lies inside that browser's root, otherwise on the Files page. Null for a link out of the
+ * workspace, which opens as a web page.
+ */
+export function linkedAddress(
+  place: BrowsePlace,
+  documentPath: string,
+  href: string,
+): string | null {
+  const target = linkedTarget(documentPath, href);
+
+  if (!target) {
+    return null;
+  }
+
+  const targetPath = 'file' in target ? target.file : target.folder;
+  const insideRoot =
+    !place.rootPath || targetPath === place.rootPath || targetPath.startsWith(`${place.rootPath}/`);
+
+  return browseAddress(insideRoot ? place : WORKSPACE_PLACE, target);
+}
+
+function safeDecode(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
 }
 
 /** The language a file is coloured as, or null for one shown as plain text. */

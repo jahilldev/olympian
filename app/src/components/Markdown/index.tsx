@@ -1,3 +1,4 @@
+import { useLocation } from 'wouter-preact';
 import { useMarkdownBlocks } from '../../hooks/use-markdown-blocks';
 import { useSmoothText } from '../../hooks/use-smooth-text';
 
@@ -5,10 +6,16 @@ interface MarkdownProps {
   text: string;
   /** Whether the text is still being written, so it is shown flowing in, not in bursts. */
   flowing?: boolean;
+  /**
+   * Where a link opens in the app, or null for one that opens as a web page in a new tab. Read
+   * once per block as it is drawn, so a new function needs a new `key`.
+   */
+  linkAddress?: (href: string) => string | null;
 }
 
-export function Markdown({ text, flowing = false }: MarkdownProps) {
-  const container = useMarkdownBlocks<HTMLDivElement>(useSmoothText(text, flowing));
+export function Markdown({ text, flowing = false, linkAddress }: MarkdownProps) {
+  const [, navigate] = useLocation();
+  const container = useMarkdownBlocks<HTMLDivElement>(useSmoothText(text, flowing), linkAddress);
 
   return (
     <div
@@ -21,6 +28,20 @@ export function Markdown({ text, flowing = false }: MarkdownProps) {
         }
       }}
       onClick={(event) => {
+        const anchor = event.target instanceof Element ? event.target.closest('a') : null;
+        const plainClick =
+          event.button === 0 &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.shiftKey &&
+          !event.altKey;
+
+        if (anchor && !anchor.hasAttribute('target') && plainClick) {
+          event.preventDefault();
+          navigate(anchor.getAttribute('href') ?? '');
+          return;
+        }
+
         if (event.target instanceof HTMLImageElement && !event.target.closest('a')) {
           window.open(event.target.src, '_blank', 'noopener');
         }

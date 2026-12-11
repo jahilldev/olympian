@@ -753,6 +753,9 @@ export const APPROVAL_LABELS: Record<ApprovalChoice, string> = {
 /** The Files page, which looks through the whole workspace. */
 export const WORKSPACE_PLACE: BrowsePlace = { pagePath: '/files', rootPath: '' };
 
+/** A link that leaves the workspace: one with a scheme (`https:`, `mailto:`), from the site root, or to a place in the page. */
+export const OUTSIDE_LINK_PATTERN = /^(?:[a-z][a-z\d+.-]*:|\/|#)/i;
+
 /** A reply's answer as it is drawn: its words, and each picture it saved, where the answer put it. */
 export type ReplyPart = { kind: 'text'; text: string } | { kind: 'image'; path: string };
 

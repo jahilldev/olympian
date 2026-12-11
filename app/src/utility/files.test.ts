@@ -4,6 +4,8 @@ import {
   codeLanguage,
   fileSize,
   lineNumbers,
+  linkedAddress,
+  linkedTarget,
   parentPath,
   pathCrumbs,
   previewKind,
@@ -79,6 +81,58 @@ describe('a browser that starts below the workspace', () => {
       '/project/kitchen/files?file=projects%2Fkitchen%2Fcost.csv',
     );
     expect(browseAddress({ pagePath: '/files', rootPath: '' }, { folder: '' })).toBe('/files');
+  });
+});
+
+describe("a document's links", () => {
+  const document = 'projects/reading/index.md';
+  const place = { pagePath: '/project/reading/files', rootPath: 'projects/reading' };
+
+  it('reads a path from the workspace root when it starts with the document’s top folder', () => {
+    expect(linkedTarget(document, 'projects/reading/theories/01-cats.md')).toEqual({
+      file: 'projects/reading/theories/01-cats.md',
+    });
+    expect(linkedTarget(document, 'projects/reading/theories/')).toEqual({
+      folder: 'projects/reading/theories',
+    });
+  });
+
+  it('reads any other path from the document’s folder', () => {
+    expect(linkedTarget(document, 'theories/01-cats.md')).toEqual({
+      file: 'projects/reading/theories/01-cats.md',
+    });
+    expect(linkedTarget(document, './NOTES.md#sources')).toEqual({
+      file: 'projects/reading/NOTES.md',
+    });
+    expect(linkedTarget(document, '../other/My%20notes.md')).toEqual({
+      file: 'projects/other/My notes.md',
+    });
+    expect(linkedTarget('notes.md', 'week.md')).toEqual({ file: 'week.md' });
+  });
+
+  it('leaves links out of the workspace, and above it, to open as web pages', () => {
+    for (const href of [
+      'https://en.wikipedia.org/x',
+      'mailto:a@b.c',
+      '/files',
+      '#top',
+      '//cdn.x/y',
+      '',
+    ]) {
+      expect(linkedTarget(document, href)).toBeNull();
+    }
+
+    expect(linkedTarget(document, '../../../etc/passwd')).toBeNull();
+  });
+
+  it('opens a file in the same browser, or on the Files page when it lies outside the project', () => {
+    expect(linkedAddress(place, document, 'theories/01-cats.md')).toBe(
+      '/project/reading/files?file=projects%2Freading%2Ftheories%2F01-cats.md',
+    );
+    expect(linkedAddress(place, document, '../other/a.md')).toBe(
+      '/files?file=projects%2Fother%2Fa.md',
+    );
+    expect(linkedAddress(place, document, 'https://example.com')).toBeNull();
   });
 });
 

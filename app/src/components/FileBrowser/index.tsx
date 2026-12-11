@@ -67,6 +67,7 @@ export function FileBrowser({ place, rootLabel, emptyText }: FileBrowserProps) {
       {error && <p class="text-sm text-danger">{error}</p>}
       {openFilePath && (
         <FilePreview
+          place={place}
           filePath={openFilePath}
           preview={preview}
           sessionId={
