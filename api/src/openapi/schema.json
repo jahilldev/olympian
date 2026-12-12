@@ -1260,6 +1260,68 @@
         ]
       }
     },
+    "/api/images/web": {
+      "get": {
+        "operationId": "ImagesAppController_web",
+        "parameters": [
+          {
+            "name": "url",
+            "required": true,
+            "in": "query",
+            "description": "The address of a picture on the web",
+            "schema": {
+              "maxLength": 4000,
+              "format": "uri",
+              "type": "string"
+            }
+          },
+          {
+            "name": "folder",
+            "required": false,
+            "in": "query",
+            "description": "The project folder to keep it in; empty keeps it at the workspace's root",
+            "schema": {
+              "maxLength": 1000,
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The kept copy of a picture on the web"
+          }
+        },
+        "tags": [
+          "ImagesApp"
+        ]
+      }
+    },
+    "/api/images/file": {
+      "get": {
+        "operationId": "ImagesAppController_file",
+        "parameters": [
+          {
+            "name": "path",
+            "required": true,
+            "in": "query",
+            "description": "A picture inside the workspace",
+            "schema": {
+              "maxLength": 1000,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A picture in the workspace"
+          }
+        },
+        "tags": [
+          "ImagesApp"
+        ]
+      }
+    },
     "/api/flows": {
       "get": {
         "operationId": "FlowsAppController_list",

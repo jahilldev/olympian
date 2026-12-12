@@ -13,6 +13,7 @@ import type {
   ProjectCreateInput,
   ProjectDetail,
   ProjectUpdateInput,
+  ProjectsDirectory,
   StoredProject,
 } from './projects.model.js';
 import { storedProjectsSchema } from './projects.schema.js';
@@ -61,11 +62,11 @@ export class ProjectsService {
     };
   }
 
-  /** Makes a project and its folder. A folder a deleted project of the same name left is taken up again. */
+  /** Makes a project and its folder, a new one: a name something in the projects folder has is numbered. */
   async create(input: ProjectCreateInput): Promise<ProjectDetail> {
     const storedProjects = await this.read();
-    const links = await this.files.links(PROJECTS_DIRECTORY);
-    const id = projectId(input.name, takenFolderNames(storedProjects, links));
+    const projectsDirectory = await this.projectsDirectory();
+    const id = projectId(input.name, takenFolderNames(storedProjects, projectsDirectory, null));
 
     await this.files.makeDirectory(projectFolder(id));
     await this.write([
@@ -121,14 +122,16 @@ export class ProjectsService {
   }
 
   /**
-   * Ends a project. Its chats become ordinary chats and its folder stays in the workspace:
-   * nothing the user or the assistant made is deleted.
+   * Ends a project and deletes its folder, with everything in it and the links earlier renames
+   * left to it. Its chats become ordinary chats, and its tasks and watches carry on outside it.
    *
    * @throws NotFoundException when there is no such project.
    */
   async remove(id: string): Promise<void> {
-    await this.stored(id);
-    await this.write((await this.read()).filter((storedProject) => storedProject.id !== id));
+    const storedProject = await this.stored(id);
+
+    await this.write((await this.read()).filter((candidate) => candidate.id !== id));
+    await this.files.removeDirectory(projectFolder(projectFolderName(storedProject)));
   }
 
   /** @throws NotFoundException when there is no such project. */
@@ -358,21 +361,33 @@ export class ProjectsService {
   ): Promise<string> {
     const folderName = projectFolderName(storedProject);
     const otherProjects = storedProjects.filter((candidate) => candidate.id !== storedProject.id);
-    const links = await this.files.links(PROJECTS_DIRECTORY);
-    const renamedFolderName = projectId(name, takenFolderNames(otherProjects, links));
+    const projectsDirectory = await this.projectsDirectory();
+    const renamedFolderName = projectId(
+      name,
+      takenFolderNames(otherProjects, projectsDirectory, folderName),
+    );
 
     if (renamedFolderName === folderName) {
       return folderName;
     }
 
-    // Something no project owns can hold the name, such as the folder of a project that was
-    // ended: the project is renamed all the same, and its folder keeps the name it had.
+    // Only something made in the moment since the folder was read can hold the name now: the
+    // project is renamed all the same, and its folder keeps the name it had.
     return this.files
       .renameDirectory(projectFolder(folderName), projectFolder(renamedFolderName))
       .then(
         () => renamedFolderName,
         () => folderName,
       );
+  }
+
+  private async projectsDirectory(): Promise<ProjectsDirectory> {
+    const listing = await this.files.list(PROJECTS_DIRECTORY).catch(() => null);
+
+    return {
+      entryNames: (listing?.entries ?? []).map((entry) => entry.name),
+      links: await this.files.links(PROJECTS_DIRECTORY),
+    };
   }
 
   /** Fires whenever a project is made, changed or ended, or a chat joins or leaves one. */

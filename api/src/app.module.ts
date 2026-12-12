@@ -15,6 +15,7 @@ import { FilesModule } from './files/files.module.js';
 import { FlowsModule } from './flows/flows.module.js';
 import { HealthModule } from './health/health.module.js';
 import { HermesModule } from './hermes/hermes.module.js';
+import { ImagesModule } from './images/images.module.js';
 import { InboxModule } from './inbox/inbox.module.js';
 import { MemoryModule } from './memory/memory.module.js';
 import { ModelModule } from './model/model.module.js';
@@ -41,6 +42,7 @@ import { VoiceModule } from './voice/voice.module.js';
     FlowsModule,
     HealthModule,
     FilesModule,
+    ImagesModule,
     ProjectsModule,
     ActivityModule,
     InboxModule,

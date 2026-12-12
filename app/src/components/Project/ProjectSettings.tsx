@@ -77,8 +77,8 @@ export function ProjectSettings(props: ProjectSettingsProps) {
       </div>
       <div class="flex flex-col gap-3 border-t border-line pt-5">
         <p class="text-sm text-muted">
-          Deleting the project keeps everything in it: its chats become ordinary chats, its tasks
-          and watches carry on outside it, and its folder stays in the workspace.
+          Deleting the project deletes its folder and every file in it. Its chats become ordinary
+          chats, and its tasks and watches carry on outside it.
         </p>
         {confirmingDelete ? (
           <div class="flex items-center gap-3">

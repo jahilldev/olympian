@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef } from 'preact/hooks';
 import { useChatApproval } from '../../hooks/use-chat-approval';
 import { useConversation } from '../../hooks/use-conversation';
+import { useInstructionsProposal } from '../../hooks/use-instructions-proposal';
 import { useCopied } from '../../hooks/use-copied';
+import { PictureFolderContext } from '../../hooks/use-picture-folder';
 import { useReadAloud } from '../../hooks/use-read-aloud';
 import { useChatMode } from '../../hooks/use-chat-mode';
 import { useStickToBottom } from '../../hooks/use-stick-to-bottom';
@@ -10,6 +12,7 @@ import type {
   Location,
   Message,
   ModelChoice,
+  ProposingProject,
   ReplyMode,
   SharedOpening,
   Voice,
@@ -28,6 +31,7 @@ import { DraftBubble } from '../DraftBubble';
 import { MessageBubble } from '../MessageBubble';
 import { ReplyBubble } from '../ReplyBubble';
 import { Welcome } from '../Welcome';
+import { ProposalCard } from './ProposalCard';
 import { WatchedRunNote } from './WatchedRunNote';
 
 interface ConversationProps {
@@ -52,6 +56,10 @@ interface ConversationProps {
   /** Whether this chat approves what the assistant asks to do by itself. */
   approvesUnasked: boolean;
   onApprovesUnasked: (sessionId: string, approvesUnasked: boolean) => void;
+  /** The chat's project folder, where the pictures it shows are kept; '' for a chat in none. */
+  pictureFolder: string;
+  /** The chat's project while instructions proposed for it wait for approval; null otherwise. */
+  proposingProject: ProposingProject | null;
   /** The scheduled job whose run this session is; null for a chat. A run is read, not written to. */
   watchedRun: WatchedRun | null;
   voice: Voice;
@@ -93,6 +101,10 @@ export function Conversation(props: ConversationProps) {
   });
   const { messages, draft, steers, sentImages, loading, error, running, send, steer, stop } =
     conversation;
+  const instructionsProposal = useInstructionsProposal({
+    projectId: props.proposingProject?.id ?? null,
+    opening: props.proposingProject?.opening ?? null,
+  });
   const { copiedId, copy } = useCopied();
   const readAloud = useReadAloud(voice.speech);
   const stick = useStickToBottom<HTMLDivElement>();
@@ -159,103 +171,115 @@ export function Conversation(props: ConversationProps) {
   }, [sessionId, messages, steers.length, stick, empty]);
 
   return (
-    <div class="flex min-h-0 flex-1 flex-col">
-      <div
-        ref={stick.scroller}
-        class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4"
-        onScroll={stick.onScroll}
-      >
-        {empty ? (
-          <Welcome
-            projectName={props.openingProject?.name ?? null}
-            onPick={(prompt) => void send({ text: prompt, images: [], files: [], mode: null })}
-          />
-        ) : (
-          <div ref={stick.content} class="mx-auto flex max-w-3xl flex-col gap-7 py-6">
-            {turns.map((turn) =>
-              turn.kind === 'user' ? (
-                <MessageBubble
-                  key={turn.message.id}
-                  message={turn.message}
-                  imageUrls={imageUrls(turn.message)}
-                  onEdit={
-                    !running && !props.watchedRun && isStored(turn.message)
-                      ? () => void conversation.startEdit(turn.message)
-                      : undefined
-                  }
-                />
-              ) : (
-                <ReplyBubble
-                  key={turn.answer.id}
-                  reply={turn}
-                  copied={copiedId === turn.answer.id}
-                  speaking={readAloud.speakingId === turn.answer.id}
-                  onCopy={() => void copy(turn.answer.id, turn.answer.content)}
-                  onReadAloud={
-                    readAloud.supported
-                      ? () => readAloud.toggle(turn.answer.id, turn.answer.content)
-                      : undefined
-                  }
-                  onRetry={
-                    !running && !props.watchedRun && isStored(turn.answer)
-                      ? () => void conversation.retry(turn.answer)
-                      : undefined
-                  }
-                />
-              ),
-            )}
-            {shownDraft && (
-              <DraftBubble
-                draft={shownDraft}
-                waitingLabel={props.compacting ? MAKING_ROOM_LABEL : waitingLabel}
-                otherChatsRunning={props.otherChatsRunning}
-                onAnswer={(choice) => void conversation.answer(choice)}
-              />
-            )}
-            {steers.map((note, index) => (
-              <div key={index} class="flex flex-col items-end gap-1">
-                <div class="max-w-[85%] rounded-2xl rounded-br-md border border-dashed border-line px-4 py-2 text-sm leading-relaxed whitespace-pre-wrap">
-                  {note}
-                </div>
-                <p class="text-xs text-muted">Added while working</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-      <div class="pb-safe px-3">
-        <div class="mx-auto max-w-3xl pb-3">
-          {error && <p class="px-2 pb-2 text-sm text-danger">{error}</p>}
-          {props.watchedRun ? (
-            <WatchedRunNote run={props.watchedRun} />
-          ) : (
-            <Composer
-              running={running}
-              context={contextUse(conversation.messages, {
-                limitTokens: props.contextLimit,
-                compacting: props.compacting,
-                estimatedTokens: props.estimatedContextTokens,
-                running,
-              })}
-              onCompact={(thorough) => sessionId && void compactSession(sessionId, thorough)}
-              approvesUnasked={approval.approvesUnasked}
-              onToggleApprovesUnasked={approval.toggle}
-              opening={opening}
-              onOpeningTaken={onOpeningTaken}
-              editing={conversation.editing}
-              onCancelEdit={conversation.cancelEdit}
-              modelChoice={modelChoice}
-              mode={chatMode.mode}
-              defaultMode={props.defaultMode}
-              onPickMode={chatMode.pick}
-              transcribeOnServer={voice.transcription}
-              onSend={send}
-              onSteer={steer}
-              onStop={stop}
+    <PictureFolderContext.Provider value={props.pictureFolder}>
+      <div class="flex min-h-0 flex-1 flex-col">
+        <div
+          ref={stick.scroller}
+          class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4"
+          onScroll={stick.onScroll}
+        >
+          {empty ? (
+            <Welcome
+              projectName={props.openingProject?.name ?? null}
+              onPick={(prompt) => void send({ text: prompt, images: [], files: [], mode: null })}
             />
+          ) : (
+            <div ref={stick.content} class="mx-auto flex max-w-3xl flex-col gap-7 py-6">
+              {turns.map((turn) =>
+                turn.kind === 'user' ? (
+                  <MessageBubble
+                    key={turn.message.id}
+                    message={turn.message}
+                    imageUrls={imageUrls(turn.message)}
+                    onEdit={
+                      !running && !props.watchedRun && isStored(turn.message)
+                        ? () => void conversation.startEdit(turn.message)
+                        : undefined
+                    }
+                  />
+                ) : (
+                  <ReplyBubble
+                    key={turn.answer.id}
+                    reply={turn}
+                    copied={copiedId === turn.answer.id}
+                    speaking={readAloud.speakingId === turn.answer.id}
+                    onCopy={() => void copy(turn.answer.id, turn.answer.content)}
+                    onReadAloud={
+                      readAloud.supported
+                        ? () => readAloud.toggle(turn.answer.id, turn.answer.content)
+                        : undefined
+                    }
+                    onRetry={
+                      !running && !props.watchedRun && isStored(turn.answer)
+                        ? () => void conversation.retry(turn.answer)
+                        : undefined
+                    }
+                  />
+                ),
+              )}
+              {shownDraft && (
+                <DraftBubble
+                  draft={shownDraft}
+                  waitingLabel={props.compacting ? MAKING_ROOM_LABEL : waitingLabel}
+                  otherChatsRunning={props.otherChatsRunning}
+                  onAnswer={(choice) => void conversation.answer(choice)}
+                />
+              )}
+              {!running && props.proposingProject && instructionsProposal.proposal !== null && (
+                <ProposalCard
+                  projectName={props.proposingProject.name}
+                  proposal={instructionsProposal.proposal}
+                  saving={instructionsProposal.saving}
+                  error={instructionsProposal.error}
+                  onApprove={instructionsProposal.approve}
+                  onDecline={instructionsProposal.decline}
+                />
+              )}
+              {steers.map((note, index) => (
+                <div key={index} class="flex flex-col items-end gap-1">
+                  <div class="max-w-[85%] rounded-2xl rounded-br-md border border-dashed border-line px-4 py-2 text-sm leading-relaxed whitespace-pre-wrap">
+                    {note}
+                  </div>
+                  <p class="text-xs text-muted">Added while working</p>
+                </div>
+              ))}
+            </div>
           )}
         </div>
+        <div class="pb-safe px-3">
+          <div class="mx-auto max-w-3xl pb-3">
+            {error && <p class="px-2 pb-2 text-sm text-danger">{error}</p>}
+            {props.watchedRun ? (
+              <WatchedRunNote run={props.watchedRun} />
+            ) : (
+              <Composer
+                running={running}
+                context={contextUse(conversation.messages, {
+                  limitTokens: props.contextLimit,
+                  compacting: props.compacting,
+                  estimatedTokens: props.estimatedContextTokens,
+                  running,
+                })}
+                onCompact={(thorough) => sessionId && void compactSession(sessionId, thorough)}
+                approvesUnasked={approval.approvesUnasked}
+                onToggleApprovesUnasked={approval.toggle}
+                opening={opening}
+                onOpeningTaken={onOpeningTaken}
+                editing={conversation.editing}
+                onCancelEdit={conversation.cancelEdit}
+                modelChoice={modelChoice}
+                mode={chatMode.mode}
+                defaultMode={props.defaultMode}
+                onPickMode={chatMode.pick}
+                transcribeOnServer={voice.transcription}
+                onSend={send}
+                onSteer={steer}
+                onStop={stop}
+              />
+            )}
+          </div>
+        </div>
       </div>
-    </div>
+    </PictureFolderContext.Provider>
   );
 }

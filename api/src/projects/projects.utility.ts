@@ -7,6 +7,7 @@ import {
   PROJECT_NOTES_FILE,
   PROJECT_NOTES_TURN_LIMIT,
   type ProjectBriefing,
+  type ProjectsDirectory,
 } from './projects.model.js';
 
 /**
@@ -55,20 +56,29 @@ export function projectNotesFile(folderName: string): string {
 
 /**
  * The folder names a project being made or renamed cannot take: every other project's id and
- * folder, and every link an earlier rename left that leads to another project's folder. A link
- * to its own folder is free, which is how a project gets a name back that it once had, and so is
- * a link to a folder no project has, which a new project takes up as it would the folder.
+ * folder, and everything already in the projects folder that is not the project's own, so a
+ * project never takes up a folder another left behind. Its own folder is free, and so is a link
+ * that leads to it, which is how a project gets back a name it once had.
  */
 export function takenFolderNames(
   otherProjects: StoredProject[],
-  links: Record<string, string>,
+  projectsDirectory: ProjectsDirectory,
+  ownFolderName: string | null,
 ): string[] {
-  const otherFolderNames = otherProjects.map(projectFolderName);
+  const ownNames = Object.keys(projectsDirectory.links).filter(
+    (linkName) => projectsDirectory.links[linkName] === ownFolderName,
+  );
+  const existingNames = [
+    ...projectsDirectory.entryNames,
+    ...Object.keys(projectsDirectory.links),
+  ].filter((name) => name !== ownFolderName && !ownNames.includes(name));
 
   return [
-    ...otherProjects.map((storedProject) => storedProject.id),
-    ...otherFolderNames,
-    ...Object.keys(links).filter((linkName) => otherFolderNames.includes(links[linkName])),
+    ...new Set([
+      ...otherProjects.map((storedProject) => storedProject.id),
+      ...otherProjects.map(projectFolderName),
+      ...existingNames,
+    ]),
   ];
 }
 

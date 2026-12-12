@@ -13,6 +13,7 @@ import { dirname, extname, join } from 'node:path';
 import { ActivityService } from '../activity/activity.service.js';
 import { parseSchema } from '../common/schema.utility.js';
 import { FilesService } from '../files/files.service.js';
+import { ImagesService } from '../images/images.service.js';
 import { isInside } from '../files/files.utility.js';
 import { HermesConfig } from '../hermes/hermes.config.js';
 import { EMPTY, Observable, ReplaySubject, Subject, finalize, interval, map, merge } from 'rxjs';
@@ -123,6 +124,7 @@ export class ChatService {
     private readonly usage: UsageService,
     private readonly projects: ProjectsService,
     private readonly files: FilesService,
+    private readonly images: ImagesService,
     private readonly schedule: ScheduleService,
     private readonly hermesConfig: HermesConfig,
   ) {}
@@ -687,10 +689,17 @@ export class ChatService {
       this.sharesModel(sessionId),
     ]);
 
-    await this.files.recordOrigin(
-      sessionId,
-      await this.files.mentioned(latestReplyFiles(messages).join('\n')),
-    );
+    const writtenPaths = await this.files.mentioned(latestReplyFiles(messages).join('\n'));
+
+    await this.files.recordOrigin(sessionId, writtenPaths);
+    // Not awaited: the reply is finished, and its files' pictures are kept in the background.
+    for (const path of writtenPaths) {
+      this.images
+        .keepFileImages(path)
+        .catch((error: Error) =>
+          this.logger.warn(`Kept no pictures for ${path}: ${error.message}`),
+        );
+    }
 
     const answer = messages.findLast((message) => message.role === 'assistant');
 

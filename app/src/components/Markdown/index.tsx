@@ -1,6 +1,9 @@
 import { useLocation } from 'wouter-preact';
+import type { PicturePlace } from '../../model';
 import { useMarkdownBlocks } from '../../hooks/use-markdown-blocks';
+import { usePictureFolder } from '../../hooks/use-picture-folder';
 import { useSmoothText } from '../../hooks/use-smooth-text';
+import { layOutGallery, startPlayer } from '../../utility/markdown';
 
 interface MarkdownProps {
   text: string;
@@ -11,11 +14,18 @@ interface MarkdownProps {
    * once per block as it is drawn, so a new function needs a new `key`.
    */
   linkAddress?: (href: string) => string | null;
+  /** Where its pictures are kept; the chat's folder, read from no document, when absent. */
+  picturePlace?: PicturePlace;
 }
 
-export function Markdown({ text, flowing = false, linkAddress }: MarkdownProps) {
+export function Markdown({ text, flowing = false, linkAddress, picturePlace }: MarkdownProps) {
+  const chatPictureFolder = usePictureFolder();
   const [, navigate] = useLocation();
-  const container = useMarkdownBlocks<HTMLDivElement>(useSmoothText(text, flowing), linkAddress);
+  const container = useMarkdownBlocks<HTMLDivElement>(
+    useSmoothText(text, flowing),
+    linkAddress,
+    picturePlace ?? { folder: chatPictureFolder, documentPath: null },
+  );
 
   return (
     <div
@@ -25,9 +35,33 @@ export function Markdown({ text, flowing = false, linkAddress }: MarkdownProps) 
       onErrorCapture={(event) => {
         if (event.target instanceof HTMLImageElement) {
           event.target.hidden = true;
+
+          const gallery = event.target.closest<HTMLElement>('.gallery');
+
+          if (gallery) {
+            layOutGallery(gallery);
+          }
         }
       }}
       onClick={(event) => {
+        const play =
+          event.target instanceof Element
+            ? event.target.closest<HTMLElement>('[data-player]')
+            : null;
+
+        if (play) {
+          startPlayer(play);
+          return;
+        }
+
+        const more = event.target instanceof Element ? event.target.closest('.gallery-more') : null;
+
+        if (more) {
+          more.parentElement?.classList.add('open');
+          more.remove();
+          return;
+        }
+
         const anchor = event.target instanceof Element ? event.target.closest('a') : null;
         const plainClick =
           event.button === 0 &&

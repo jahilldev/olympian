@@ -54,6 +54,10 @@ In the app you can:
   a scheduled run wrote straight from that reply, and the chat that wrote a file from the
   file; scripts open with their lines numbered and
   coloured, tables as tables, and PDFs and images in the page
+- read replies and files with pictures in even collages and YouTube, Vimeo and video files
+  that play in the page; a picture from the web is kept once as a small copy in its project's
+  `images` folder (or `images/` at the workspace root), so it loads fast and outlives its page,
+  and a Markdown file a project's chat writes is pointed at those copies
 - see which model is loaded and choose the one that answers
 - see how many tokens each day and each chat has used, and under each reply how fast it was
   written, how many tokens it took and how long

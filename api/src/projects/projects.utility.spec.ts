@@ -140,15 +140,29 @@ describe("a project folder's name", () => {
   });
 
   it("cannot be another project's id or folder, or a link that leads to one", () => {
-    expect(takenFolderNames([stored('garden', 'allotment')], { shed: 'allotment' })).toEqual([
-      'garden',
-      'allotment',
-      'shed',
-    ]);
+    expect(
+      takenFolderNames(
+        [stored('garden', 'allotment')],
+        { entryNames: ['allotment'], links: { shed: 'allotment' } },
+        null,
+      ),
+    ).toEqual(['garden', 'allotment', 'shed']);
   });
 
-  it('can be a link to its own folder, or to a folder no project has', () => {
-    expect(takenFolderNames([], { house: 'home', shed: 'allotment' })).toEqual([]);
+  it('cannot be a folder, file or link another project left behind', () => {
+    expect(
+      takenFolderNames([], { entryNames: ['reading', 'notes.md'], links: { old: 'gone' } }, null),
+    ).toEqual(['reading', 'notes.md', 'old']);
+  });
+
+  it('can be its own folder, or a link that leads to it', () => {
+    expect(
+      takenFolderNames(
+        [],
+        { entryNames: ['home'], links: { house: 'home', shed: 'barn' } },
+        'home',
+      ),
+    ).toEqual(['shed']);
   });
 
   it('lists the pinned projects first, each group in the order it was made', () => {

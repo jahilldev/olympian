@@ -2,6 +2,7 @@ import { Link } from 'wouter-preact';
 import type { BrowsePlace, FilePreview as Preview } from '../../model';
 import { fileUrl } from '../../service';
 import { codeLanguage, linkedAddress, tableDelimiter } from '../../utility/files';
+import { pictureFolder } from '../../utility/pictures';
 import { Icon } from '../Icon';
 import { Markdown } from '../Markdown';
 import { CodeView } from './CodeView';
@@ -60,6 +61,7 @@ export function FilePreview({ place, filePath, preview, sessionId, onDelete }: F
             key={filePath}
             text={preview.text}
             linkAddress={(href) => linkedAddress(place, filePath, href)}
+            picturePlace={{ folder: pictureFolder(filePath), documentPath: filePath }}
           />
         </div>
       )}

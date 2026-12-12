@@ -776,3 +776,22 @@ export const SMOOTH_TEXT_CATCH_UP = 0.18;
 
 /** How near the end of a chat counts as being at it, for following a reply as it grows. */
 export const STICK_TO_BOTTOM_PX = 64;
+
+/** A chat's project while instructions proposed for it wait, with the start of them. */
+export interface ProposingProject {
+  id: string;
+  name: string;
+  opening: string;
+}
+
+/** A file a page can play as a video, by its extension. */
+export const VIDEO_FILE_PATTERN = /\.(?:mp4|m4v|webm|mov|ogv)$/i;
+
+/** A gallery's layout: one picture left of those that failed, two side by side, one large and two beside it, a square of four, or four of more. */
+export type GalleryLayout = 'one' | 'two' | 'three' | 'four' | 'many';
+
+/** Where a Markdown text's pictures are kept, and the document a picture's path is read from. */
+export interface PicturePlace {
+  folder: string;
+  documentPath: string | null;
+}

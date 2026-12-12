@@ -207,6 +207,16 @@ export function listFiles(path: string) {
   return client.GET('/api/files', { params: { query: { path } } });
 }
 
+/** A picture on the web, as the app shows it: a small copy kept in the folder named. */
+export function webImageUrl(url: string, folder: string): string {
+  return `/api/images/web?${new URLSearchParams({ url, folder }).toString()}`;
+}
+
+/** A picture in the workspace, as the app shows it. */
+export function workspaceImageUrl(path: string): string {
+  return `/api/images/file?path=${encodeURIComponent(path)}`;
+}
+
 export function fileUrl(path: string): string {
   return `/api/files/content?path=${encodeURIComponent(path)}`;
 }

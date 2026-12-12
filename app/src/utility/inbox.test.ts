@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InboxItem } from '../model';
-import { inboxKey, inboxPath, inboxTitle, waitingCount } from './inbox';
+import { inboxKey, inboxPath, inboxTitle, proposingProject, waitingCount } from './inbox';
 
 const approval: InboxItem = {
   kind: 'approval',
@@ -52,5 +52,22 @@ describe('an inbox item', () => {
 
   it('counts as waiting only when it holds work up', () => {
     expect(waitingCount([approval, handover, failure])).toBe(2);
+  });
+});
+
+describe("a chat's project with instructions waiting", () => {
+  const kitchen = { id: 'kitchen', name: 'Kitchen' };
+
+  it('is the project, with the start of what is proposed', () => {
+    expect(proposingProject([approval, proposal], kitchen)).toEqual({
+      id: 'kitchen',
+      name: 'Kitchen',
+      opening: 'Prices in euros.',
+    });
+  });
+
+  it('is none for another project, or a chat in none', () => {
+    expect(proposingProject([proposal], { id: 'garden', name: 'Garden' })).toBeNull();
+    expect(proposingProject([proposal], null)).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import type { InboxItem } from '../model';
+import type { InboxItem, ProposingProject } from '../model';
 import { projectAddress } from './projects';
 
 /** What an item is waiting for, in a line. */
@@ -47,4 +47,21 @@ export function inboxKey(item: InboxItem): string {
 /** How many items hold work up until they are answered; a failure only needs looking at. */
 export function waitingCount(items: InboxItem[]): number {
   return items.filter((item) => item.kind !== 'failure').length;
+}
+
+/**
+ * The chat's project while instructions proposed for it wait for approval, with the start of
+ * them, which changes when a chat proposes again; null when nothing waits.
+ */
+export function proposingProject(
+  items: InboxItem[],
+  project: { id: string; name: string } | null,
+): ProposingProject | null {
+  const proposal = items.find(
+    (item) => item.kind === 'instructions' && item.projectId === project?.id,
+  );
+
+  return project && proposal
+    ? { id: project.id, name: project.name, opening: proposal.detail }
+    : null;
 }

@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { markdownBlocks, safeHtml } from '../utility/markdown';
+import type { PicturePlace } from '../model';
+import { markdownBlocks, safeHtml, withMedia } from '../utility/markdown';
+import { pictureSource } from '../utility/pictures';
+import { webImageUrl, workspaceImageUrl } from '../service';
 
 interface DrawnBlock {
   raw: string;
@@ -12,11 +15,13 @@ interface DrawnBlock {
  * costs no more per word than a short one, and a picture higher up is not fetched again.
  * The blocks are the element's own children, not wrapped, so styles that look at what follows
  * what still hold. Given `linkAddress`, a link it gives an address for points there and opens in
- * the app, not in a new tab.
+ * the app, not in a new tab. Pictures are shown from the copies the server keeps in
+ * `picturePlace`'s folder, and a path in a document is read from the document's folder.
  */
 export function useMarkdownBlocks<Container extends HTMLElement>(
   markdown: string,
   linkAddress?: (href: string) => string | null,
+  picturePlace: PicturePlace = { folder: '', documentPath: null },
 ) {
   const container = useRef<Container>(null);
   const drawnBlocks = useRef<DrawnBlock[]>([]);
@@ -51,6 +56,19 @@ export function useMarkdownBlocks<Container extends HTMLElement>(
             anchor.removeAttribute('target');
             anchor.removeAttribute('rel');
           }
+        }
+      }
+
+      withMedia(parsed.content);
+
+      for (const picture of parsed.content.querySelectorAll('img')) {
+        const source = pictureSource(picture.getAttribute('src') ?? '', picturePlace.documentPath);
+
+        if (source) {
+          picture.src =
+            source.kind === 'web'
+              ? webImageUrl(source.url, picturePlace.folder)
+              : workspaceImageUrl(source.path);
         }
       }
 

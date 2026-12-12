@@ -13,6 +13,7 @@ import {
   readlink,
   realpath,
   rename,
+  rm,
   stat,
   symlink,
   unlink,
@@ -227,6 +228,46 @@ export class FilesService {
   }
 
   /**
+   * Deletes a workspace folder and everything in it, with the links beside it that led to it. A
+   * folder that is not there is already gone.
+   *
+   * @throws BadRequestException when the folder is outside the workspace, or is the workspace itself.
+   */
+  async removeDirectory(directoryPath: string): Promise<void> {
+    const workspace = await realpath(this.config.workspace);
+    const requestedLocation = await this.unresolvedInside(directoryPath);
+
+    if (requestedLocation === workspace) {
+      throw new BadRequestException('The workspace itself is never deleted');
+    }
+
+    // The folders on the way are resolved, so a link among them cannot carry the delete outside.
+    const parent = await realpath(dirname(requestedLocation)).catch(() => null);
+
+    if (!parent || !isInside(workspace, parent)) {
+      return;
+    }
+
+    const location = join(parent, basename(requestedLocation));
+    const ownStat = await lstat(location).catch(() => null);
+
+    if (!ownStat?.isDirectory()) {
+      return;
+    }
+
+    const links = await this.linksIn(parent);
+
+    for (const linkName of Object.keys(links)) {
+      if (links[linkName] === basename(location)) {
+        await unlink(join(parent, linkName));
+      }
+    }
+
+    await rm(location, { recursive: true, force: true });
+    await this.forgetOriginsUnder(relative(workspace, location));
+  }
+
+  /**
    * The links a workspace folder holds, each with the name beside it that it leads to. A link is
    * never listed among a folder's entries: what it leads to is listed where it is.
    */
@@ -248,17 +289,24 @@ export class FilesService {
    * @throws BadRequestException when the path is outside the workspace.
    */
   async writeText(path: string, fileText: string): Promise<void> {
-    const directory = await this.directoryInside(dirname(path));
-    const workspace = await realpath(this.config.workspace);
-    // A file already there is resolved first, so a link the assistant left in its place is
-    // followed and checked before anything is written through it.
-    const existingFile = await realpath(join(directory, basename(path))).catch(() => null);
+    await this.writeInside(path, fileText);
+  }
 
-    if (existingFile && !isInside(workspace, existingFile)) {
-      throw new BadRequestException('That file is outside the workspace');
-    }
+  /**
+   * Writes a workspace file's bytes, replacing what it held and making its folder if need be.
+   *
+   * @throws BadRequestException when the path is outside the workspace.
+   */
+  async writeBytes(path: string, bytes: Uint8Array): Promise<void> {
+    await this.writeInside(path, bytes);
+  }
 
-    await writeFile(existingFile ?? join(directory, basename(path)), fileText, 'utf8');
+  /** Whether a workspace file is there. */
+  async exists(path: string): Promise<boolean> {
+    const workspace = await this.workspaceRoot();
+    const file = workspace ? await this.resolveInside(workspace, path).catch(() => null) : null;
+
+    return file ? (await stat(file)).isFile() : false;
   }
 
   /**
@@ -409,6 +457,38 @@ export class FilesService {
     }
 
     return location;
+  }
+
+  private async writeInside(path: string, content: string | Uint8Array): Promise<void> {
+    const directory = await this.directoryInside(dirname(path));
+    const workspace = await realpath(this.config.workspace);
+    // A file already there is resolved first, so a link the assistant left in its place is
+    // followed and checked before anything is written through it.
+    const existingFile = await realpath(join(directory, basename(path))).catch(() => null);
+
+    if (existingFile && !isInside(workspace, existingFile)) {
+      throw new BadRequestException('That file is outside the workspace');
+    }
+
+    await writeFile(existingFile ?? join(directory, basename(path)), content);
+  }
+
+  /** Drops the record of which chat wrote each file in a folder that is gone. */
+  private async forgetOriginsUnder(directoryPath: string): Promise<void> {
+    const origins = await this.readOrigins();
+    const removedPaths = Object.keys(origins).filter((path) =>
+      path.startsWith(`${directoryPath}/`),
+    );
+
+    if (removedPaths.length === 0) {
+      return;
+    }
+
+    for (const path of removedPaths) {
+      delete origins[path];
+    }
+
+    await this.writeOrigins(origins);
   }
 
   /** Keeps the record of which chat wrote a file with the file, when its folder is renamed. */

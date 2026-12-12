@@ -70,6 +70,10 @@ fi
 step "Building the server and the app"
 cd "${REPO}"
 npm ci --no-audit --no-fund
+# Pictures are shrunk by sharp, whose libvips comes prebuilt for this machine's platform with
+# npm ci; a platform it has no build for would stop the server at start, so it stops setup here.
+(cd "${REPO}/api" && node -e 'require("sharp")') \
+  || fail "The image library (sharp) has no build for this machine. See https://sharp.pixelplumbing.com/install"
 if [ -z "${HERMES_API_KEY}" ]; then
   HERMES_API_KEY="$(openssl rand -hex 32)"
   set_env HERMES_API_KEY "${HERMES_API_KEY}"

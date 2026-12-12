@@ -32,6 +32,12 @@ export interface ProjectBriefing {
   notesPath: string;
 }
 
+/** What the workspace's projects folder holds: the names of its folders and files, and its links with what each leads to. */
+export interface ProjectsDirectory {
+  entryNames: string[];
+  links: Record<string, string>;
+}
+
 /** What a scheduled job's run is told about its project; null for a job that is in none. */
 export interface JobBriefing {
   instructions: string | null;

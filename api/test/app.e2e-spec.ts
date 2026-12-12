@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { chmod, mkdtemp, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -1396,15 +1396,25 @@ describe('Olympian API over a stub Hermes', () => {
     await request(baseUrl).delete('/api/projects/kitchen-refit').expect(204);
     await request(baseUrl).get('/api/projects/kitchen-refit').expect(404);
 
+    const emptied = await request(baseUrl).get('/api/files').query({ path: 'projects' });
+
+    expect(emptied.body.entries.map((entry: { name: string }) => entry.name)).not.toContain(
+      'kitchen',
+    );
+    await mkdir(join(process.env.WORKSPACE_DIR!, 'projects', 'kitchen-refit'));
+
+    const remade = await request(baseUrl)
+      .post('/api/projects')
+      .send({ name: 'Kitchen refit' })
+      .expect(201);
+
+    expect(remade.body).toMatchObject({ id: 'kitchen-refit-2', notes: '' });
+    await request(baseUrl).delete('/api/projects/kitchen-refit-2').expect(204);
+
     const afterwards = await request(baseUrl).get('/api/chat/sessions/api_1').expect(200);
 
     expect(afterwards.body.projectId).toBeNull();
-    expect(
-      await readFile(
-        join(process.env.WORKSPACE_DIR!, 'projects', 'kitchen-refit', 'NOTES.md'),
-        'utf8',
-      ),
-    ).toBe('5 Dec: oak worktops chosen.');
+    await rm(join(process.env.WORKSPACE_DIR!, 'projects', 'kitchen-refit'), { recursive: true });
   });
 
   it("keeps a chat's proposed instructions from every chat until they are approved", async () => {

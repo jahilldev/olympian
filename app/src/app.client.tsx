@@ -35,7 +35,7 @@ import { useTheme } from './hooks/use-theme';
 import { useVoice } from './hooks/use-voice';
 import { sharedOpening } from './utility/files';
 import { flowAddress, withoutFlowRuns } from './utility/flows';
-import { waitingCount } from './utility/inbox';
+import { proposingProject, waitingCount } from './utility/inbox';
 import { modelSummary, waitingLabel } from './utility/model';
 import {
   looseSessions,
@@ -417,6 +417,8 @@ function App() {
               activeSession?.approvesUnasked ?? openingProject?.approvesUnasked ?? false
             }
             onApprovesUnasked={onApprovesUnasked}
+            proposingProject={proposingProject(inbox.items, sessionProject)}
+            pictureFolder={(sessionProject ?? openingProject)?.folder ?? ''}
             watchedRun={
               watchedJob && {
                 jobId: watchedJob.id,
