@@ -12,6 +12,7 @@ function reply(contextTokens: number | null): Message {
     thinking: null,
     images: 0,
     files: [],
+    notice: null,
     stats: {
       tokensPerSecond: 50,
       outputTokens: 10,

@@ -6,6 +6,7 @@ import type {
   chatModesSchema,
   contextEstimatesSchema,
   hermesMessageSchema,
+  messageNoticeSchema,
   locationSchema,
   compactSchema,
   replyModeSchema,
@@ -55,6 +56,8 @@ export type MessageSendInput = z.infer<typeof messageSendSchema>;
 export type Session = z.infer<typeof sessionSchema>;
 
 export type Message = z.infer<typeof messageSchema>;
+
+export type MessageNotice = z.infer<typeof messageNoticeSchema>;
 
 export type HermesMessage = z.infer<typeof hermesMessageSchema>;
 
@@ -278,3 +281,26 @@ export interface SessionPlaces {
   chatModes: ChatModes;
   contextEstimates: ContextEstimates;
 }
+
+/** How Hermes marks the message it adds to a chat with the results of the helpers it handed work to. */
+export const HELPERS_FINISHED_DISPLAY_KIND = 'async_delegation_complete';
+
+/**
+ * What Olympian sends for a chat to act on its helpers' results. Hermes adds the results to a
+ * chat run through its API and leaves the next turn to the client, which a person would
+ * otherwise have to start by typing. Matched exactly, to show it as a note and not as theirs.
+ */
+export const HELPERS_CONTINUE_MESSAGE =
+  'Your helpers have finished, and their results are in the message above. Act on them as you planned, then tell me in a short reply what is done and what comes next.';
+
+/**
+ * When, after a chat's last helper stops, Olympian looks for their results: Hermes adds them a
+ * moment after, and only once a reply being written meanwhile has ended.
+ */
+export const HELPERS_CONTINUE_DELAYS_MS = [3_000, 10_000, 30_000, 60_000, 120_000, 300_000];
+
+/** How recently a chat must have been active to be continued when this server starts. */
+export const HELPERS_STARTUP_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** How long after this server starts it looks for chats whose helpers' results went unanswered. */
+export const HELPERS_STARTUP_DELAY_MS = 30_000;

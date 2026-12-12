@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { HermesMessage, ServerSentEvent } from './chat.model.js';
+import {
+  HELPERS_CONTINUE_MESSAGE,
+  type HermesMessage,
+  type ServerSentEvent,
+} from './chat.model.js';
 import {
   contextAfterCompaction,
   latestContextTokens,
   conversationMessages,
+  awaitsHelpersResults,
   latestReplyFiles,
   isFillingContext,
   messageContent,
@@ -162,6 +167,7 @@ describe('conversationMessages', () => {
         images: 0,
         files: [],
         stats: null,
+        notice: null,
       },
       {
         id: '4',
@@ -176,8 +182,41 @@ describe('conversationMessages', () => {
         images: 0,
         files: [],
         stats: null,
+        notice: null,
       },
     ]);
+  });
+
+  it("marks the helpers' results Hermes added, and Olympian's word to act on them", () => {
+    const messages = conversationMessages([
+      hermesMessage({ id: 1, role: 'user', content: 'Research three topics' }),
+      hermesMessage({ id: 2, content: 'Three helpers are on it.' }),
+      hermesMessage({
+        id: 3,
+        role: 'user',
+        content: '[ASYNC DELEGATION BATCH COMPLETE — deleg_1]',
+        display_kind: 'async_delegation_complete',
+      }),
+    ]);
+
+    expect(messages.map((message) => message.notice)).toEqual([null, null, 'helpersFinished']);
+    expect(awaitsHelpersResults(messages)).toBe(true);
+
+    const continued = conversationMessages([
+      hermesMessage({
+        id: 3,
+        role: 'user',
+        content: 'x',
+        display_kind: 'async_delegation_complete',
+      }),
+      hermesMessage({ id: 4, role: 'user', content: HELPERS_CONTINUE_MESSAGE }),
+    ]);
+
+    expect(continued.map((message) => message.notice)).toEqual([
+      'helpersFinished',
+      'helpersContinue',
+    ]);
+    expect(awaitsHelpersResults(continued)).toBe(false);
   });
 
   it('gives a message that wrote and then used a tool, the tool to the message after it', () => {

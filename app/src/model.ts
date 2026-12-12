@@ -795,3 +795,5 @@ export interface PicturePlace {
   folder: string;
   documentPath: string | null;
 }
+
+export type Helper = Session['helpers'][number];

@@ -52,7 +52,7 @@ function picturesAlone(token: Token): boolean {
  * Draws the videos in sanitised Markdown as videos: a picture or a link alone on its line whose
  * address is a video file, or a YouTube or Vimeo page. A player from another site is only a
  * button until it is pressed, so a page of videos loads none of them. A paragraph of pictures
- * alone is marked as a gallery, for an even grid.
+ * alone is marked as a gallery, for an even grid, and a picture alone on its line is centred.
  */
 export function withMedia(fragment: DocumentFragment): void {
   for (const image of fragment.querySelectorAll('img')) {
@@ -95,6 +95,8 @@ export function withMedia(fragment: DocumentFragment): void {
     if (paragraph.querySelectorAll('img').length > 1) {
       paragraph.classList.add('gallery');
       layOutGallery(paragraph);
+    } else {
+      paragraph.classList.add('picture');
     }
   }
 }

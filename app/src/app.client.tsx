@@ -417,6 +417,7 @@ function App() {
               activeSession?.approvesUnasked ?? openingProject?.approvesUnasked ?? false
             }
             onApprovesUnasked={onApprovesUnasked}
+            helpers={activeSession?.helpers ?? []}
             proposingProject={proposingProject(inbox.items, sessionProject)}
             pictureFolder={(sessionProject ?? openingProject)?.folder ?? ''}
             watchedRun={

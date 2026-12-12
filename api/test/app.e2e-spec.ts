@@ -133,6 +133,45 @@ describe('Olympian API over a stub Hermes', () => {
     await request(baseUrl).get('/api/health').expect(200, { hermes: true });
   });
 
+  it("shows a chat's helpers while they work, a helper's own helpers among them", async () => {
+    const asPlugin = { authorization: `Bearer ${API_KEY}` };
+    const helpers = async () =>
+      (await request(baseUrl).get('/api/chat/sessions/api_1').expect(200)).body.helpers;
+
+    await request(baseUrl)
+      .post('/api/helpers/hooks/started')
+      .send({ parentSessionId: 'api_1', childSessionId: 'child_1', goal: 'Read up' })
+      .expect(403);
+    await request(baseUrl)
+      .post('/api/helpers/hooks/started')
+      .set(asPlugin)
+      .send({ parentSessionId: 'api_1', childSessionId: 'child_1', goal: 'Read up on Doggerland' })
+      .expect(204);
+    await request(baseUrl)
+      .post('/api/helpers/hooks/started')
+      .set(asPlugin)
+      .send({ parentSessionId: 'child_1', childSessionId: 'child_2', goal: 'Find maps' })
+      .expect(204);
+
+    expect((await helpers()).map((helper: { goal: string }) => helper.goal)).toEqual([
+      'Read up on Doggerland',
+      'Find maps',
+    ]);
+
+    await request(baseUrl)
+      .post('/api/helpers/hooks/stopped')
+      .set(asPlugin)
+      .send({ childSessionId: 'child_1' })
+      .expect(204);
+    await request(baseUrl)
+      .post('/api/helpers/hooks/stopped')
+      .set(asPlugin)
+      .send({ childSessionId: 'child_2' })
+      .expect(204);
+
+    expect(await helpers()).toEqual([]);
+  });
+
   it('lists sessions and reads one with its messages oldest first', async () => {
     const list = await request(baseUrl).get('/api/chat/sessions').expect(200);
 
@@ -143,6 +182,7 @@ describe('Olympian API over a stub Hermes', () => {
         preview: 'Weather in Leeds?',
         lastActiveAt: '2027-01-15T08:00:00.000Z',
         running: false,
+        helpers: [],
         compacting: false,
         pinned: false,
         projectId: null,

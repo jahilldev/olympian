@@ -4,6 +4,7 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  type OnApplicationBootstrap,
   NotFoundException,
   StreamableFile,
 } from '@nestjs/common';
@@ -13,6 +14,7 @@ import { dirname, extname, join } from 'node:path';
 import { ActivityService } from '../activity/activity.service.js';
 import { parseSchema } from '../common/schema.utility.js';
 import { FilesService } from '../files/files.service.js';
+import { HelpersService } from '../helpers/helpers.service.js';
 import { ImagesService } from '../images/images.service.js';
 import { isInside } from '../files/files.utility.js';
 import { HermesConfig } from '../hermes/hermes.config.js';
@@ -33,6 +35,7 @@ import {
   isFillingContext,
   latestContextTokens,
   contextAfterCompaction,
+  awaitsHelpersResults,
 } from './chat.utility.js';
 import {
   APPROVAL_NOTICE_TITLE,
@@ -67,6 +70,10 @@ import {
   STANDARD_REASONING,
   RESEARCH_DIRECTORY,
   type ModelLoad,
+  HELPERS_CONTINUE_DELAYS_MS,
+  HELPERS_CONTINUE_MESSAGE,
+  HELPERS_STARTUP_DELAY_MS,
+  HELPERS_STARTUP_WINDOW_MS,
 } from './chat.model.js';
 import { ChatConfig } from './chat.config.js';
 import { chatModesSchema, contextEstimatesSchema, unaskedChatsSchema } from './chat.schema.js';
@@ -89,7 +96,7 @@ import { SessionWriteMutation } from './query/session-write.hermes.js';
  * service holds each run's connection to Hermes so the run outlives the phone that started it.
  */
 @Injectable()
-export class ChatService {
+export class ChatService implements OnApplicationBootstrap {
   private readonly logger = new Logger(ChatService.name);
 
   private readonly activeRuns = new Map<string, ActiveRun>();
@@ -125,9 +132,19 @@ export class ChatService {
     private readonly projects: ProjectsService,
     private readonly files: FilesService,
     private readonly images: ImagesService,
+    private readonly helpers: HelpersService,
     private readonly schedule: ScheduleService,
     private readonly hermesConfig: HermesConfig,
-  ) {}
+  ) {
+    this.helpers
+      .followFinished()
+      .subscribe((sessionId) => void this.continueAfterHelpers(sessionId));
+  }
+
+  /** Answers the helpers' results a restart left unanswered, once the gateway is up again. */
+  onApplicationBootstrap(): void {
+    setTimeout(() => void this.continueUnansweredHelpers(), HELPERS_STARTUP_DELAY_MS).unref();
+  }
 
   async listSessions(): Promise<Session[]> {
     const [storedSessions, places] = await Promise.all([
@@ -415,8 +432,58 @@ export class ChatService {
     return merge(
       this.changes,
       this.projects.followChanges().pipe(map((): ChatChange => ({ type: 'projects' }))),
+      this.helpers.followChanges().pipe(map((): ChatChange => ({ type: 'sessions' }))),
       interval(CHANGE_PING_INTERVAL_MS).pipe(map((): ChatChange => ({ type: 'ping' }))),
     );
+  }
+
+  /**
+   * Has a chat act on its helpers' results once Hermes has added them. Hermes leaves the turn
+   * after them to the client, so without this the chat would wait for the person to type.
+   */
+  private async continueAfterHelpers(sessionId: string): Promise<void> {
+    for (const delay of HELPERS_CONTINUE_DELAYS_MS) {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+
+      if (this.helpers.forSession(sessionId).length > 0) {
+        return;
+      }
+
+      if (!this.activeRuns.has(sessionId) && (await this.answerHelpersResults(sessionId))) {
+        return;
+      }
+    }
+  }
+
+  private async continueUnansweredHelpers(): Promise<void> {
+    const since = Date.now() - HELPERS_STARTUP_WINDOW_MS;
+    const recentSessions = (await this.listSessions().catch(() => [])).filter(
+      (session) => !session.running && Date.parse(session.lastActiveAt ?? '') > since,
+    );
+
+    for (const session of recentSessions) {
+      await this.answerHelpersResults(session.id);
+    }
+  }
+
+  /** Sends the word to act on the helpers' results, when they are the chat's newest message. */
+  private async answerHelpersResults(sessionId: string): Promise<boolean> {
+    try {
+      if (!awaitsHelpersResults(await this.sessionMessages.getLatest(sessionId))) {
+        return false;
+      }
+
+      await this.sendMessage(sessionId, {
+        message: HELPERS_CONTINUE_MESSAGE,
+        mode: (await this.readChatModes())[sessionId] ?? undefined,
+      });
+
+      return true;
+    } catch (error) {
+      this.logger.warn(`Could not answer the helpers of ${sessionId}: ${(error as Error).message}`);
+
+      return false;
+    }
   }
 
   /** Whether any reply is being written, which a restart of Hermes would end. */
@@ -807,6 +874,7 @@ export class ChatService {
     return {
       ...storedSession,
       running: this.activeRuns.has(storedSession.id),
+      helpers: this.helpers.forSession(storedSession.id),
       compacting: this.compactions.has(storedSession.id),
       projectId: places.projectIds.get(storedSession.id) ?? null,
       approvesUnasked: places.unaskedIds.has(storedSession.id),

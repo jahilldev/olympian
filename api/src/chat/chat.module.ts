@@ -1,6 +1,7 @@
 import { ActivityModule } from '../activity/activity.module.js';
 import { Module } from '@nestjs/common';
 import { FilesModule } from '../files/files.module.js';
+import { HelpersModule } from '../helpers/helpers.module.js';
 import { ImagesModule } from '../images/images.module.js';
 import { ModelModule } from '../model/model.module.js';
 import { UsageModule } from '../usage/usage.module.js';
@@ -29,6 +30,7 @@ import { SessionWriteMutation } from './query/session-write.hermes.js';
     ActivityModule,
     NotifyModule,
     FilesModule,
+    HelpersModule,
     ImagesModule,
     ModelModule,
     UsageModule,

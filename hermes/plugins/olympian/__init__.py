@@ -204,6 +204,33 @@ def _as_plugin(path: str, body: dict, timeout: int = 5) -> dict:
         return json.loads(answer) if answer else {}
 
 
+def _tell_olympian_aside(path: str, body: dict) -> None:
+    """Says something to Olympian on a thread of its own, so the work it describes never waits on
+    the answer, and goes on unseen when Olympian does not answer."""
+    def tell() -> None:
+        try:
+            _as_plugin(path, body, timeout=3)
+        except Exception:
+            pass
+
+    threading.Thread(target=tell, daemon=True).start()
+
+
+def _note_helper_started(parent_session_id=None, child_session_id=None, child_goal="", **_start) -> None:
+    """Tells Olympian a chat has handed work to a helper. Hermes runs it in the background after
+    the chat's turn ends, and its API says nothing of it, so the chat would look idle."""
+    if parent_session_id and child_session_id:
+        _tell_olympian_aside("/api/helpers/hooks/started", {
+            "parentSessionId": parent_session_id, "childSessionId": child_session_id,
+            "goal": str(child_goal or "")[:4000]})
+
+
+def _note_helper_stopped(child_session_id=None, **_stop) -> None:
+    """Tells Olympian a helper has finished, failed or been stopped."""
+    if child_session_id:
+        _tell_olympian_aside("/api/helpers/hooks/stopped", {"childSessionId": child_session_id})
+
+
 def _place_job_made_in_chat(tool_name: str = "", args=None, result=None, session_id: str = "",
                             **_call) -> None:
     """Puts a job the assistant has just scheduled into the project of the chat it was asked in.
@@ -950,6 +977,8 @@ def register(ctx) -> None:
     ctx.register_hook("pre_tool_call", _keep_job_tool_in_bounds)
     ctx.register_hook("post_tool_call", _note_job_tool)
     ctx.register_hook("post_tool_call", _place_job_made_in_chat)
+    ctx.register_hook("subagent_start", _note_helper_started)
+    ctx.register_hook("subagent_stop", _note_helper_stopped)
 
     for name, (handler, description, properties, required) in FLOW_TOOLS.items():
         ctx.register_tool(

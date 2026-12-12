@@ -9,6 +9,7 @@ import { useChatMode } from '../../hooks/use-chat-mode';
 import { useStickToBottom } from '../../hooks/use-stick-to-bottom';
 import { MAKING_ROOM_LABEL } from '../../model';
 import type {
+  Helper,
   Location,
   Message,
   ModelChoice,
@@ -31,6 +32,8 @@ import { DraftBubble } from '../DraftBubble';
 import { MessageBubble } from '../MessageBubble';
 import { ReplyBubble } from '../ReplyBubble';
 import { Welcome } from '../Welcome';
+import { HelpersFinishedNote } from './HelpersFinishedNote';
+import { HelpersNote } from './HelpersNote';
 import { ProposalCard } from './ProposalCard';
 import { WatchedRunNote } from './WatchedRunNote';
 
@@ -56,6 +59,8 @@ interface ConversationProps {
   /** Whether this chat approves what the assistant asks to do by itself. */
   approvesUnasked: boolean;
   onApprovesUnasked: (sessionId: string, approvesUnasked: boolean) => void;
+  /** The helpers the chat handed work to, still at it after its reply ended. */
+  helpers: Helper[];
   /** The chat's project folder, where the pictures it shows are kept; '' for a chat in none. */
   pictureFolder: string;
   /** The chat's project while instructions proposed for it wait for approval; null otherwise. */
@@ -185,8 +190,16 @@ export function Conversation(props: ConversationProps) {
             />
           ) : (
             <div ref={stick.content} class="mx-auto flex max-w-3xl flex-col gap-7 py-6">
-              {turns.map((turn) =>
-                turn.kind === 'user' ? (
+              {turns.map((turn) => {
+                if (turn.kind === 'user' && turn.message.notice === 'helpersContinue') {
+                  return null;
+                }
+
+                if (turn.kind === 'user' && turn.message.notice === 'helpersFinished') {
+                  return <HelpersFinishedNote key={turn.message.id} message={turn.message} />;
+                }
+
+                return turn.kind === 'user' ? (
                   <MessageBubble
                     key={turn.message.id}
                     message={turn.message}
@@ -215,8 +228,8 @@ export function Conversation(props: ConversationProps) {
                         : undefined
                     }
                   />
-                ),
-              )}
+                );
+              })}
               {shownDraft && (
                 <DraftBubble
                   draft={shownDraft}
@@ -225,6 +238,7 @@ export function Conversation(props: ConversationProps) {
                   onAnswer={(choice) => void conversation.answer(choice)}
                 />
               )}
+              {!running && props.helpers.length > 0 && <HelpersNote helpers={props.helpers} />}
               {!running && props.proposingProject && instructionsProposal.proposal !== null && (
                 <ProposalCard
                   projectName={props.proposingProject.name}

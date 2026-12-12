@@ -63,7 +63,9 @@ export function SessionRow(props: SessionRowProps) {
             highlighted ? 'text-ink' : 'text-ink/80'
           }`}
         >
-          {session.running && <span class="dot-pulse size-1.5 shrink-0 rounded-full bg-accent" />}
+          {(session.running || session.helpers.length > 0) && (
+            <span class="dot-pulse size-1.5 shrink-0 rounded-full bg-accent" />
+          )}
           {session.pinned && <Icon name="pin" class="size-3.5 shrink-0 text-accent" />}
           <span class="truncate">{sessionName(session)}</span>
           <span class="ml-auto shrink-0 text-xs text-muted group-hover:invisible [@media(hover:none)]:invisible">

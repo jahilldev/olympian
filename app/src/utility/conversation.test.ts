@@ -20,6 +20,7 @@ function message(overrides: Partial<Message>): Message {
     images: 0,
     files: [],
     stats: null,
+    notice: null,
     ...overrides,
   };
 }

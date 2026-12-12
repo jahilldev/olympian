@@ -2279,6 +2279,27 @@
             "type": "boolean",
             "description": "Whether a reply is being written now"
           },
+          "helpers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "goal": {
+                  "type": "string",
+                  "description": "What the helper was asked to do"
+                },
+                "startedAt": {
+                  "type": "string",
+                  "description": "ISO time it started"
+                }
+              },
+              "required": [
+                "goal",
+                "startedAt"
+              ]
+            },
+            "description": "The helpers the chat handed work to that are still at it, after its reply ended"
+          },
           "compacting": {
             "type": "boolean",
             "description": "Whether its earlier turns are being replaced with a summary now"
@@ -2322,6 +2343,7 @@
           "preview",
           "lastActiveAt",
           "running",
+          "helpers",
           "compacting",
           "pinned",
           "projectId",
@@ -2442,6 +2464,27 @@
           "running": {
             "type": "boolean",
             "description": "Whether a reply is being written now"
+          },
+          "helpers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "goal": {
+                  "type": "string",
+                  "description": "What the helper was asked to do"
+                },
+                "startedAt": {
+                  "type": "string",
+                  "description": "ISO time it started"
+                }
+              },
+              "required": [
+                "goal",
+                "startedAt"
+              ]
+            },
+            "description": "The helpers the chat handed work to that are still at it, after its reply ended"
           },
           "compacting": {
             "type": "boolean",
@@ -2579,6 +2622,16 @@
                   ],
                   "description": "How the reply this message answers went; null for any other message",
                   "nullable": true
+                },
+                "notice": {
+                  "type": "string",
+                  "enum": [
+                    "helpersFinished",
+                    "helpersContinue",
+                    null
+                  ],
+                  "description": "What a message no one typed is: helpers' results Hermes added, or Olympian's word to act on them; null for any other",
+                  "nullable": true
                 }
               },
               "required": [
@@ -2590,7 +2643,8 @@
                 "thinking",
                 "images",
                 "files",
-                "stats"
+                "stats",
+                "notice"
               ]
             }
           }
@@ -2601,6 +2655,7 @@
           "preview",
           "lastActiveAt",
           "running",
+          "helpers",
           "compacting",
           "pinned",
           "projectId",

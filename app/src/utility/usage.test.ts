@@ -9,6 +9,7 @@ function session(overrides: Partial<Session>): Session {
     preview: null,
     lastActiveAt: null,
     running: false,
+    helpers: [],
     compacting: false,
     pinned: false,
     approvesUnasked: false,

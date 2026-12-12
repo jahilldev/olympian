@@ -328,6 +328,7 @@ export function useConversation(options: ConversationOptions) {
           images: outgoing.images.length,
           files: outgoing.files,
           stats: null,
+          notice: null,
         },
       ]);
       setSentImages((current) => ({ ...current, [pendingId]: outgoing.images }));

@@ -122,12 +122,24 @@ body {
     max-height: 26rem;
   }
 
-  /* Pictures alone, one after another: a collage, as social posts lay them out. */
+  /* A picture alone on its line sits in the middle of the column. */
+  p.picture {
+    text-align: center;
+
+    img {
+      margin: 0;
+    }
+  }
+
+  /* Pictures alone, one after another: a collage, as social posts lay them out. Fills the
+     column on a phone, and stops at a size a picture still reads at, centred, on a wide screen. */
   p.gallery {
     position: relative;
     display: grid;
     gap: 2px;
-    max-width: 36rem;
+    width: 100%;
+    max-width: 40rem;
+    margin-inline: auto;
     overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 0.75rem;

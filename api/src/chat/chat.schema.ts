@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { helperSchema } from '../helpers/helpers.schema.js';
 import { replyStatsSchema } from '../usage/usage.schema.js';
 
 const approvesUnaskedSchema = z
@@ -128,6 +129,9 @@ export const sessionSchema = z.object({
   preview: z.string().nullable(),
   lastActiveAt: z.string().nullable().describe('ISO time of the last message'),
   running: z.boolean().describe('Whether a reply is being written now'),
+  helpers: z
+    .array(helperSchema)
+    .describe('The helpers the chat handed work to that are still at it, after its reply ended'),
   compacting: z
     .boolean()
     .describe('Whether its earlier turns are being replaced with a summary now'),
@@ -154,6 +158,8 @@ export const toolUseSchema = z.object({
   detail: z.string().nullable().describe('What the tool was asked: a query, a URL, a command'),
 });
 
+export const messageNoticeSchema = z.enum(['helpersFinished', 'helpersContinue']);
+
 export const messageSchema = z.object({
   id: z.string(),
   role: z.enum(['user', 'assistant']),
@@ -168,6 +174,11 @@ export const messageSchema = z.object({
   stats: replyStatsSchema
     .nullable()
     .describe('How the reply this message answers went; null for any other message'),
+  notice: messageNoticeSchema
+    .nullable()
+    .describe(
+      "What a message no one typed is: helpers' results Hermes added, or Olympian's word to act on them; null for any other",
+    ),
 });
 
 export const sessionDetailSchema = sessionSchema.extend({
@@ -202,6 +213,7 @@ export const hermesMessageSchema = z.object({
   content: z.union([z.string(), z.array(hermesContentPartSchema)]).nullish(),
   timestamp: z.number().nullish(),
   reasoning: z.string().nullish(),
+  display_kind: z.string().nullish(),
   tool_calls: z
     .array(
       z.looseObject({

@@ -19,7 +19,10 @@ import {
   TOOL_DETAIL_LENGTH,
   type ToolUse,
   type HermesMessage,
+  HELPERS_CONTINUE_MESSAGE,
+  HELPERS_FINISHED_DISPLAY_KIND,
   type Message,
+  type MessageNotice,
   type RunEvent,
   type ServerSentEvent,
 } from './chat.model.js';
@@ -202,6 +205,7 @@ export function conversationMessages(transcript: HermesMessage[]): Message[] {
       images: written.images,
       files: row.role === 'assistant' ? filesSinceLastReply : written.files,
       stats: null,
+      notice: row.role === 'user' ? messageNotice(row, content) : null,
     });
 
     if (row.role === 'assistant') {
@@ -422,4 +426,18 @@ export function contextAfterCompaction(
   }
 
   return Math.max(0, contextTokens - tokensRemoved);
+}
+
+/** What a user message no one typed is, or null for one a person wrote. */
+export function messageNotice(row: HermesMessage, content: string): MessageNotice | null {
+  if (row.display_kind === HELPERS_FINISHED_DISPLAY_KIND) {
+    return 'helpersFinished';
+  }
+
+  return content === HELPERS_CONTINUE_MESSAGE ? 'helpersContinue' : null;
+}
+
+/** Whether a chat's newest message is its helpers' results, which nothing has answered yet. */
+export function awaitsHelpersResults(messages: Message[]): boolean {
+  return messages.at(-1)?.notice === 'helpersFinished';
 }
