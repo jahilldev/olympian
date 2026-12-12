@@ -347,6 +347,7 @@ export class ProjectsService {
         entry.directory ? `${entry.name}/` : entry.name,
       ),
       instructions: storedProject.instructions,
+      proposalWaiting: storedProject.proposedInstructions !== null,
       notes: (await this.files.readText(projectNotesFile(projectFolderName(storedProject)))) ?? '',
       folderPath: this.files.agentPath(projectFolder(projectFolderName(storedProject))),
       notesPath: this.files.agentPath(projectNotesFile(projectFolderName(storedProject))),

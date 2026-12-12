@@ -24,6 +24,8 @@ export type ProjectDetail = z.infer<typeof projectDetailSchema>;
 export interface ProjectBriefing {
   name: string;
   instructions: string;
+  /** Whether a change a chat proposed to the instructions is waiting for the user's approval. */
+  proposalWaiting: boolean;
   notes: string;
   /** The names of what the project's folder holds at its top, folders with a trailing slash. */
   folderEntries: string[];

@@ -15,6 +15,7 @@ function briefing(overrides: Partial<ProjectBriefing> = {}): ProjectBriefing {
   return {
     name: 'Kitchen refit',
     instructions: '',
+    proposalWaiting: false,
     notes: '',
     folderEntries: [],
     folderPath: '/workspace/projects/kitchen-refit',
@@ -75,6 +76,20 @@ describe('projectInstructions', () => {
     expect(projectInstructions(briefing({ folderEntries: ['NOTES.md', 'quotes/'] }))).toContain(
       'The folder holds: NOTES.md, quotes/.',
     );
+  });
+
+  it('says a proposed change is waiting, and not in force', () => {
+    expect(
+      projectInstructions(briefing({ instructions: 'Prices in pounds.', proposalWaiting: true })),
+    ).toContain("is waiting for the user's approval");
+  });
+
+  it('says the instructions are current once nothing waits, over what the chat said before', () => {
+    const instructions = projectInstructions(briefing({ instructions: 'Prices in pounds.' }));
+
+    expect(instructions).toContain('the instructions above are current and in force');
+    expect(instructions).toContain('still waiting is out of date');
+    expect(projectInstructions(briefing())).not.toContain('waiting');
   });
 
   it('cuts long notes and says the file has the rest', () => {
